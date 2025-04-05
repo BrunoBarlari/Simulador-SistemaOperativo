@@ -1,0 +1,32 @@
+#ifndef SERVER_CONNECTION_H_
+#define SERVER_CONNECTION_H_
+
+#include <inttypes.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdlib.h>
+
+typedef enum
+{
+  HANDSHAKE,
+} op_code_t;
+
+typedef struct
+{
+  t_log *logger;
+  int socket_conexion;
+} t_conexion_args;
+
+
+int create_socket_server(t_log *logger, char *ip, char *port);
+int wait_clients(t_log *logger, int socket_servidor);
+void handle_clients(t_log *logger, int socket_servidor); 
+void process_connections(void *args);
+
+
+
+#endif
