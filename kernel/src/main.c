@@ -1,6 +1,7 @@
-#include <utils/hello.h>
+#include "utils/connections.h"
 
-int main(int argc, char* argv[]) {
-    saludar("kernel");
+int main()
+{
+
     return 0;
 }
