@@ -9,10 +9,23 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
+#include <commons/log.h>
+#include <commons/config.h>
+#include <commons/string.h>
+#include <commons/collections/list.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <netdb.h>
+#include <commons/log.h>
+#include <string.h>
+#include <stdlib.h>
 
+typedef enum
+{
+  HANDSHAKE,
 
-//TODO: Definir metodos de conexion
+} op_code_t;
 
-
+int create_socket_client(t_log *logger, char *ip, char *port);
 
 #endif
