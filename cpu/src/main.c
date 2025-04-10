@@ -9,6 +9,6 @@ int main(int argc, char *argv[])
 
     int socket_client = create_socket_client(logger, "127.0.0.1", "8080");
 
-    send(socket_client, 0, sizeof(int), 0);
-
+    send(socket_client, HANDSHAKE, sizeof(op_code_t), 0);
+    
 }

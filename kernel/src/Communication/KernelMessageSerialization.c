@@ -1,0 +1,1 @@
+//Aca se van a serializar los mensajes que va a enviar el Kernel 
