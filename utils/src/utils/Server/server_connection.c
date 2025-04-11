@@ -5,7 +5,6 @@ int create_socket_server(t_log *logger, char *ip, char *port)
 {
     int socket_servidor;
     struct addrinfo hints, *server_info;
-   
 
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
@@ -89,28 +88,36 @@ void process_connections(void *args)
     t_conexion_args *conexion_args = (t_conexion_args *)args;
     t_log *logger = conexion_args->logger;
     int socket_conexion = conexion_args->socket_conexion;
-    //free(conexion_args);
-    log_info(logger,"HILO TRABAJANDO");
+    free(conexion_args);
+    log_info(logger, "HILO TRABAJANDO");
 
     op_code_t op_code;
+    size_t bytes;
 
     while (socket_conexion != -1)
     {
-       recv(socket_conexion, &op_code, sizeof(op_code_t), 0);
-       log_info(logger,"recibi %d", op_code); //EL PROBLEMA ES QUE ACA ESTA RECIBIENDO 0 EN VEZ DEL VALOR DEL OP_CODE QUE LE ENVIO
-      
+
+        bytes = recv(socket_conexion, &op_code, sizeof(op_code_t), MSG_WAITALL);
+        if (bytes == 0)
+        { // HAY QUE FIJARSE SI EN ALGUN LADO SE DESCONECTA LA CONEXION PORQUE ESTE WHILE SE HACE INFINITAMENTE Y CAPAZ OCUPA MUCHA MEMORIA
+            op_code = WAITING;
+        }
+
         switch (op_code)
         {
-            case WAITING:
-                break;
+        case WAITING:
+            break;
 
-            case HANDSHAKE:
-                log_info(logger, "Handshake recibido");
-                break;
+        case HANDSHAKE:
+            log_info(logger, "Handshake recibido");
+            op_code_t rpta = HANDSHAKE;
+            send(socket_conexion, &rpta, sizeof(op_code_t), 0);
+            log_info(logger, "HANDSHAKE enviado al cliente");
+            break;
 
-            default:
-                log_error(logger, "Error: op_code no reconocido");
-                break;
+        default:
+            log_error(logger, "Error: op_code no reconocido");
+            break;
         }
     }
 }

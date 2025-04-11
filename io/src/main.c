@@ -12,7 +12,13 @@ int main(int argc, char *argv[])
 
     int socket_client = create_socket_client(logger, "127.0.0.1", "8003");
 
-    op_code_t op_code = HANDSHAKE;
+    op_code_t rpta;
+    op_code_t op_code_falso = HANDSHAKE;
+    
+    size_t bytes;
+    
 
-    send(socket_client, 1, sizeof(op_code_t), 0);
+    bytes= send(socket_client, &op_code_falso, sizeof(op_code_t), 0);
+    bytes = recv(socket_client, &rpta, sizeof(op_code_t), MSG_WAITALL);
+    log_info(logger,"HANDSHAKE recibido exitosamente, ya puede empezar a trabajar");
 }
