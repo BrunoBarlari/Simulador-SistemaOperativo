@@ -1,43 +1,5 @@
 #include "../Include/Communication/KernelConnections.h"
 
-// uint8_t generate_server_connections(t_log *logger, *socket_cpu_dispatch, int *socket_cpu_interrupt, int *socket_io)
-// {
-
-//   // CPU DISPATCH
-//   char *dispatch_ip = "127.0.0.1";
-//   char *dispatch_port = "8001";
-//   *socket_cpu_dispatch = create_socket_server(logger, dispatch_ip, dispatch_port);
-
-//   if (*socket_cpu_dispatch != -1)
-//   {
-//     log_info(logger, "Socket CPU Dispatch creado y escuchando en %s:%s\n", dispatch_ip, dispatch_port);
-//   }
-
-//   // CPU INTERRUPT
-//   char *interrupt_ip = "127.0.0.1";
-//   char *interrupt_port = "8004";
-
-//   *socket_cpu_interrupt = create_socket_server(logger, interrupt_ip, interrupt_port);
-
-//   if (*socket_cpu_interrupt != -1)
-//   {
-//     log_info(logger, "Socket CPU Interrupt creado y escuchando en %s:%s\n", interrupt_ip, interrupt_port);
-//   }
-
-//   // IO
-//   char *io_ip = "127.0.0.1";
-//   char *io_port = "8003";
-
-//   *socket_io = create_socket_server(logger, io_ip, io_port);
-
-//   if (*socket_io != -1)
-//   {
-//     log_info(logger, "Socket IO creado y escuchando en %s:%s\n", io_ip, io_port);
-//   }
-
-//   return *socket_cpu_dispatch != -1 && *socket_cpu_interrupt != -1 && *socket_io != -1;
-// }
-
 void *listener_thread_routine(void *arg)
 {
   t_listener_args *listener_args = (t_listener_args *)arg;
@@ -105,19 +67,27 @@ void *listener_thread_routine(void *arg)
   return NULL;
 }
 
-int iniciar_servidores_kernel(t_log *logger /*, t_kernel_config* config */)
+int start_kernel_server(t_log *logger /*, t_kernel_config* config */)
 {
   int socket_escucha_cpu_dispatch;
   int socket_escucha_cpu_interrupt;
   int socket_escucha_io;
 
-  // ---- Crear Sockets de Escucha ----
-  // Aquí podrías leer los puertos del config si lo pasas como argumento
-  // O asumir que ya están cargados en una variable global/singleton de config
-  char *dispatch_port = "8001";  // Leer de config->puerto_escucha_dispatch;
-  char *interrupt_port = "8004"; // Leer de config->puerto_escucha_interrupt;
-  char *io_port = "8003";        // Leer de config->puerto_escucha_io;
-  char *listen_ip = "127.0.0.1"; // Escuchar en todas las interfaces
+  t_config *config = config_create("src/Communication/configs.config");
+
+  if (config == NULL)
+  {
+    log_error(logger, "No se pudo abrir el archivo de configuración\n");
+    exit(EXIT_FAILURE);
+  }
+
+  // Modificar configs
+  char *dispatch_port = config_get_string_value(config, "PUERTO_ESCUCHA_DISPATCH");
+  char *interrupt_port = config_get_string_value(config, "PUERTO_ESCUCHA_INTERRUPT");
+  char *io_port = config_get_string_value(config, "PUERTO_ESCUCHA_IO");
+  char *listen_ip = config_get_string_value(config, "IP_MEMORIA"); // Escuchar en todas las interfaces
+
+  log_info(logger, "%s, %s, %s ", dispatch_port, interrupt_port, io_port);
 
   socket_escucha_cpu_dispatch = create_socket_server(logger, listen_ip, dispatch_port);
   socket_escucha_cpu_interrupt = create_socket_server(logger, listen_ip, interrupt_port);
@@ -168,6 +138,8 @@ int iniciar_servidores_kernel(t_log *logger /*, t_kernel_config* config */)
 
   // Nota: Ya no cerramos los sockets de escucha aquí, los hilos los usan.
   // Se cerrarán cuando el proceso Kernel termine o implementes una señal de cierre.
+
+  config_destroy(config);
 
   return 0; // Éxito al iniciar
 }

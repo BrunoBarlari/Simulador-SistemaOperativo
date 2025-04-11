@@ -2,7 +2,7 @@
 #include "./Include/Communication/KernelCommunicationProtocol.h"
 
 int main()
-{
+{   
     t_log *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_INFO);
     if (logger == NULL)
     {
@@ -24,7 +24,7 @@ int main()
 
     // Iniciar los servidores
     log_info(logger, "Iniciando servidores del Kernel...");
-    if (iniciar_servidores_kernel(logger /*, config */) == -1)
+    if (start_kernel_server(logger /*, config */) == -1)
     {
         log_error(logger, "Error al iniciar los servidores.");
         // ... (cleanup config) ...

@@ -5,6 +5,7 @@ int create_socket_server(t_log *logger, char *ip, char *port)
 {
     int socket_servidor;
     struct addrinfo hints, *server_info;
+    log_info(logger, "Lo que me llega %s", port);
 
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
@@ -94,21 +95,22 @@ void process_connections(void *args)
 
     while (socket_conexion != -1)
     {
-        recv(socket_conexion, &op_code, sizeof(op_code_t), MSG_WAITALL);
-
+       recv(socket_conexion, &op_code, sizeof(op_code_t), 0);
+      
         switch (op_code)
         {
-        case HANDSHAKE:
-            log_info(logger, "Handshake recibido");
-            break;
+            case WAITING:
+                break;
 
-        default:
-            log_error(logger, "Error: op_code no reconocido");
-            break;
+            case HANDSHAKE:
+                log_info(logger, "Handshake recibido");
+                break;
+
+            default:
+                log_error(logger, "Error: op_code no reconocido");
+                break;
         }
     }
-
-    close(socket_conexion);
 }
 
 void liberar_conexion(int *socket)

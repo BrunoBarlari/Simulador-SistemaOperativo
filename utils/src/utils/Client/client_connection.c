@@ -39,3 +39,5 @@ int create_socket_client(t_log *logger, char *ip, char *port)
 }
 
 
+
+
