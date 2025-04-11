@@ -5,7 +5,6 @@ int create_socket_server(t_log *logger, char *ip, char *port)
 {
     int socket_servidor;
     struct addrinfo hints, *server_info;
-    log_info(logger, "Lo que me llega %s", port);
 
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
@@ -95,26 +94,33 @@ void process_connections(void *args)
 
     while (socket_conexion != -1)
     {
-       recv(socket_conexion, &op_code, sizeof(op_code_t), 0);
-      
+
+        if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
+        {
+            log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
+            return;
+        }
+
         switch (op_code)
         {
-            case WAITING:
-                break;
+        case HANDSHAKE:
+            log_info(logger, "Handshake recibido");
+            send(socket_conexion, &op_code, sizeof(op_code_t), 0);
+            log_info(logger, "HANDSHAKE enviado al cliente");
+            break;
 
-            case HANDSHAKE:
-                log_info(logger, "Handshake recibido");
-                break;
-
-            default:
-                log_error(logger, "Error: op_code no reconocido");
-                break;
+        default:
+            log_error(logger, "Error: op_code no reconocido");
+            break;
         }
     }
 }
 
-void liberar_conexion(int *socket)
+void close_connections(t_log *logger, int socket, t_config *config)
 {
-    close(*socket);
-    *socket = -1;
+    log_info(logger, "Cerrando conexiones...");
+    close(socket_kernel);
+    config_destroy(config_io);
+    log_destroy(logger_io);
 }
+

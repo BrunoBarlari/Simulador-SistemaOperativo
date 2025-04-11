@@ -62,7 +62,7 @@ void *listener_thread_routine(void *arg)
     }
   }
 
-  free(listener_args);
+  //free(listener_args);
   log_info(logger, "Hilo escuchador para socket %d finalizado.", socket_escucha);
   return NULL;
 }

@@ -22,8 +22,7 @@
 
 typedef enum
 {
-  HANDSHAKE,
-  WAITING,
+  HANDSHAKE = 1,
 
 } op_code_t;
 
