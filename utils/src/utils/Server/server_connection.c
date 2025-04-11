@@ -89,29 +89,23 @@ void process_connections(void *args)
     t_log *logger = conexion_args->logger;
     int socket_conexion = conexion_args->socket_conexion;
     free(conexion_args);
-    log_info(logger, "HILO TRABAJANDO");
 
     op_code_t op_code;
-    size_t bytes;
 
     while (socket_conexion != -1)
     {
 
-        bytes = recv(socket_conexion, &op_code, sizeof(op_code_t), MSG_WAITALL);
-        if (bytes == 0)
-        { // HAY QUE FIJARSE SI EN ALGUN LADO SE DESCONECTA LA CONEXION PORQUE ESTE WHILE SE HACE INFINITAMENTE Y CAPAZ OCUPA MUCHA MEMORIA
-            op_code = WAITING;
+        if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
+        {
+            log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
+            return;
         }
 
         switch (op_code)
         {
-        case WAITING:
-            break;
-
         case HANDSHAKE:
             log_info(logger, "Handshake recibido");
-            op_code_t rpta = HANDSHAKE;
-            send(socket_conexion, &rpta, sizeof(op_code_t), 0);
+            send(socket_conexion, &op_code, sizeof(op_code_t), 0);
             log_info(logger, "HANDSHAKE enviado al cliente");
             break;
 
