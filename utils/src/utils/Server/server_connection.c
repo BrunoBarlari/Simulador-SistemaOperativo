@@ -116,8 +116,11 @@ void process_connections(void *args)
     }
 }
 
-void liberar_conexion(int *socket)
+void close_connections(t_log *logger, int socket, t_config *config)
 {
-    close(*socket);
-    *socket = -1;
+    log_info(logger, "Cerrando conexiones...");
+    close(socket_kernel);
+    config_destroy(config_io);
+    log_destroy(logger_io);
 }
+

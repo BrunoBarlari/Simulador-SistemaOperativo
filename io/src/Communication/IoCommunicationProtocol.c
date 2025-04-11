@@ -1,6 +1,6 @@
 
 
-bool send_handshake(int socket_conexion, t_log *logger)
+bool send_handshake(t_log logger, int socket_conexion)
 {
   op_code_t op_code = HANDSHAKE;
   size_t bytes = send(socket_conexion, &op_code, sizeof(op_code_t), 0);
