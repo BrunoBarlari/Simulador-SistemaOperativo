@@ -12,6 +12,7 @@ int main(int argc, char *argv[])
 
     int socket_client = create_socket_client(logger, "127.0.0.1", "8003");
 
-    send(socket_client, HANDSHAKE, sizeof(op_code_t), 0);
+    op_code_t op_code = HANDSHAKE;
+
+    send(socket_client, 1, sizeof(op_code_t), 0);
 }
-it 

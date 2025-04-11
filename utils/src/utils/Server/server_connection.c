@@ -5,7 +5,7 @@ int create_socket_server(t_log *logger, char *ip, char *port)
 {
     int socket_servidor;
     struct addrinfo hints, *server_info;
-    log_info(logger, "Lo que me llega %s", port);
+   
 
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
@@ -89,13 +89,15 @@ void process_connections(void *args)
     t_conexion_args *conexion_args = (t_conexion_args *)args;
     t_log *logger = conexion_args->logger;
     int socket_conexion = conexion_args->socket_conexion;
-    free(conexion_args);
+    //free(conexion_args);
+    log_info(logger,"HILO TRABAJANDO");
 
     op_code_t op_code;
 
     while (socket_conexion != -1)
     {
        recv(socket_conexion, &op_code, sizeof(op_code_t), 0);
+       log_info(logger,"recibi %d", op_code); //EL PROBLEMA ES QUE ACA ESTA RECIBIENDO 0 EN VEZ DEL VALOR DEL OP_CODE QUE LE ENVIO
       
         switch (op_code)
         {
