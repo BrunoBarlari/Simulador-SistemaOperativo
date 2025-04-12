@@ -1,6 +1,6 @@
 #include "utils/Client/include/client_connection.h"
 
-int create_socket_client(t_log *logger, char *ip, char *port)
+int create_socket_client(t_log *logger, char *ip, char *port, int *socket_client)
 {
     struct addrinfo hints, *server_info;
 
@@ -14,30 +14,27 @@ int create_socket_client(t_log *logger, char *ip, char *port)
         return -1;
     }
 
-    int socket_client = socket(server_info->ai_family,
-                               server_info->ai_socktype,
-                               server_info->ai_protocol);
+    *socket_client = socket(server_info->ai_family,
+                            server_info->ai_socktype,
+                            server_info->ai_protocol);
 
-    if (socket_client == -1)
+    if (*socket_client == -1)
     {
         log_error(logger, "Error al crear el socket del cliente");
         freeaddrinfo(server_info);
         return -1;
     }
 
-    if (connect(socket_client, server_info->ai_addr, server_info->ai_addrlen) == -1)
+    if (connect(*socket_client, server_info->ai_addr, server_info->ai_addrlen) == -1)
     {
         log_error(logger, "Error al conectar al servidor");
         freeaddrinfo(server_info);
-        close(socket_client);
+        close(*socket_client);
         return -1;
     }
 
     freeaddrinfo(server_info);
     log_info(logger, "Cliente conectado a %s:%s", ip, port);
-    return socket_client;
+    return *socket_client != -1;
 }
-
-
-
 
