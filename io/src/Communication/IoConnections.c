@@ -14,6 +14,7 @@ void handle_kernel_messages(t_log *logger, int socket_kernel)
         {
         case HANDSHAKE:
             log_info(logger, "Handshake recibido del Kernel.");
+            //TODO: Funcion para deserializar el handshake y guardar la info en la estructura de datos correspondiente
             break;
 
         case -1:

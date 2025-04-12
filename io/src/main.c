@@ -1,22 +1,15 @@
 
 #include "./utils/Client/include/client_connection.h"
 #include "./Include/IoCommunicationProtocol.h"
-#include"./Include/IoConnections.h"
+#include "./Include/IoConnections.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <commons/log.h>
 #include <commons/config.h>
-#include <unistd.h> // Para close()
+#include <unistd.h>
 #include <string.h>
-// --- Incluye tus propios módulos ---
-// #include "config_io.h"    // Para cargar la config específica de IO (si lo separaste)
-#include "client_utils.h" // Para funciones como conectar_a_servidor (si lo separaste)
-#include "comms_io.h"     // Para funciones como enviar_handshake_io, recibir_paquete_kernel, enviar_confirmacion_io (si lo separaste)
-#include "signals.h"      // Para setup_signal_handlers y wait_for_exit_signal (si quieres cierre limpio)
-
-// int conectar_a_kernel(char* ip, char* puerto, t_log* logger); // Ejemplo
-// bool enviar_handshake_io(int socket_servidor, char* nombre_io, t_log* logger); // Ejemplo
+#include "signals.h"
 
 int main(int argc, char *argv[])
 {
@@ -36,20 +29,18 @@ int main(int argc, char *argv[])
     }
 
     log_info(logger_io, "Configuración cargada. Conectando a Kernel en %s:%s", ip_kernel, puerto_kernel);
+    // TODO: Implementar funcion de get configs que guarde en variable el nombre pasado
+    // get_config(char *path, char*value, &valor_a_guardar);
+    // get_config(path_config, "IP_KERNEL", &Ip_kernel);
 
-    // TODO: Implementar manejo de señales para cierre limpio
+    //  TODO: Implementar manejo de señales para cierre limpio
 
-    socket_kernel = create_socket_client(logger_io, ip_kernel, puerto_kernel);
-    if (socket_kernel == -1)
-    {
-        close_connections(logger_io, socket_kernel, config_io);
-        return EXIT_FAILURE;
-    }
+    create_socket_client(logger_io, ip_kernel, puerto_kernel, &socket_kernel); // Devuelve la conexion al server
 
     log_info(logger_io, "Conexión con Kernel establecida (socket %d).", socket_kernel);
 
     // -- PRIMER MENSAJE AL KERNEL --
-    if (send_handshake(logger_io, socket_kernel) == -1)
+    if (send_IoName(logger_io, socket_kernel, nombre_io) == -1)
     {
         close_connections(logger_io, socket_kernel, config_io);
         return EXIT_FAILURE;
@@ -64,6 +55,7 @@ int main(int argc, char *argv[])
     return EXIT_SUCCESS;
 }
 
+// TODO: Mover a utils
 void close_connections(t_log *logger, int socket, t_config *config)
 {
     log_info(logger, "Cerrando conexiones...");

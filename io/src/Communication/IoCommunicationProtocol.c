@@ -1,14 +1,16 @@
 
 
-bool send_handshake(t_log logger, int socket_conexion)
+bool send_IoName(t_log *logger, int *socket_conexion, char *nombre_io)
 {
   op_code_t op_code = HANDSHAKE;
-  size_t bytes = send(socket_conexion, &op_code, sizeof(op_code_t), 0);
-  if (bytes == -1)
+
+  if (serialize_send_IoName(logger, nombre_io, op_code, socket_conexion) == -1)
   {
-    log_error(logger, "Error al enviar el handshake");
+    log_error(logger, "Error al enviar el nombre del IO al Kernel");
     return false;
   }
-  log_info(logger, "Handshake enviado exitosamente");
+
   return true;
 }
+
+

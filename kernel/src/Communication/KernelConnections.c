@@ -62,7 +62,7 @@ void *listener_thread_routine(void *arg)
     }
   }
 
-  //free(listener_args);
+  // free(listener_args);
   log_info(logger, "Hilo escuchador para socket %d finalizado.", socket_escucha);
   return NULL;
 }
@@ -142,4 +142,23 @@ int start_kernel_server(t_log *logger /*, t_kernel_config* config */)
   config_destroy(config);
 
   return 0; // Éxito al iniciar
+}
+
+void process_kernel_connections(void *args)
+{
+  t_conexion_args *conexion_args = (t_conexion_args *)args;
+  t_log *logger = conexion_args->logger;
+  int socket_conexion = conexion_args->socket_conexion;
+
+  log_info(logger, "Conexión aceptada en socket %d", socket_conexion);
+
+  // Aquí puedes manejar la lógica de la conexión
+
+  
+
+  // Por ejemplo, recibir mensajes del cliente y procesarlos
+
+  // Cerrar el socket al finalizar
+  close(socket_conexion);
+  free(conexion_args);
 }

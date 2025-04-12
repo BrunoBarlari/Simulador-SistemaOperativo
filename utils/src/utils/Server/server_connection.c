@@ -82,45 +82,5 @@ int handle_clients(t_log *logger, int socket_servidor)
     return 0;
 }
 
-// Hilo que atiende los mensajes del cliente
-void process_connections(void *args)
-{
-    t_conexion_args *conexion_args = (t_conexion_args *)args;
-    t_log *logger = conexion_args->logger;
-    int socket_conexion = conexion_args->socket_conexion;
-    free(conexion_args);
 
-    op_code_t op_code;
-
-    while (socket_conexion != -1)
-    {
-
-        if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
-        {
-            log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
-            return;
-        }
-
-        switch (op_code)
-        {
-        case HANDSHAKE:
-            log_info(logger, "Handshake recibido");
-            send(socket_conexion, &op_code, sizeof(op_code_t), 0);
-            log_info(logger, "HANDSHAKE enviado al cliente");
-            break;
-
-        default:
-            log_error(logger, "Error: op_code no reconocido");
-            break;
-        }
-    }
-}
-
-void close_connections(t_log *logger, int socket, t_config *config)
-{
-    log_info(logger, "Cerrando conexiones...");
-    close(socket_kernel);
-    config_destroy(config_io);
-    log_destroy(logger_io);
-}
 

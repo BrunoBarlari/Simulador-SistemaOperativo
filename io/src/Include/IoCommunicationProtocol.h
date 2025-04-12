@@ -12,7 +12,6 @@ typedef enum
 } op_code_t;
 
 // Function declarations
-bool send_handshake(int socket_conexion, t_log *logger);
-
+bool send_IoName(int socket_conexion, t_log *logger);
 
 #endif
