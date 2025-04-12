@@ -15,7 +15,7 @@ char* get_config(char* path, char* value, t_log* logger) {
     return valor_a_guardar;
 }
 
-
+/*
 void close_connections(t_log *logger, int socket, t_config *config)
 {
     log_info(logger, "Cerrando conexiones...");
@@ -24,3 +24,4 @@ void close_connections(t_log *logger, int socket, t_config *config)
     log_destroy(logger_io);
 }
 
+*/

@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include "commons/log.h"
+#include "commons/config.h"
 
 
 // Function prototypes

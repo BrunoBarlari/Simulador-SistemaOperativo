@@ -26,6 +26,6 @@ typedef enum
 
 } op_code_t;
 
-int create_socket_client(t_log *logger, char *ip, char *port);
+int create_socket_client(t_log *logger, char *ip, char *port, int *socket_client);
 
 #endif

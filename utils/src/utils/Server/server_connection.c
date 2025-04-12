@@ -82,5 +82,7 @@ int handle_clients(t_log *logger, int socket_servidor)
     return 0;
 }
 
-
+void process_connections(void *args){
+    printf("hola\n");
+}
 

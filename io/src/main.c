@@ -2,7 +2,6 @@
 #include "./utils/Client/include/client_connection.h"
 #include "./Include/IoCommunicationProtocol.h"
 #include "./Include/IoConnections.h"
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <commons/log.h>
