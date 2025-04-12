@@ -1,5 +1,4 @@
 #include "../Include/Communication/KernelCommunicationProtocol.h"
-
 // Aca se van a definir los mensajes a enviar y la serializacion
 
 static volatile sig_atomic_t exit_request_received = 0;
@@ -65,42 +64,32 @@ void wait_for_exit_signal(void)
   }
 }
 
-
 void process_kernel_connections(void *args)
 {
-    t_conexion_args *conexion_args = (t_conexion_args *)args;
-    t_log *logger = conexion_args->logger;
-    int socket_conexion = conexion_args->socket_conexion;
-    free(conexion_args);
+  t_conexion_args *conexion_args = (t_conexion_args *)args;
+  t_log *logger = conexion_args->logger;
+  int socket_conexion = conexion_args->socket_conexion;
+  free(conexion_args);
 
-    op_code_t op_code;
+  op_code_t op_code;
 
-    while (socket_conexion != -1)
+  while (socket_conexion != -1)
+  {
+    if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
     {
-        if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
-        {
-            log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
-            return;
-        }
-
-        switch (op_code)
-        {
-        case HANDSHAKE:
-            log_info(logger, "Handshake recibido");
-
-            // Deseriliaza
-
-            
-
-            
-
-            send(socket_conexion, &op_code, sizeof(op_code_t), 0);
-            log_info(logger, "HANDSHAKE enviado al cliente");
-            break;
-
-        default:
-            log_error(logger, "Error: op_code no reconocido");
-            break;
-        }
+      log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
+      return;
     }
+
+    switch (op_code)
+    {
+    case HANDSHAKE:
+      deserialize_send_IoName(socket_conexion);
+      break;
+
+    default:
+      log_error(logger, "Error: op_code no reconocido");
+      break;
+    }
+  }
 }

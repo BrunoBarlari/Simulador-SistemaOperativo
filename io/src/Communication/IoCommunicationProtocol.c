@@ -1,8 +1,8 @@
-
+#include "../Include/IoCommunicationProtocol.h"
 
 bool send_IoName(t_log *logger, int *socket_conexion, char *nombre_io)
 {
-  op_code_t op_code = HANDSHAKE;
+  op_code_io_t op_code = HANDSHAKE;
 
   if (serialize_send_IoName(logger, nombre_io, op_code, socket_conexion) == -1)
   {
@@ -12,5 +12,3 @@ bool send_IoName(t_log *logger, int *socket_conexion, char *nombre_io)
 
   return true;
 }
-
-
