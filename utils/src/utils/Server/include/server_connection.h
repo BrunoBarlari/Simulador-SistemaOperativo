@@ -14,11 +14,7 @@
 #include <commons/string.h>
 #include <commons/collections/list.h>
 
-typedef enum
-{
-  HANDSHAKE = 1
 
-} op_code_t;
 
 typedef struct
 {

@@ -19,13 +19,8 @@
 #include <commons/log.h>
 #include <string.h>
 #include <stdlib.h>
+#include "../../kernel/src/Include/Communication/KernelCommunicationProtocol.h"
 
-typedef enum
-{
-  HANDSHAKE = 1,
-
-} op_code_t;
-
-int create_socket_client(t_log *logger, char *ip, char *port);
+int create_socket_client(t_log *logger, char *ip, char *port, int *socket_client);
 
 #endif

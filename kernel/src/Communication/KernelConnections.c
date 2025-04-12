@@ -1,4 +1,5 @@
 #include "../Include/Communication/KernelConnections.h"
+#include <pthread.h>
 
 void *listener_thread_routine(void *arg)
 {
@@ -41,7 +42,7 @@ void *listener_thread_routine(void *arg)
       // }
 
       // Lanzas la función que maneja la lógica del cliente (tu process_connections)
-      int create_result = pthread_create(&working_thread, NULL, (void *)process_connections, (void *)args_trabajador);
+      int create_result = pthread_create(&working_thread, NULL, (void *)process_kernel_connections, (void *)args_trabajador);
 
       if (create_result != 0)
       {
@@ -142,23 +143,4 @@ int start_kernel_server(t_log *logger /*, t_kernel_config* config */)
   config_destroy(config);
 
   return 0; // Éxito al iniciar
-}
-
-void process_kernel_connections(void *args)
-{
-  t_conexion_args *conexion_args = (t_conexion_args *)args;
-  t_log *logger = conexion_args->logger;
-  int socket_conexion = conexion_args->socket_conexion;
-
-  log_info(logger, "Conexión aceptada en socket %d", socket_conexion);
-
-  // Aquí puedes manejar la lógica de la conexión
-
-  
-
-  // Por ejemplo, recibir mensajes del cliente y procesarlos
-
-  // Cerrar el socket al finalizar
-  close(socket_conexion);
-  free(conexion_args);
 }
