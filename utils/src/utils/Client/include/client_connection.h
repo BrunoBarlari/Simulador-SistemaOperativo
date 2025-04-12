@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include "../../kernel/src/Include/Communication/KernelCommunicationProtocol.h"
 
+
 int create_socket_client(t_log *logger, char *ip, char *port, int *socket_client);
 
 #endif
