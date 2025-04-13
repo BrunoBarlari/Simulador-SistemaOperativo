@@ -19,6 +19,7 @@
 #include <commons/log.h>
 #include <string.h>
 #include <stdlib.h>
+#include "utils/utils.h"
 
 typedef enum
 {

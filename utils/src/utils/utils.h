@@ -9,7 +9,13 @@
 #include "commons/config.h"
 
 
-// Function prototypes
+// STRUCTS
+typedef struct
+{
+	op_code codigo_operacion;
+	t_buffer* buffer;
+} t_paquete;
+
 //TODO: Incluir las otras funciones de utils 
 char *get_config(char* path, char* value, t_log* logger); 
 
