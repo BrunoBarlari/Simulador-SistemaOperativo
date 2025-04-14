@@ -14,8 +14,6 @@ void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_io_t op_code
     buffer->offset += sizeof(uint32_t);
     memcpy(buffer->stream + buffer->offset, nombre_io, nombre_length);
 
-    free(nombre_io);
-
     // Empaquetar el buffer en un paquete
 
     t_IoMessage *paquete = malloc(sizeof(t_IoMessage));
@@ -24,7 +22,7 @@ void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_io_t op_code
     paquete->buffer = buffer;
 
     void *to_send = malloc(buffer->stream_size + sizeof(op_code_io_t) + sizeof(uint32_t));
-    size_t offset = 0;
+    uint32_t offset = 0;
 
     memcpy(to_send + offset, &(paquete->op_code), sizeof(op_code_io_t));
     offset += sizeof(op_code_io_t);
@@ -39,6 +37,7 @@ void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_io_t op_code
         return -1;
     }
 
+    //free(nombre_io);
     free(to_send);
     free(paquete->buffer->stream);
     free(paquete->buffer);
