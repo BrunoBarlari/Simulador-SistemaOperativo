@@ -1,4 +1,5 @@
-//Aca se van a serializar los mensajes que va a enviar el Kernel 
+// Aca se van a serializar los mensajes que va a enviar el Kernel
+#include "../Include/Communication/KernelMessagSerialization.h"
 
 char *deserialize_send_IoName(int socket_conection)
 {
@@ -9,7 +10,7 @@ char *deserialize_send_IoName(int socket_conection)
 
     // Después ya podemos recibir el buffer. Primero su tamaño seguido del contenido
     recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
-    paquete->buffer->stream = malloc(paquete->buffer->stream_size); 
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
     recv(socket_conection, paquete->buffer->stream, paquete->buffer->stream_size, 0);
 
     void *stream = paquete->buffer->stream;
