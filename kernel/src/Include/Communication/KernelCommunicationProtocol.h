@@ -5,6 +5,7 @@
 #include "../../io/src/Include/IoMessageSerialization.h"
 #include "../../io/src/Include/IoCommunicationProtocol.h"
 #include "../../io/src/Include/IoConnections.h"
+#include "../../kernel/src/Include/Communication/KernelMessagSerialization.h"
 #include <commons/log.h>
 #include <unistd.h>
 #include <stdio.h>

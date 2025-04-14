@@ -10,12 +10,8 @@ char *get_config(char *path, char *value, t_log *logger)
         return NULL;
     }
 
-    char *valor_a_guardar = config_get_string_value(config, value);
-    config_destroy(config);
-
-    return valor_a_guardar;
+    return config_get_string_value(config, value);
 }
-
 
 /*
 
@@ -27,4 +23,3 @@ void close_connections(t_log *logger, int socket, t_config *config)
     log_destroy(logger);
 }
 */
-
