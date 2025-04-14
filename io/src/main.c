@@ -38,8 +38,6 @@ int main(int argc, char *argv[])
 
     create_socket_client(logger_io, ip_kernel, puerto_kernel, &socket_kernel); // Devuelve la conexion al server
 
-    log_info(logger_io, "Conexión con Kernel establecida (socket %d).", socket_kernel);
-
     // -- PRIMER MENSAJE AL KERNEL --
     if (send_IoName(logger_io, socket_kernel, "TECLADO") == -1)
     {

@@ -84,7 +84,9 @@ void process_kernel_connections(void *args)
     switch (op_code)
     {
     case HANDSHAKE:
-      deserialize_send_IoName(socket_conexion);
+
+      char *mensaje = deserialize_send_IoName(socket_conexion);
+      log_info(logger, "Handshake de %s recibido", mensaje);
       break;
 
     default:
