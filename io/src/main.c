@@ -18,8 +18,8 @@ int main(int argc, char *argv[])
 
     t_log *logger_io = log_create("io.log", "IO_Module", 1, LOG_LEVEL_INFO);
 
-    char *puerto_kernel = get_config("src/configs.config", "IP_KERNEL", logger_io);
-    char *ip_kernel = get_config("src/configs.config", "PUERTO_KERNEL", logger_io);
+    char *ip_kernel = get_config("src/configs.config", "IP_KERNEL", logger_io);
+    char *puerto_kernel = get_config("src/configs.config", "PUERTO_KERNEL", logger_io);
 
     // if (argc < 3)
     // { // Se espera: ./io <nombre_io>
