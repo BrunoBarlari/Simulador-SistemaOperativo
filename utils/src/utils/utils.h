@@ -20,8 +20,19 @@
 #include <pthread.h>
 #include <errno.h>
 
+
+// STRUCTS
+typedef struct
+{
+	op_code codigo_operacion;
+	t_buffer* buffer;
+} t_paquete;
+
+
+
 // Function prototypes
 // TODO: Incluir las otras funciones de utils
 char *get_config(char *path, char *value, t_log *logger);
+
 
 #endif // UTILS_H

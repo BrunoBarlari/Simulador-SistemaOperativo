@@ -144,3 +144,58 @@ int start_kernel_server(t_log *logger /*, t_kernel_config* config */)
 
   return 0; // Éxito al iniciar
 }
+
+
+void process_kernel_connections(void *args)
+{
+  t_conexion_args *conexion_args = (t_conexion_args *)args;
+  t_log *logger = conexion_args->logger;
+  int socket_conexion = conexion_args->socket_conexion;
+
+  log_info(logger, "Conexión aceptada en socket %d", socket_conexion);
+
+  // Aquí puedes manejar la lógica de la conexión
+
+  
+
+  // Por ejemplo, recibir mensajes del cliente y procesarlos
+
+  // Cerrar el socket al finalizar
+  close(socket_conexion);
+  free(conexion_args);
+}
+
+int create_mem_socket(t_log *logger)
+{
+    int socket_mem;
+    char *ip_mem = get_config("src/Communication/configs.config", "IP_MEMORIA", logger);
+    if (ip_mem == NULL) {
+        log_error(logger, "No se pudo obtener la IP de Memoria desde el archivo de configuración.");
+        return NULL;
+    }
+
+    char *puerto_mem = get_config("src/Communication/configs.config", "PUERTO_MEMORIA", logger);
+    if (puerto_mem == NULL) {
+        log_error(logger, "No se pudo obtener el puerto de Memoria desde el archivo de configuración.");
+        free(ip_mem);  // Liberar ip_mem antes de salir
+        return NULL;
+    }
+
+    // Crea el socket cliente
+    if (!create_socket_client(logger, ip_mem, puerto_mem, &socket_mem)) {
+        log_error(logger, "Error al crear el socket con Memoria.");
+        free(ip_mem);
+        free(puerto_mem);
+        return NULL;
+    }
+
+    log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", socket_mem);
+    return socket_mem;
+}
+
+int send_kernel_name(t_log *logger, int socket_mem, char *name)
+{
+  
+}
+=======
+
