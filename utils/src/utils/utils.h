@@ -7,6 +7,18 @@
 #include <stdbool.h>
 #include "commons/log.h"
 #include "commons/config.h"
+#include <unistd.h>
+#include <string.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <netdb.h>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <arpa/inet.h>
+#include <pthread.h>
+#include <errno.h>
 
 
 // STRUCTS
@@ -16,9 +28,11 @@ typedef struct
 	t_buffer* buffer;
 } t_paquete;
 
-//TODO: Incluir las otras funciones de utils 
-char *get_config(char* path, char* value, t_log* logger); 
 
+
+// Function prototypes
+// TODO: Incluir las otras funciones de utils
+char *get_config(char *path, char *value, t_log *logger);
 
 
 #endif // UTILS_H

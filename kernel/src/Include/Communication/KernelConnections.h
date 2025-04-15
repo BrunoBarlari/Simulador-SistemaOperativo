@@ -1,5 +1,6 @@
 #ifndef KERNELCONNECTIONS_H_
 #include "utils/Server/include/server_connection.h"
+#include "./Include/Communication/KernelCommunicationProtocol.h"
 #include <commons/config.h>
 #include "utils/Client/include/client_connection.h"
 #include "utils/utils.h"

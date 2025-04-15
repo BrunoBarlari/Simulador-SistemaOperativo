@@ -1,8 +1,10 @@
 #include "./Include/Communication/KernelConnections.h"
 #include "./Include/Communication/KernelCommunicationProtocol.h"
+#include "./Include/Communication/KernelMessagSerialization.h"
+#include "../../kernel/src/Include/Communication/KernelCommunicationProtocol.h"
 
 int main()
-{   
+{
     t_log *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_INFO);
     if (logger == NULL)
     {
