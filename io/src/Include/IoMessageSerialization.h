@@ -7,7 +7,7 @@
 
 typedef enum
 {
-    HANDSHAKE_KERNEL = 1
+    HANDSHAKE = 1
 } op_code_io_t;
 
 typedef struct
@@ -29,6 +29,6 @@ t_buffer *buffer_create(uint32_t size);
 void buffer_destroy(t_buffer *buffer);
 void buffer_add_string(t_buffer *buffer, uint32_t length, char *string);
 char *buffer_read_string(t_buffer *buffer, uint32_t *length);
-//char *deserialize_send_IoName(int socket_conection);
+// char *deserialize_send_IoName(int socket_conection);
 
 #endif // IO_MESSAGE_SERIALIZATION_H

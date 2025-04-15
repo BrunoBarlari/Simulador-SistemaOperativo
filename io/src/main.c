@@ -46,6 +46,8 @@ int main(int argc, char *argv[])
 
     log_info(logger_io, "Esperando solicitudes del Kernel...");
 
+    sleep(15);
+
     // close_connections(logger_io, socket_kernel, config_io);
     return EXIT_SUCCESS;
 }
