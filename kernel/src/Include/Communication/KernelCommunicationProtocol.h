@@ -13,7 +13,10 @@
 
 typedef enum
 {
-    HANDSHAKE = 1
+    HANDSHAKEIO = 1,
+    HANDSHAKEDISPATCH, 
+    HANDSHAKEINTERRUPT,
+    
 } op_code_t;
 
 int setup_signal_handlers(t_log *logger);

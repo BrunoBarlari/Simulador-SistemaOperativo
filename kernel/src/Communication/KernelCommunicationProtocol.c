@@ -83,10 +83,18 @@ void process_kernel_connections(void *args)
 
     switch (op_code)
     {
-    case HANDSHAKE:
+    case HANDSHAKEIO:
 
-      char* name = deserialize_send_IoName(socket_conexion);
-      log_info(logger, "Handshake de %s recibido",name);
+      char *name = deserialize_send_IoName(socket_conexion);
+      log_info(logger, "Handshake de %s recibido", name);
+      break;
+
+    case HANDSHAKEDISPATCH:
+      log_info(logger, "Dispatch conectado");
+      break;
+
+    case HANDSHAKEINTERRUPT:
+      log_info(logger, "Interrupt conectado");
       break;
 
     default:

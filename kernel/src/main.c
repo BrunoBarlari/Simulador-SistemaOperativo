@@ -1,6 +1,7 @@
 #include "./Include/Communication/KernelConnections.h"
 #include "./Include/Communication/KernelCommunicationProtocol.h"
 #include "./Include/Communication/KernelMessagSerialization.h"
+#include "../../kernel/src/Include/Communication/KernelCommunicationProtocol.h"
 
 int main()
 {

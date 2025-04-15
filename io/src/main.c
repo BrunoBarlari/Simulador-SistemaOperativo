@@ -18,8 +18,8 @@ int main(int argc, char *argv[])
 
     t_log *logger_io = log_create("io.log", "IO_Module", 1, LOG_LEVEL_INFO);
 
-    char *puerto_kernel = get_config("src/configs.config", "IP_KERNEL", logger_io);
-    char *ip_kernel = get_config("src/configs.config", "PUERTO_KERNEL", logger_io);
+    char *ip_kernel = get_config("src/configs.config", "IP_KERNEL", logger_io);
+    char *puerto_kernel = get_config("src/configs.config", "PUERTO_KERNEL", logger_io);
 
     // if (argc < 3)
     // { // Se espera: ./io <nombre_io>
@@ -45,6 +45,8 @@ int main(int argc, char *argv[])
     // TODO: hacer un recv que se quede a la espera de lo enviado por el kernel
 
     log_info(logger_io, "Esperando solicitudes del Kernel...");
+
+    sleep(15);
 
     // close_connections(logger_io, socket_kernel, config_io);
     return EXIT_SUCCESS;
