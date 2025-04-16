@@ -20,19 +20,33 @@
 #include <pthread.h>
 #include <errno.h>
 
+typedef enum
+{	
+	IO = 1,
+    KERNEL = 2,
+	CPU = 3,
+	MEMORIA = 4
+    
+} op_code;
 
-// STRUCTS
 typedef struct
 {
-	op_code codigo_operacion;
-	t_buffer* buffer;
+    uint32_t stream_size;
+    void *stream; // Payload
+
+} t_buffer_V2;
+
+typedef struct
+{
+    op_code op_code;
+    t_buffer_V2 *buffer;
 } t_paquete;
-
-
 
 // Function prototypes
 // TODO: Incluir las otras funciones de utils
 char *get_config(char *path, char *value, t_log *logger);
+void* serialize_message(t_log* logger, void* mensaje, uint32_t data_size, op_code op_code, int socket_conexion);
+void* deserialize_message(int socket_conection, t_log *logger);
 
 
 #endif // UTILS_H

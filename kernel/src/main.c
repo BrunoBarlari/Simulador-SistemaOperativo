@@ -2,6 +2,7 @@
 #include "./Include/Communication/KernelCommunicationProtocol.h"
 #include "./Include/Communication/KernelMessagSerialization.h"
 #include "../../kernel/src/Include/Communication/KernelCommunicationProtocol.h"
+#include "utils/utils.h"
 
 int main()
 {
@@ -24,7 +25,16 @@ int main()
     // Cargar configuración
     // ...
 
+    //Conectar memoria
+    int socket_mem = create_mem_socket(logger);
+
+    if (serialize_message(logger, "Hola", sizeof("Hola"), KERNEL, socket_mem) == -1)
+    {
+      log_error(logger, "Error al enviar el nombre del Kernel a mem");
+      return false;
+    }
     // Iniciar los servidores
+   
     log_info(logger, "Iniciando servidores del Kernel...");
     if (start_kernel_server(logger /*, config */) == -1)
     {
