@@ -9,9 +9,9 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    int socket_servidor = create_socket_server(logger, "127.0.0.1", "8003");
-
+    int socket_servidor = create_socket_server(logger, "127.0.0.1", "8002");
     while (handle_clients(logger, socket_servidor))
     {
+
     }
 }
