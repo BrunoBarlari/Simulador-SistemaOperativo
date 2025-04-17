@@ -109,6 +109,7 @@ void process_connections(void *args)
 
             deserialize_message(socket_conexion, logger);
 
+
             // log_info(logger, "Handshake de %s recibido", name);
             break;
 
@@ -123,4 +124,6 @@ void process_connections(void *args)
             break;
         }
     }
+
 }
+
