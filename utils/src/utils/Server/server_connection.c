@@ -106,11 +106,10 @@ void process_connections(void *args)
     {
     case KERNEL:
 
-        log_error(logger, "Kernel conectado");
+        log_info(logger, "Kernel conectado");
 
         deserialize_message(socket_conexion, logger);
 
-      //log_info(logger, "Handshake de %s recibido", name);
         break;
 
     default:
@@ -120,4 +119,3 @@ void process_connections(void *args)
     }
   }
 }
-
