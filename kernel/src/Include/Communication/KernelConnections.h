@@ -1,10 +1,15 @@
-#ifndef KERNELCONNECTIONS_H_
-#include "utils/Server/include/server_connection.h"
-#include "./Include/Communication/KernelCommunicationProtocol.h"
+#ifndef KERNEL_CONNECTIONS_H_
+#define KERNEL_CONNECTIONS_H_
+
+#include <commons/log.h>
 #include <commons/config.h>
+#include <string.h>
+
+#include "utils/Server/include/server_connection.h"
 #include "utils/Client/include/client_connection.h"
 #include "utils/utils.h"
 #include "../kernel_config.h"
+#include "KernelCommunicationProtocol.h"
 
 typedef struct
 {
@@ -19,4 +24,5 @@ uint8_t generate_server_connections(int *socket_cpu_dispatch, int *socket_cpu_in
 void *listener_thread_routine(void *arg);
 int start_kernel_server(t_log *logger, t_kernel_config *config);
 int create_mem_socket(t_log *logger, t_kernel_config *config);
-#endif
+
+#endif /* KERNEL_CONNECTIONS_H_ */

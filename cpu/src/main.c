@@ -1,5 +1,12 @@
-#include <utils/Client/include/client_connection.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <commons/log.h>
+
+#include "utils/Client/include/client_connection.h"
 #include "Include/cpu_config.h"
+#include "Include/Communication/CpuCommunicationProtocol.h"
+#include "Include/Communication/CpuConnections.h"
 
 int main(int argc, char *argv[])
 {

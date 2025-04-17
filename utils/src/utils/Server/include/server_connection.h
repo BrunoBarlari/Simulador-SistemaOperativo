@@ -1,20 +1,23 @@
 #ifndef SERVER_CONNECTION_H_
 #define SERVER_CONNECTION_H_
 
-#include <inttypes.h>
-#include <sys/socket.h>
-#include <unistd.h>
+// Standard C libraries
 #include <stdio.h>
-#include <stdbool.h>
-#include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <inttypes.h>
+#include <unistd.h>
+
+// Commons libraries
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/string.h>
 #include <commons/collections/list.h>
 
-
+// Socket libraries
+#include <sys/socket.h>
 
 typedef struct
 {
@@ -28,4 +31,4 @@ int handle_clients(t_log *logger, int socket_servidor);
 void process_connections(void *args);
 void close_connections(t_log *logger, int socket, t_config *config);
 
-#endif
+#endif /* SERVER_CONNECTION_H_ */

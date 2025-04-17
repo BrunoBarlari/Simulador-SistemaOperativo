@@ -1,14 +1,17 @@
-#include "./utils/Client/include/client_connection.h"
-#include "./Include/IoCommunicationProtocol.h"
-#include "./Include/IoConnections.h"
-#include "./Include/io_config.h"
-#include "../../utils/src/utils/utils.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include <commons/log.h>
-#include <commons/config.h>
 #include <unistd.h>
 #include <string.h>
+#include <commons/log.h>
+#include <commons/config.h>
+
+#include "utils/Client/include/client_connection.h"
+#include "Include/IoCommunicationProtocol.h"
+#include "Include/IoConnections.h"
+#include "Include/io_config.h"
+
+// Function prototype for close_connections since it's not in utils.h
+void close_connections(t_log *logger, int socket, t_config *config);
 
 int main(int argc, char *argv[])
 {

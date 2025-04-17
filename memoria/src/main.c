@@ -1,7 +1,11 @@
-#include "./utils/Server/include/server_connection.h"
-#include "Include/memory_config.h"
-#include <commons/log.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <signal.h>
+#include <commons/log.h>
+
+#include "Include/memory_config.h"
+#include "utils/Server/include/server_connection.h"
 
 int main(int argc, char *argv[])
 {

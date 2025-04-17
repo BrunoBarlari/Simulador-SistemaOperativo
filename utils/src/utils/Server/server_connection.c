@@ -1,7 +1,7 @@
-#include "utils/Server/include/server_connection.h"
+#include "include/server_connection.h"
 #include <netdb.h>
 #include <pthread.h>
-#include "utils/utils.h"
+#include "../utils.h"
 
 int create_socket_server(t_log *logger, char *ip, char *port)
 {
@@ -84,40 +84,38 @@ int handle_clients(t_log *logger, int socket_servidor)
     return 0;
 }
 
-
 void process_connections(void *args)
 {
-  t_conexion_args *conexion_args = (t_conexion_args *)args;
-  t_log *logger = conexion_args->logger;
-  int socket_conexion = conexion_args->socket_conexion;
-  free(conexion_args);
-  log_info(logger, "Entro al process");
-  op_code op_code;
+    t_conexion_args *conexion_args = (t_conexion_args *)args;
+    t_log *logger = conexion_args->logger;
+    int socket_conexion = conexion_args->socket_conexion;
+    free(conexion_args);
+    log_info(logger, "Entro al process");
+    op_code op_code;
 
-  while (socket_conexion != -1)
-  {
-    if (recv(socket_conexion, &op_code, sizeof(op_code), 0) == 0)
+    while (socket_conexion != -1)
     {
-      log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
-      return;
+        if (recv(socket_conexion, &op_code, sizeof(op_code), 0) == 0)
+        {
+            log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
+            return;
+        }
+
+        switch (op_code)
+        {
+        case KERNEL:
+
+            log_error(logger, "Kernel conectado");
+
+            deserialize_message(socket_conexion, logger);
+
+            // log_info(logger, "Handshake de %s recibido", name);
+            break;
+
+        default:
+
+            log_error(logger, "Error: op_code no reconocido");
+            break;
+        }
     }
-
-    switch (op_code)
-    {
-    case KERNEL:
-
-        log_error(logger, "Kernel conectado");
-
-        deserialize_message(socket_conexion, logger);
-
-      //log_info(logger, "Handshake de %s recibido", name);
-        break;
-
-    default:
-        
-        log_error(logger, "Error: op_code no reconocido");
-        break;
-    }
-  }
 }
-

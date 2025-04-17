@@ -1,4 +1,6 @@
-#include "./Include/IoMessageSerialization.h"
+#include "../Include/IoMessageSerialization.h"
+#include <string.h>
+#include <sys/socket.h>
 
 void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_io_t op_code, int socket_conexion)
 {
@@ -37,7 +39,7 @@ void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_io_t op_code
         return -1;
     }
 
-    //free(nombre_io);
+    // free(nombre_io);
     free(to_send);
     free(paquete->buffer->stream);
     free(paquete->buffer);
@@ -52,6 +54,7 @@ t_buffer *buffer_create(uint32_t size)
     buffer->stream_size = size;
     buffer->offset = 0;
     buffer->stream = malloc(buffer->stream_size);
+    return buffer;
 }
 
 void buffer_destroy(t_buffer *buffer)

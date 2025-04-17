@@ -1,12 +1,15 @@
 #ifndef CPU_CONFIG_H_
 #define CPU_CONFIG_H_
 
+// Standard C libraries
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <string.h>
+
+// Commons libraries
 #include <commons/config.h>
 #include <commons/log.h>
-#include <string.h>
 
 // Estructura para almacenar la configuración de la CPU
 typedef struct

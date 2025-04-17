@@ -1,7 +1,12 @@
-#include "./Include/Communication/KernelConnections.h"
-#include "./Include/Communication/KernelCommunicationProtocol.h"
-#include "./Include/Communication/KernelMessagSerialization.h"
-#include "./Include/kernel_config.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <commons/log.h>
+
+#include "Include/kernel_config.h"
+#include "Include/Communication/KernelConnections.h"
+#include "Include/Communication/KernelCommunicationProtocol.h"
+#include "Include/Communication/KernelMessagSerialization.h"
 #include "utils/utils.h"
 
 int main()
