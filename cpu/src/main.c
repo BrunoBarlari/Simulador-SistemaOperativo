@@ -12,6 +12,7 @@ int main(int argc, char *argv[])
 {
     int socket_dispatch;
     int socket_interrupt;
+    int socket_memoria;
 
     t_log *logger = log_create("Cpu.log", "CPU", 1, LOG_LEVEL_INFO);
 
@@ -48,19 +49,32 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_memoria) == -1)
+    {
+        log_error(logger, "No se pudo establecer conexión con la memoria");
+        destruir_configuracion_cpu(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
     log_info(logger, "Conexiones establecidas con el Kernel");
+    log_info(logger, "Conexiones establecidas con el Kernel");
+    log_info(logger, "Conexiones establecidas con Memoria");
     log_info(logger, "Configuración cargada exitosamente");
 
     op_code_t hand_shake_dispatch = HANDSHAKEDISPATCH;
     op_code_t hand_shake_interrupt = HANDSHAKEINTERRUPT;
+    op_code_t hand_shake_memoria = HANDSHAKEMEMORIA;
 
     send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
     log_info(logger, "HandShake de dispatch enviado");
     send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
     log_info(logger, "HandShake de interrupt enviado");
+    send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
+    log_info(logger, "HandShake a memoria enviado");
 
     // Aquí va el resto del código de ejecución de la CPU
-
+    
     sleep(20);
 
     // Liberar recursos

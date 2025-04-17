@@ -37,6 +37,7 @@ typedef enum
     HANDSHAKEIO = 11,
     HANDSHAKEDISPATCH = 12,
     HANDSHAKEINTERRUPT = 13,
+    HANDSHAKEMEMORIA = 14,
 
     // Add other operation codes here as needed
 
