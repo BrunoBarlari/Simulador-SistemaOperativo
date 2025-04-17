@@ -68,31 +68,24 @@ void *listener_thread_routine(void *arg)
   return NULL;
 }
 
-int start_kernel_server(t_log *logger /*, t_kernel_config* config */)
+int start_kernel_server(t_log *logger, t_kernel_config *config)
 {
   int socket_escucha_cpu_dispatch;
   int socket_escucha_cpu_interrupt;
   int socket_escucha_io;
 
-  t_config *config = config_create("src/Communication/configs.config");
-
   if (config == NULL)
   {
-    log_error(logger, "No se pudo abrir el archivo de configuración\n");
-    exit(EXIT_FAILURE);
+    log_error(logger, "La configuración del Kernel es nula");
+    return -1;
   }
 
-  // Modificar configs
-  char *dispatch_port = config_get_string_value(config, "PUERTO_ESCUCHA_DISPATCH");
-  char *interrupt_port = config_get_string_value(config, "PUERTO_ESCUCHA_INTERRUPT");
-  char *io_port = config_get_string_value(config, "PUERTO_ESCUCHA_IO");
-  char *listen_ip = config_get_string_value(config, "IP_MEMORIA"); // Escuchar en todas las interfaces
+  log_info(logger, "Puertos de escucha: Dispatch(%s), Interrupt(%s), IO(%s)",
+           config->PUERTO_ESCUCHA_DISPATCH, config->PUERTO_ESCUCHA_INTERRUPT, config->PUERTO_ESCUCHA_IO);
 
-  log_info(logger, "%s, %s, %s ", dispatch_port, interrupt_port, io_port);
-
-  socket_escucha_cpu_dispatch = create_socket_server(logger, listen_ip, dispatch_port);
-  socket_escucha_cpu_interrupt = create_socket_server(logger, listen_ip, interrupt_port);
-  socket_escucha_io = create_socket_server(logger, listen_ip, io_port);
+  socket_escucha_cpu_dispatch = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_DISPATCH);
+  socket_escucha_cpu_interrupt = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_INTERRUPT);
+  socket_escucha_io = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_IO);
 
   if (socket_escucha_cpu_dispatch == -1 || socket_escucha_cpu_interrupt == -1 || socket_escucha_io == -1)
   {
@@ -137,59 +130,28 @@ int start_kernel_server(t_log *logger /*, t_kernel_config* config */)
 
   log_info(logger, "Hilos escuchadores lanzados en background.");
 
-  // Nota: Ya no cerramos los sockets de escucha aquí, los hilos los usan.
-  // Se cerrarán cuando el proceso Kernel termine o implementes una señal de cierre.
-
-  config_destroy(config);
-
   return 0; // Éxito al iniciar
 }
 
-
-// void process_kernel_connections(void *args)
-// {
-//   t_conexion_args *conexion_args = (t_conexion_args *)args;
-//   t_log *logger = conexion_args->logger;
-//   int socket_conexion = conexion_args->socket_conexion;
-
-//   log_info(logger, "Conexión aceptada en socket %d", socket_conexion);
-
-//   // Aquí puedes manejar la lógica de la conexión
-
-  
-
-//   // Por ejemplo, recibir mensajes del cliente y procesarlos
-
-//   // Cerrar el socket al finalizar
-//   close(socket_conexion);
-//   free(conexion_args);
-// }
-
-int create_mem_socket(t_log *logger)
+int create_mem_socket(t_log *logger, t_kernel_config *config)
 {
-    int socket_mem;
-    char *ip_mem = get_config("src/Communication/configs.config", "IP_MEMORIA", logger);
-    if (ip_mem == NULL) {
-        log_error(logger, "No se pudo obtener la IP de Memoria desde el archivo de configuración.");
-        return -1;
-    }
+  int socket_mem;
 
-    char *puerto_mem = get_config("src/Communication/configs.config", "PUERTO_MEMORIA", logger);
-    if (puerto_mem == NULL) {
-        log_error(logger, "No se pudo obtener el puerto de Memoria desde el archivo de configuración.");
-        free(ip_mem);  // Liberar ip_mem antes de salir
-        return -1;
-    }
-    log_info(logger,"La ip es: %s El puerto es: %s",ip_mem,puerto_mem);
-    // Crea el socket cliente
-    if (!create_socket_client(logger, ip_mem, puerto_mem, &socket_mem)) {
-        log_error(logger, "Error al crear el socket con Memoria.");
-        free(ip_mem);
-        free(puerto_mem);
-        return -1;
-    }
+  if (config == NULL)
+  {
+    log_error(logger, "La configuración del Kernel es nula");
+    return -1;
+  }
 
-    log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", socket_mem);
-    return socket_mem;
+  log_info(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
+
+  // Crea el socket cliente
+  if (!create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem))
+  {
+    log_error(logger, "Error al crear el socket con Memoria.");
+    return -1;
+  }
+
+  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", socket_mem);
+  return socket_mem;
 }
-

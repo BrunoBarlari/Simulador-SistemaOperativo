@@ -4,6 +4,7 @@
 #include <commons/config.h>
 #include "utils/Client/include/client_connection.h"
 #include "utils/utils.h"
+#include "../kernel_config.h"
 
 typedef struct
 {
@@ -16,6 +17,6 @@ typedef struct
 
 uint8_t generate_server_connections(int *socket_cpu_dispatch, int *socket_cpu_interrupt, int *socket_io);
 void *listener_thread_routine(void *arg);
-int start_kernel_server(t_log *logger /*, t_kernel_config* config */);
-int create_mem_socket(t_log *logger);
+int start_kernel_server(t_log *logger, t_kernel_config *config);
+int create_mem_socket(t_log *logger, t_kernel_config *config);
 #endif
