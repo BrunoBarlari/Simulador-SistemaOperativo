@@ -1,0 +1,136 @@
+#include "../Include/Communication/KernelConnections.h"
+#include <pthread.h>
+
+void *listener_thread_routine(void *arg)
+{
+  t_listener_args *listener_args = (t_listener_args *)arg;
+  int socket_escucha = listener_args->socket_escucha;
+  t_log *logger = listener_args->logger;
+
+  log_info(logger, "Hilo escuchador iniciado para socket %d", socket_escucha);
+
+  while (1)
+  {
+    int socket_conexion_cliente = wait_clients(logger, socket_escucha);
+
+    if (socket_conexion_cliente != -1)
+    {
+      pthread_t working_thread;
+      t_conexion_args *args_trabajador = malloc(sizeof(t_conexion_args));
+
+      if (args_trabajador == NULL)
+      {
+        log_error(logger, "Error al alocar memoria para args del trabajador");
+        continue;
+      }
+
+      args_trabajador->logger = logger;
+      args_trabajador->socket_conexion = socket_conexion_cliente;
+
+      int create_result = pthread_create(&working_thread, NULL, (void *)process_kernel_connections, (void *)args_trabajador);
+
+      if (create_result != 0)
+      {
+        log_error(logger, "Error al crear hilo trabajador: %s", strerror(create_result));
+        free(args_trabajador);
+        close(socket_conexion_cliente);
+      }
+      else
+      {
+        pthread_detach(working_thread);
+        log_info(logger, "Hilo trabajador lanzado para cliente en socket %d", socket_conexion_cliente);
+      }
+    }
+    else
+    {
+      log_error(logger, "Error al esperar cliente en socket %d. Saliendo del hilo escuchador.", socket_escucha);
+      break;
+    }
+  }
+
+  log_info(logger, "Hilo escuchador para socket %d finalizado.", socket_escucha);
+  return NULL;
+}
+
+int start_kernel_server(t_log *logger, t_kernel_config *config)
+{
+  int socket_escucha_cpu_dispatch;
+  int socket_escucha_cpu_interrupt;
+  int socket_escucha_io;
+
+  if (config == NULL)
+  {
+    log_error(logger, "La configuración del Kernel es nula");
+    return -1;
+  }
+
+  log_info(logger, "Puertos de escucha: Dispatch(%s), Interrupt(%s), IO(%s)",
+           config->PUERTO_ESCUCHA_DISPATCH, config->PUERTO_ESCUCHA_INTERRUPT, config->PUERTO_ESCUCHA_IO);
+
+  socket_escucha_cpu_dispatch = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_DISPATCH);
+  socket_escucha_cpu_interrupt = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_INTERRUPT);
+  socket_escucha_io = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_IO);
+
+  if (socket_escucha_cpu_dispatch == -1 || socket_escucha_cpu_interrupt == -1 || socket_escucha_io == -1)
+  {
+    log_error(logger, "Error al crear uno o más sockets de escucha.");
+    if (socket_escucha_cpu_dispatch != -1)
+      close(socket_escucha_cpu_dispatch);
+    if (socket_escucha_cpu_interrupt != -1)
+      close(socket_escucha_cpu_interrupt);
+    if (socket_escucha_io != -1)
+      close(socket_escucha_io);
+    return -1;
+  }
+  log_info(logger, "Sockets de escucha creados: Dispatch(%d), Interrupt(%d), IO(%d)",
+           socket_escucha_cpu_dispatch, socket_escucha_cpu_interrupt, socket_escucha_io);
+
+  pthread_t thread_listener_dispatch, thread_listener_interrupt, thread_listener_io;
+
+  t_listener_args *args_dispatch = malloc(sizeof(t_listener_args));
+  args_dispatch->socket_escucha = socket_escucha_cpu_dispatch;
+  args_dispatch->logger = logger;
+
+  t_listener_args *args_interrupt = malloc(sizeof(t_listener_args));
+  args_interrupt->socket_escucha = socket_escucha_cpu_interrupt;
+  args_interrupt->logger = logger;
+
+  t_listener_args *args_io = malloc(sizeof(t_listener_args));
+  args_io->socket_escucha = socket_escucha_io;
+  args_io->logger = logger;
+
+  log_info(logger, "Lanzando hilos escuchadores...");
+  pthread_create(&thread_listener_dispatch, NULL, listener_thread_routine, (void *)args_dispatch);
+  pthread_create(&thread_listener_interrupt, NULL, listener_thread_routine, (void *)args_interrupt);
+  pthread_create(&thread_listener_io, NULL, listener_thread_routine, (void *)args_io);
+
+  pthread_detach(thread_listener_dispatch);
+  pthread_detach(thread_listener_interrupt);
+  pthread_detach(thread_listener_io);
+
+  log_info(logger, "Hilos escuchadores lanzados en background.");
+
+  return 0;
+}
+
+int create_mem_socket(t_log *logger, t_kernel_config *config)
+{
+  int socket_mem;
+
+  if (config == NULL)
+  {
+    log_error(logger, "La configuración del Kernel es nula");
+    return -1;
+  }
+
+  log_info(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
+
+  if (!create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem))
+  {
+    log_error(logger, "Error al crear el socket con Memoria.");
+    return -1;
+  }
+
+  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", socket_mem);
+  return socket_mem;
+}

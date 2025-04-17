@@ -1,6 +1,71 @@
-#include <utils/hello.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <string.h>
+#include <commons/log.h>
+#include <commons/config.h>
 
-int main(int argc, char* argv[]) {
-    saludar("io");
-    return 0;
+#include "utils/Client/include/client_connection.h"
+#include "Include/IoCommunicationProtocol.h"
+#include "Include/IoConnections.h"
+#include "Include/io_config.h"
+
+// Function prototype for close_connections since it's not in utils.h
+void close_connections(t_log *logger, int socket, t_config *config);
+
+int main(int argc, char *argv[])
+{
+    char *nombre_io = "TECLADO"; // argv[1]
+    int socket_kernel;
+    // char *path_config = argv[2];
+
+    t_log *logger_io = log_create("io.log", "IO_Module", 1, LOG_LEVEL_INFO);
+
+    // Cargar configuración desde el archivo
+    t_io_config *config_io = cargar_configuracion_io("src/configs.config", logger_io);
+    if (config_io == NULL)
+    {
+        log_error(logger_io, "Error al cargar la configuración");
+        log_destroy(logger_io);
+        return EXIT_FAILURE;
+    }
+
+    log_info(logger_io, "Configuración cargada. Conectando a Kernel en %s:%s", config_io->IP_KERNEL, config_io->PUERTO_KERNEL);
+
+    //  TODO: Implementar manejo de señales para cierre limpio
+
+    create_socket_client(logger_io, config_io->IP_KERNEL, config_io->PUERTO_KERNEL, &socket_kernel); // Devuelve la conexion al server
+
+    // -- PRIMER MENSAJE AL KERNEL --
+    if (!send_IoName(logger_io, &socket_kernel, nombre_io))
+    {
+        close_connections(logger_io, socket_kernel, NULL);
+        destruir_configuracion_io(config_io);
+        return EXIT_FAILURE;
+    }
+
+    log_info(logger_io, "Handshake enviado al Kernel con nombre: %s", nombre_io); // TODO: cambiar teclado por lo que le pase por terminal
+
+    // TODO: hacer un recv que se quede a la espera de lo enviado por el kernel
+
+    log_info(logger_io, "Esperando solicitudes del Kernel...");
+
+    sleep(15);
+
+    // Liberar recursos
+    close_connections(logger_io, socket_kernel, NULL);
+    destruir_configuracion_io(config_io);
+    return EXIT_SUCCESS;
+}
+
+// Función para cerrar conexiones
+void close_connections(t_log *logger, int socket, t_config *config)
+{
+    log_info(logger, "Cerrando conexiones...");
+    close(socket);
+    if (config != NULL)
+    {
+        config_destroy(config);
+    }
+    log_destroy(logger);
 }

@@ -1,0 +1,119 @@
+#include "../Include/IoMessageSerialization.h"
+#include <string.h>
+#include <sys/socket.h>
+
+void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_t op_code, int socket_conexion)
+{
+    t_buffer *buffer = malloc(sizeof(t_buffer));
+
+    uint32_t nombre_length = strlen(nombre_io) + 1;         // +1 for null terminator
+    buffer->stream_size = sizeof(uint32_t) + nombre_length; // mensaje más su tamaño
+    buffer->offset = 0;
+    buffer->stream = malloc(buffer->stream_size);
+
+    //! Revisar buffer-stream si va con flecha o va stream solo
+    memcpy(buffer->stream + buffer->offset, &nombre_length, sizeof(uint32_t)); // +1 for null
+    buffer->offset += sizeof(uint32_t);
+    memcpy(buffer->stream + buffer->offset, nombre_io, nombre_length);
+
+    // Empaquetar el buffer en un paquete
+
+    t_IoMessage *paquete = malloc(sizeof(t_IoMessage));
+
+    paquete->op_code = op_code;
+    paquete->buffer = buffer;
+
+    void *to_send = malloc(buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t));
+    uint32_t offset = 0;
+
+    memcpy(to_send + offset, &(paquete->op_code), sizeof(op_code_t));
+    offset += sizeof(op_code_t);
+
+    memcpy(to_send + offset, &(paquete->buffer->stream_size), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    memcpy(to_send + offset, paquete->buffer->stream, paquete->buffer->stream_size);
+
+    if (send(socket_conexion, to_send, buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t), 0) == -1)
+    {
+        return NULL;
+    }
+
+    // free(nombre_io);
+    free(to_send);
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return 0;
+}
+
+t_buffer *buffer_create(uint32_t size)
+{
+    t_buffer *buffer = malloc(sizeof(t_buffer));
+    buffer->stream_size = size;
+    buffer->offset = 0;
+    buffer->stream = malloc(buffer->stream_size);
+    return buffer;
+}
+
+void buffer_destroy(t_buffer *buffer)
+{
+    free(buffer->stream);
+    free(buffer);
+}
+
+void buffer_add_string(t_buffer *buffer, uint32_t length, char *string)
+{
+    memcpy(buffer->stream + buffer->offset, &length, sizeof(uint32_t)); // +1 for null
+    buffer->offset += sizeof(uint32_t);
+    memcpy(buffer->stream + buffer->offset, string, length);
+    buffer->offset += length;
+
+    free(string);
+}
+
+// Lee un string y su longitud del buffer y avanza el offset
+char *buffer_read_string(t_buffer *buffer, uint32_t *length)
+{
+    void *stream = buffer->stream;
+    uint32_t str_length;
+
+    memcpy(&str_length, stream, sizeof(uint32_t));
+    *length = str_length;
+
+    stream += sizeof(uint32_t);
+    char *name = malloc(str_length);
+    memcpy(name, stream, str_length);
+    return name;
+}
+
+char *deserialize_send_IoName(int socket_conection)
+{
+    char *name;
+    uint32_t name_size;
+    op_code_t op_code; // Add op_code_t variable to receive the op code
+    t_IoMessage *paquete = malloc(sizeof(t_IoMessage));
+    paquete->buffer = malloc(sizeof(t_buffer));
+
+    // Receive the op_code first
+    recv(socket_conection, &op_code, sizeof(op_code_t), 0);
+    paquete->op_code = op_code;
+
+    // Después ya podemos recibir el buffer. Primero su tamaño seguido del contenido
+    recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size); // TAS MUTEADO PEDAZO DE NASHE PERO YA TA TERMINADA ESTA FUNCION, HABRIA Q PROBAR
+    recv(socket_conection, paquete->buffer->stream, paquete->buffer->stream_size, 0);
+
+    void *stream = paquete->buffer->stream;
+    memcpy(&(name_size), stream, sizeof(uint32_t));
+    stream += sizeof(uint32_t);
+    name = malloc(name_size);
+    memcpy(name, stream, name_size); // no se si aca perdemos memoria porque el nombre nunca se libera
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return name;
+}
