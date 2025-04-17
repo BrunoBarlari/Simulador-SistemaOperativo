@@ -112,6 +112,11 @@ void process_connections(void *args)
             // log_info(logger, "Handshake de %s recibido", name);
             break;
 
+        case HANDSHAKEMEMORIA:
+            
+            log_info(logger, "CPU conectado");
+            break;
+
         default:
 
             log_error(logger, "Error: op_code no reconocido");
