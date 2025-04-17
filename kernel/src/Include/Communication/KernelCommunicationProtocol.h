@@ -1,28 +1,14 @@
-#ifndef KERNElCOMMUNICATIONPROTOCOL_H_
-#define KERNElCOMMUNICATIONPROTOCOL_H_
+#ifndef KERNEL_COMMUNICATION_PROTOCOL_H_
+#define KERNEL_COMMUNICATION_PROTOCOL_H_
 
-#include "../../utils/src/utils/Server/include/server_connection.h"
-#include "../../io/src/Include/IoMessageSerialization.h"
-#include "../../io/src/Include/IoCommunicationProtocol.h"
-#include "../../io/src/Include/IoConnections.h"
-#include "../../kernel/src/Include/Communication/KernelMessagSerialization.h"
 #include <commons/log.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <signal.h>
-
-typedef enum
-{
-    HANDSHAKEIO = 1,
-    HANDSHAKEDISPATCH, 
-    HANDSHAKEINTERRUPT,
-    
-} op_code_t;
+#include "../../../../utils/src/utils/utils.h" // Include utils.h for the shared op_code_t enum
 
 int setup_signal_handlers(t_log *logger);
-
 void wait_for_exit_signal(void);
-
 void process_kernel_connections(void *args);
 
-#endif
+#endif /* KERNEL_COMMUNICATION_PROTOCOL_H_ */

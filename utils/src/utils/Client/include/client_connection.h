@@ -1,28 +1,28 @@
 #ifndef CLIENT_CONNECTION_H_
 #define CLIENT_CONNECTION_H_
 
-#include <inttypes.h>
-#include <sys/socket.h>
-#include <unistd.h>
+// Standard C libraries
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <string.h>
-#include <stdlib.h>
+#include <inttypes.h>
+#include <unistd.h>
+
+// Socket libraries
+#include <sys/socket.h>
+#include <netdb.h>
+
+// Commons libraries
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/string.h>
 #include <commons/collections/list.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#include <netdb.h>
-#include <commons/log.h>
-#include <string.h>
-#include <stdlib.h>
-#include "../../kernel/src/Include/Communication/KernelCommunicationProtocol.h"
-#include "../../utils/src/utils/utils.h"
 
+// Project specific includes
+#include "utils/utils.h"
 
 int create_socket_client(t_log *logger, char *ip, char *port, int *socket_client);
 
-#endif
+#endif /* CLIENT_CONNECTION_H_ */

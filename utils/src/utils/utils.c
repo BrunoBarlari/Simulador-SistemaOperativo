@@ -24,16 +24,16 @@ void close_connections(t_log *logger, int socket, t_config *config)
 }
 */
 
-void* serialize_message(t_log* logger, void* mensaje, uint32_t data_size, op_code op_code, int socket_conexion)
+void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_code_t op_code, int socket_conexion)
 {
     // buffer
 
-    t_buffer_V2* buffer = malloc(sizeof(t_buffer_V2));
+    t_buffer_V2 *buffer = malloc(sizeof(t_buffer_V2));
 
     buffer->stream_size = data_size;
     buffer->stream = malloc(buffer->stream_size);
 
-    memcpy(buffer->stream, mensaje, data_size); 
+    memcpy(buffer->stream, mensaje, data_size);
 
     // paquete
 
@@ -44,20 +44,20 @@ void* serialize_message(t_log* logger, void* mensaje, uint32_t data_size, op_cod
 
     // a enviar
 
-    void* to_send = malloc(buffer->stream_size + sizeof(op_code) + sizeof(uint32_t)); // stream + op_code + stream_size
+    void *to_send = malloc(buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t)); // stream + op_code + stream_size
     uint32_t offset = 0;
 
-    memcpy(to_send + offset, &(paquete->op_code), sizeof(op_code));
-    offset += sizeof(op_code);
+    memcpy(to_send + offset, &(paquete->op_code), sizeof(op_code_t));
+    offset += sizeof(op_code_t);
 
     memcpy(to_send + offset, &(paquete->buffer->stream_size), sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
     memcpy(to_send + offset, paquete->buffer->stream, paquete->buffer->stream_size);
 
-    if (send(socket_conexion, to_send, buffer->stream_size + sizeof(op_code) + sizeof(uint32_t), 0) == -1)
+    if (send(socket_conexion, to_send, buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t), 0) == -1)
     {
-        return (void *) -1;
+        return (void *)-1;
     }
 
     free(to_send);
@@ -68,13 +68,16 @@ void* serialize_message(t_log* logger, void* mensaje, uint32_t data_size, op_cod
     return 0;
 }
 
-void* deserialize_message(int socket_conection, t_log *logger)
+void *deserialize_message(int socket_conection, t_log *logger)
 {
+
+
     // paquete
     t_paquete *paquete = malloc(sizeof(t_paquete));
     paquete->buffer = malloc(sizeof(t_buffer_V2));
 
-    // stream_size
+
+
     recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
 
     // stream
@@ -86,9 +89,11 @@ void* deserialize_message(int socket_conection, t_log *logger)
     memcpy(mensaje_recibido, paquete->buffer->stream, paquete->buffer->stream_size);
     mensaje_recibido[paquete->buffer->stream_size] = '\0'; 
 
+
     log_info(logger, "Mensaje recibido: %s", mensaje_recibido);
 
     free(mensaje_recibido);
+
     free(paquete->buffer->stream);
     free(paquete->buffer);
     free(paquete);
