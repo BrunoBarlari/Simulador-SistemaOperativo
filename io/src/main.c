@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
     create_socket_client(logger_io, config_io->IP_KERNEL, config_io->PUERTO_KERNEL, &socket_kernel); // Devuelve la conexion al server
 
     // -- PRIMER MENSAJE AL KERNEL --
-    if (send_IoName(logger_io, socket_kernel, nombre_io) == -1)
+    if (!send_IoName(logger_io, &socket_kernel, nombre_io))
     {
         close_connections(logger_io, socket_kernel, NULL);
         destruir_configuracion_io(config_io);

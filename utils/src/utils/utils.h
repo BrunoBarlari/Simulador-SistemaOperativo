@@ -26,12 +26,21 @@
 
 typedef enum
 {
+    // Module identifiers
     IO = 1,
     KERNEL = 2,
     CPU = 3,
-    MEMORIA = 4
+    MEMORIA = 4,
 
-} op_code;
+    // Handshake types (from kernel, CPU, and IO modules)
+    HANDSHAKE = 10,
+    HANDSHAKEIO = 11,
+    HANDSHAKEDISPATCH = 12,
+    HANDSHAKEINTERRUPT = 13,
+
+    // Add other operation codes here as needed
+
+} op_code_t;
 
 typedef struct
 {
@@ -42,13 +51,13 @@ typedef struct
 
 typedef struct
 {
-    op_code op_code;
+    op_code_t op_code; // Update to use op_code_t
     t_buffer_V2 *buffer;
 } t_paquete;
 
 // Function prototypes
 char *get_config(char *path, char *value, t_log *logger);
-void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_code op_code, int socket_conexion);
+void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_code_t op_code, int socket_conexion);
 void *deserialize_message(int socket_conection, t_log *logger);
 
 #endif // UTILS_H

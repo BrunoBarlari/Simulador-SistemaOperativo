@@ -91,11 +91,11 @@ void process_connections(void *args)
     int socket_conexion = conexion_args->socket_conexion;
     free(conexion_args);
     log_info(logger, "Entro al process");
-    op_code op_code;
+    op_code_t op_code;
 
     while (socket_conexion != -1)
     {
-        if (recv(socket_conexion, &op_code, sizeof(op_code), 0) == 0)
+        if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
         {
             log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
             return;
@@ -105,7 +105,7 @@ void process_connections(void *args)
         {
         case KERNEL:
 
-            log_error(logger, "Kernel conectado");
+            log_info(logger, "Kernel conectado");
 
             deserialize_message(socket_conexion, logger);
 

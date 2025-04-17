@@ -4,13 +4,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <commons/log.h>
-
-// Forward declaration for op_code_t (defined in KernelCommunicationProtocol.h)
-// This breaks the circular dependency
-typedef enum op_code_io_enum
-{
-    HANDSHAKE = 1
-} op_code_io_t;
+#include "../../../utils/src/utils/utils.h" // Fixed include path for the shared op_code_t enum
 
 typedef struct
 {
@@ -22,11 +16,11 @@ typedef struct
 
 typedef struct
 {
-    op_code_io_t op_code;
+    op_code_t op_code; // Update to use the shared op_code_t
     t_buffer *buffer;
 } t_IoMessage;
 
-void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_io_t op_code, int socket_conexion);
+void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_t op_code, int socket_conexion);
 t_buffer *buffer_create(uint32_t size);
 void buffer_destroy(t_buffer *buffer);
 void buffer_add_string(t_buffer *buffer, uint32_t length, char *string);

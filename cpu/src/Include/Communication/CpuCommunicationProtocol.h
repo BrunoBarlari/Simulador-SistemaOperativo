@@ -4,16 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <commons/log.h>
-
-// Define the operation codes for communication with Kernel
-// These match the definitions in kernel's KernelCommunicationProtocol.h
-typedef enum
-{
-    HANDSHAKEIO = 1,
-    HANDSHAKEDISPATCH,
-    HANDSHAKEINTERRUPT,
-
-} op_code_t;
+#include "../../../../utils/src/utils/utils.h" // Include utils.h for the shared op_code_t enum
 
 // Function prototypes for CPU communication
 
