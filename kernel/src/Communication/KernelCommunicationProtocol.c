@@ -1,5 +1,15 @@
 #include "../Include/Communication/KernelCommunicationProtocol.h"
-// Aca se van a definir los mensajes a enviar y la serializacion
+#include "../Include/Communication/KernelMessagSerialization.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/socket.h>
+
+// We need forward declarations for the t_conexion_args structure
+typedef struct
+{
+  t_log *logger;
+  int socket_conexion;
+} t_conexion_args;
 
 static volatile sig_atomic_t exit_request_received = 0;
 

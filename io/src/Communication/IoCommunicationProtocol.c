@@ -2,13 +2,10 @@
 
 bool send_IoName(t_log *logger, int *socket_conexion, char *nombre_io)
 {
-  op_code_io_t op_code = HANDSHAKE;
+  op_code_t op_code = HANDSHAKEIO;
 
-  if (serialize_send_IoName(logger, nombre_io, op_code, socket_conexion) == -1)
-  {
-    log_error(logger, "Error al enviar el nombre del IO al Kernel");
-    return false;
-  }
+  // Dereference the socket pointer to pass the actual socket value
+  serialize_send_IoName(logger, nombre_io, op_code, *socket_conexion);
 
   return true;
 }

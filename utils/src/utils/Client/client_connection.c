@@ -1,4 +1,4 @@
-#include "utils/Client/include/client_connection.h"
+#include "include/client_connection.h"
 
 int create_socket_client(t_log *logger, char *ip, char *port, int *socket_client)
 {
@@ -57,4 +57,3 @@ int create_socket_client(t_log *logger, char *ip, char *port, int *socket_client
 // 	free(a_enviar);
 // 	eliminar_paquete(paquete);
 // }
-
