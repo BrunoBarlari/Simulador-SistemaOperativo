@@ -7,10 +7,20 @@
 #include "Include/Communication/KernelConnections.h"
 #include "Include/Communication/KernelCommunicationProtocol.h"
 #include "Include/Communication/KernelMessagSerialization.h"
+#include "Include/kernel_structure.h"
 #include "utils/utils.h"
 
-int main()
+int main(int argc, char *argv[])
 {
+    // if (argc < 2)
+    // {
+    //     fprintf(stderr, "Uso: %s <archivo_instrucciones>\n", argv[0]);
+    //     return EXIT_FAILURE;
+    // }
+
+    // char *archivo_instrucciones = argv[1];
+    // int process_size = atoi(argv[2]);
+
     t_log *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_INFO);
     if (logger == NULL)
     {
@@ -35,6 +45,16 @@ int main()
         log_destroy(logger);
         return EXIT_FAILURE;
     }
+
+    t_pcb *pcb = create_pcb(50, "hola", 10, config, logger);
+    sleep(5);
+    transition_state(pcb, READY, logger);
+    sleep(5);
+    transition_state(pcb, NEW, logger);
+    sleep(3);
+    transition_state(pcb, READY, logger);
+    print_pcb_metrics(pcb,logger);
+    destroy_pcb(pcb,logger);
 
     // Conectar memoria
     int socket_mem = create_mem_socket(logger, config);
