@@ -27,6 +27,8 @@ typedef struct
     char *LOG_LEVEL;
 } t_cpu_config;
 
+
+
 t_cpu_config *cargar_configuracion_cpu(const char *path, t_log *logger);
 void destruir_configuracion_cpu(t_cpu_config *config);
 

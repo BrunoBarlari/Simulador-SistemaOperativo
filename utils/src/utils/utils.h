@@ -56,6 +56,12 @@ typedef struct
     t_buffer_V2 *buffer;
 } t_paquete;
 
+typedef struct
+{
+    uint32_t PID;
+    uint32_t PC;            
+} t_proceso_cpu;
+
 // Function prototypes
 char *get_config(char *path, char *value, t_log *logger);
 void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_code_t op_code, int socket_conexion);

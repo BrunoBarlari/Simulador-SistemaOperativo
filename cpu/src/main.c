@@ -7,6 +7,8 @@
 #include "Include/cpu_config.h"
 #include "Include/Communication/CpuCommunicationProtocol.h"
 #include "Include/Communication/CpuConnections.h"
+#include "Include/Communication/CpuMessageSerialization.h"
+
 
 int main(int argc, char *argv[])
 {
@@ -82,4 +84,73 @@ int main(int argc, char *argv[])
     log_destroy(logger);
 
     return EXIT_SUCCESS;
+
+
+
+    
+
+     //-------------------------------------Espera de proceso----------------------------------------------
+
+    while (true)
+    {
+        t_proceso_cpu* struct_proceso;   
+
+        if (!deserialize_process(socket_dispatch,logger,process))
+        {
+            break;
+        }
+        
+        /*
+            struct_proceso{
+            int PID;
+            char* PC;            
+            }
+        */
+
+        while (struct_proceso)
+        {
+            fetch();
+
+            decode();
+
+            execute();
+
+            if (EXIT)
+            {   
+                //Guardamos en algun lugar los datos de finalizacion del proceso
+                struct_proceso = NULL;
+            }
+
+            PID = interrupt(socket_interrupt); // Indica el PID que quiere interrumpir
+
+            if (PID = struct_proceso->PID)
+            {
+                //Devuelvo PID y PC del proceso al kernel
+                break;
+            }
+        }
+        
+        
+    }
+
+
+
+    /*En este momento, se deberá chequear si el Kernel nos envió una interrupción al PID que se está
+    ejecutando, en caso afirmativo, se devuelve el PID y el Program Counter (PC) actualizado al Kernel
+    con motivo de la interrupción. Caso contrario, se descarta la interrupción
+    */
+
+
+    //-------------------------------------Decode----------------------------------------------
+    // interpreto la instruccion
+    /*
+    NOOP
+    WRITE 0 EJEMPLO_DE_ENUNCIADO
+    READ 0 20
+    GOTO 0
+    IO IMPRESORA 25000
+    INIT_PROC proceso1 256
+    DUMP_MEMORY
+    EXIT
+    */
 }
