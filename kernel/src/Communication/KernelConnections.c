@@ -125,7 +125,7 @@ int create_mem_socket(t_log *logger, t_kernel_config *config)
 
   log_info(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
 
-  if (!create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem))
+  if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem)==-1)
   {
     log_error(logger, "Error al crear el socket con Memoria.");
     return -1;
