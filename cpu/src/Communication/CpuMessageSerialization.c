@@ -34,3 +34,50 @@ t_proceso_cpu* deserialize_process(int socket_conection, t_log *logger)
 
     return proceso_recibido;
 }
+
+
+void* deserialize_instruction()
+{   
+    recv();
+    switch (instruccion)
+    {
+    case NOOP:
+
+        break;
+
+    case WRITE:
+        deserialize_write();  
+        ///
+        write();
+   
+        break;
+    
+    case READ:
+        deserialize_read();
+        break;
+
+    case GOTO: 
+        deserialize_goto();
+        break;
+
+    case IO:
+        deserialize_io();
+        break;
+
+    case INIT_PROC:
+        break; 
+        
+    case DUMP_MEMORY:
+        break;
+
+    case EXIT:                    
+        break;
+
+    default:
+
+        log_error(logger, "Error: instruccion no reconocida");
+        break;
+    }
+
+
+}

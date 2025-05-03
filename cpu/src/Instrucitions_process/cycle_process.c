@@ -1,6 +1,6 @@
 #include "Include/Instrucitions_process/cycle_process.h"
 
-void* execute(instruccion){
+void* execute(instruccion, t_log* logger){
     
     switch (instruccion)
     {

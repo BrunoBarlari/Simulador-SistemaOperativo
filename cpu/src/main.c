@@ -10,6 +10,7 @@
 #include "Include/Communication/CpuMessageSerialization.h"
 
 
+
 int main(int argc, char *argv[])
 {
     int socket_dispatch;
@@ -89,7 +90,34 @@ int main(int argc, char *argv[])
 
     
 
-     //-------------------------------------Espera de proceso----------------------------------------------
+    //-------------------------------------Espera de proceso----------------------------------------------
+    semaforo = 0
+    bool = false
+        while (true)
+        {       
+            recv
+
+            bool = true
+
+            PID = 
+
+            semaforo_wait
+        }  
+
+    while{
+        if (bool)
+        {
+            /* code */
+            if (PID = PIDEjecutando)
+            {
+                /* code */
+            }
+            
+            bool = false
+            semaforo_signal
+        }
+    }
+
 
     while (true)
     {
@@ -109,19 +137,30 @@ int main(int argc, char *argv[])
 
         while (struct_proceso)
         {
-            fetch();
+            fetch(){
+                send(PID,PC);
+            };
+            PC ++;
+            //Fetch Instrucción: “## PID: <PID> - FETCH - Program Counter: <PROGRAM_COUNTER>”.       
+            decode(){
+                x = deserialize_instruction();
+            }
+            
 
-            decode();
+            //execute();
+            //Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección
+            //Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
 
-            execute();
-
-            if (EXIT)
+            if (deserialize_instruction())
             {   
                 //Guardamos en algun lugar los datos de finalizacion del proceso
+                send("Termino el proceso");
                 struct_proceso = NULL;
             }
 
             PID = interrupt(socket_interrupt); // Indica el PID que quiere interrumpir
+            //Interrupción Recibida: “## Llega interrupción al puerto Interrupt”.
+            //Instrucción Ejecutada: “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 
             if (PID = struct_proceso->PID)
             {
@@ -129,8 +168,6 @@ int main(int argc, char *argv[])
                 break;
             }
         }
-        
-        
     }
 
 
