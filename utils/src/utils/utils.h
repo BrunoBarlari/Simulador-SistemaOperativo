@@ -23,6 +23,7 @@
 // Commons libraries
 #include <commons/log.h>
 #include <commons/config.h>
+#include <commons/collections/queue.h>
 
 typedef enum
 {

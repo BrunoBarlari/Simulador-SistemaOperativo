@@ -1,0 +1,37 @@
+#ifndef LONG_TERM_SCHEDULER_H_
+#define LONG_TERM_SCHEDULER_H_
+
+#include <commons/log.h>
+#include <commons/collections/queue.h>
+#include "../kernel_config.h" // Para t_kernel_config y t_log
+#include <semaphore.h>        // Para sem_t
+// Otros includes necesarios para colas, semáforos, etc.
+
+// Estructura de argumentos para el hilo del planificador de largo plazo
+typedef struct
+{
+    t_log *logger;
+    t_kernel_config *kernel_config;
+    sem_t *sem_lts_can_start; // Semáforo para esperar el Enter
+    // Punteros a colas (NEW, SUSP_READY), mutexes y semáforos necesarios
+    // Ejemplo:
+    t_queue *new_queue;
+    pthread_mutex_t *mutex_new_queue;
+    sem_t *sem_process_in_new;
+
+    t_queue *susp_ready_queue;
+    pthread_mutex_t *mutex_susp_ready_queue;
+    sem_t *sem_process_in_susp_ready;
+
+    t_queue *ready_queue;
+    pthread_mutex_t *mutex_ready_queue;
+    sem_t *sem_ready_process_available;
+
+    sem_t *sem_grado_multiprogramacion;
+    bool *kernel_running_flag; // Para controlar el bucle del hilo
+
+} lts_args_t;
+
+void *long_term_scheduler_loop(void *args);
+
+#endif /* LONG_TERM_SCHEDULER_H_ */

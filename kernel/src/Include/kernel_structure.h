@@ -8,6 +8,7 @@
 #include <commons/collections/list.h>
 #include <pthread.h> // Para pthread_t
 
+
 // Enumeración de estados posibles para un proceso (según diagrama de 7 estados)
 typedef enum
 {
