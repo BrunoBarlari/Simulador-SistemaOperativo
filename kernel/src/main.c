@@ -9,6 +9,8 @@
 #include "Include/Communication/KernelMessagSerialization.h"
 #include "Include/kernel_structure.h"
 #include "utils/utils.h"
+#include "Include/start_kernel.h"
+#include "Include/state_managment.h"
 
 int main(int argc, char *argv[])
 {
@@ -46,16 +48,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    t_pcb *pcb = create_pcb(50, "hola", 10, config, logger);
-    sleep(5);
-    transition_state(pcb, READY, logger);
-    sleep(5);
-    transition_state(pcb, NEW, logger);
-    sleep(3);
-    transition_state(pcb, READY, logger);
-    print_pcb_metrics(pcb,logger);
-    destroy_pcb(pcb,logger);
-
     // Conectar memoria
     int socket_mem = create_mem_socket(logger, config);
     if (socket_mem == -1)
@@ -86,6 +78,11 @@ int main(int argc, char *argv[])
     }
 
     log_info(logger, "Servidores del Kernel iniciados correctamente. Esperando señal de terminación...");
+
+    if (start_kernel_scheduler(logger, config, "HOLAAA", 2) == -1)
+    {
+        log_error(logger, "Error al iniciar el planificador del Kernel.");
+    }
 
     wait_for_exit_signal();
 
