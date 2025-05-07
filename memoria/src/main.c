@@ -5,6 +5,7 @@
 #include <commons/log.h>
 
 #include "Include/memory_config.h"
+#include "Include/memory_instructions.h"
 #include "utils/Server/include/server_connection.h"
 
 int main(int argc, char *argv[])
@@ -44,6 +45,33 @@ int main(int argc, char *argv[])
     }
 
     log_info(logger, "Servidor iniciado, esperando conexiones...");
+
+      if (argc != 2) {
+        fprintf(stderr, "Uso: %s <archivo_instrucciones>\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    const char *instructionFile = argv[1];
+    int numInstructions;
+    Instruction instructions[MAX_INSTRUCTIONS];
+     // Leer instrucciones
+    if (readInstructionsFromFile(instructionFile, instructions, &numInstructions, logger) != 0) {
+        log_error(logger, "Error al leer las instrucciones del archivo");
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
+    // Simulación de envío de instrucciones
+    int socket_memoria = 1; //  Simula el socket
+    if (sendInstructions(socket_memoria, instructions, numInstructions, logger) != 0) {
+        log_error(logger, "Error al enviar las instrucciones");
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
+    log_info(logger, "Instrucciones enviadas exitosamente.");
+
+
 
     while (handle_clients(logger, socket_servidor))
     {
