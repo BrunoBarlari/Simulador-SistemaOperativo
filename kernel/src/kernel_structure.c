@@ -71,6 +71,10 @@ t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *con
 
         log_info(logger, "“## %i Se crea el proceso - Estado: NEW”", new_pcb->pid);
 
+        // IMPORTANTE: Después de llamar a create_pcb y agregar el PCB resultante a la cola NEW,
+        // el código invocador DEBE realizar un sem_post al sem_lts_trigger correspondiente
+        // para notificar al Planificador de Largo Plazo.
+
         return new_pcb;
     }
 }

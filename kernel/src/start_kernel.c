@@ -9,6 +9,7 @@ sts_args_t sts_args;
 mts_args_t mts_args;
 
 sem_t sem_lts_start_signal;           // Semáforo para la señal del Enter
+sem_t global_sem_lts_trigger;         // Semáforo para activar el LTS ante nuevos procesos o liberación de memoria
 bool kernel_main_loop_running = true; // Flag para controlar los bucles de los hilos
 
 // Prototipo de la función que contendrá el bucle principal del Kernel post-inicialización
@@ -17,13 +18,22 @@ bool kernel_main_loop_running = true; // Flag para controlar los bucles de los h
 int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *initial_pseudocode_file, int initial_process_size)
 {
 
-    // 1. Inicializar semáforo para la señal del LTS
+    // 1. Inicializar semáforo para la señal del LTS (Enter)
     if (sem_init(&sem_lts_start_signal, 0, 0) != 0) // Inicializado a 0 (bloqueado)
     {
         log_error(logger, "Error al inicializar sem_lts_start_signal");
         return EXIT_FAILURE;
     }
-    log_debug(logger, "Semáforo de inicio para LTS inicializado.");
+    log_debug(logger, "Semáforo de inicio para LTS (sem_lts_start_signal) inicializado.");
+
+    // Inicializar semáforo de activación del LTS
+    if (sem_init(&global_sem_lts_trigger, 0, 0) != 0) // Inicializado a 0 (LTS espera en él)
+    {
+        log_error(logger, "Error al inicializar global_sem_lts_trigger");
+        sem_destroy(&sem_lts_start_signal);
+        return EXIT_FAILURE;
+    }
+    log_debug(logger, "Semáforo de activación para LTS (global_sem_lts_trigger) inicializado.");
 
     // 2. Inicializar estructuras globales: Colas de estado y sus mutexes
     initialize_state_queues_and_mutexes(logger);
@@ -35,21 +45,23 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     {
         log_debug(logger, "No se pudo crear el proceso inicial.");
         sem_destroy(&sem_lts_start_signal);
+        sem_destroy(&global_sem_lts_trigger); // Destruir también el nuevo semáforo
         destroy_state_queues_and_mutexes(logger);
         return EXIT_FAILURE;
     }
     log_debug(logger, "Proceso inicial (PID %d) creado con archivo: %s, tamaño: %d", initial_process->pid, initial_process->pseudocode_file, initial_process->size);
 
     // Encolar el proceso inicial en NEW
-    add_to_new_queue(initial_process); // Asumo que esta función existe y usa el mutex_new
-    log_debug(logger, "Proceso inicial (PID %d) encolado en NEW.");
+    add_to_new_queue(initial_process, logger, &global_sem_lts_trigger); // Pasar el logger y el sem_lts_trigger //TODO: meter dentro de create pcb
+    log_debug(logger, "Proceso inicial (PID %d) encolado en NEW y LTS notificado.");
 
     // 4. Configurar argumentos para los hilos planificadores
     lts_args.logger = logger;
     lts_args.kernel_config = kernel_config;
     lts_args.sem_lts_can_start = &sem_lts_start_signal;
     lts_args.kernel_running_flag = &kernel_main_loop_running;
-    // TODO: lts_args.new_queue = NEW_queue; (y demás colas, mutexes, semáforos que necesite)
+    
+   
 
     sts_args.logger = logger;
     sts_args.kernel_config = kernel_config;
@@ -71,6 +83,7 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
         destroy_pcb(initial_process, logger); // Liberar PCB inicial
         destroy_state_queues_and_mutexes(logger);
         sem_destroy(&sem_lts_start_signal);
+        sem_destroy(&global_sem_lts_trigger); // Destruir también el nuevo semáforo
         return EXIT_FAILURE;
     }
 
@@ -89,6 +102,7 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     //     destroy_pcb(initial_process, logger);
     //     destroy_state_queues_and_mutexes(logger);
     //     sem_destroy(&sem_lts_start_signal);
+    //     sem_destroy(&global_sem_lts_trigger); // Destruir también el nuevo semáforo
     //     return EXIT_FAILURE;
     // }
 
@@ -104,6 +118,7 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     //     destroy_pcb(initial_process, logger);
     //     destroy_state_queues_and_mutexes(logger);
     //     sem_destroy(&sem_lts_start_signal);
+    //     sem_destroy(&global_sem_lts_trigger); // Destruir también el nuevo semáforo
     //     return EXIT_FAILURE;
     // }
 
@@ -131,7 +146,8 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     // El PCB inicial ya debería haber sido liberado por el planificador al llegar a EXIT.
     // Si no, asegurarse de que todos los PCBs en todas las colas se liberen.
     destroy_state_queues_and_mutexes(logger); // Esta función debería encargarse de vaciar colas y liberar PCBs.
-    sem_destroy(&sem_lts_start_signal);       // Destruir el semáforo
+    sem_destroy(&sem_lts_start_signal);       // Destruir el semáforo de inicio
+    sem_destroy(&global_sem_lts_trigger);     // Destruir el semáforo de activación del LTS
     log_debug(logger, "Recursos liberados. Kernel finalizado.");
 
     return EXIT_SUCCESS;
@@ -170,5 +186,3 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
 // Nota: Las funciones initialize_state_queues_and_mutexes, add_to_new_queue,
 // destroy_pcb y destroy_state_queues_and_mutexes deben estar implementadas
 // en kernel_structure.c o state_management.c y sus prototipos en los .h correspondientes.
-
-

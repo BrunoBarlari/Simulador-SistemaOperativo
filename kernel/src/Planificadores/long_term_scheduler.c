@@ -14,46 +14,77 @@ void *long_term_scheduler_loop(void *void_args)
     lts_args_t *actual_args = (lts_args_t *)void_args;
     t_log *logger = actual_args->logger;
     t_kernel_config *config = actual_args->kernel_config;
-    char *algoritmo_ingreso_a_ready = config->ALGORITMO_INGRESO_A_READY;
+    char *algoritmo_ingreso_a_ready = config->ALGORITMO_INGRESO_A_READY; // Aunque ahora solo usaremos FIFO para NEW
 
     log_info(logger, "LTS: Hilo iniciado. Esperando señal (Enter) para comenzar la planificación...");
     sem_wait(actual_args->sem_lts_can_start); // Espera la señal del Enter
-    log_info(logger, "LTS: Señal recibida. Iniciando planificación de Largo Plazo.");
-    log_debug(logger, "LTS: Verificando kernel_running_flag antes del while: %s", *(actual_args->kernel_running_flag) ? "true" : "false");
+    log_info(logger, "LTS: Señal de inicio recibida. Iniciando planificación de Largo Plazo.");
 
-    // TODO: Arreglar, no entra al while
-    while (*(actual_args->kernel_running_flag)) // Usa el flag pasado por argumentos
+    while (*(actual_args->kernel_running_flag))
     {
-        log_debug(logger, "LTS: Nuevo ciclo de planificación largo plazo. Con planificador %s", algoritmo_ingreso_a_ready);
-        // Aquí iría la lógica que tenías antes, adaptada para usar actual_args->...
-        // Por ejemplo, actual_args->new_queue, actual_args->mutex_new_queue, etc.
+        log_info(logger, "LTS: Esperando activación (sem_lts_trigger)...");
+        trigger_wait(); // Espera una señal para actuar
 
-        // Ejemplo de cómo usarías los campos de actual_args:
-        // pthread_mutex_lock(actual_args->mutex_new_queue);
-        // if (!queue_is_empty(actual_args->new_queue)) {
-        //     // ...
-        // }
-        // pthread_mutex_unlock(actual_args->mutex_new_queue);
-
-        // Simulación de trabajo o espera
-
-        // Espera 1 segundo (eliminar o ajustar según tu lógica real)
-        log_debug(logger, "LTS: Fin de ciclo de planificación.");
-
-        /* Comentando el switch anterior para que compiles y puedas probar el semáforo
-        switch () // Necesitas una variable para el switch, basada en el algoritmo
-        {
-            case FIFO: // Esto debería ser una comparación de strings, ej: if (strcmp(algoritmo_cola_new, "FIFO") == 0)
-                //semaforo que le pregunto a la memoria si tengo espacio o no en orden de llegada
-                //if hay espacio lo agrego a ready(con el mutex implementado adentro)
-                //else quedo en new hasta que se finalice un proceso y si se agregan procesos nuevos, quedan esperando en new
-                //cuando finaliza un proceso ejecuto normal
-                break;
-
-            case PMCP: // ej: if (strcmp(algoritmo_cola_new, "PMCP") == 0)
-                break;
+        if (!(*(actual_args->kernel_running_flag)))
+        { // Doble chequeo por si el flag cambió mientras esperaba
+            log_info(logger, "LTS: kernel_running_flag es false después de sem_wait. Finalizando.");
+            break;
         }
-        */
+        log_info(logger, "LTS: Activación recibida. Intentando admitir procesos desde NEW...");
+
+        bool admitted_a_process_this_activation = false;
+
+       
+        mutex_lock_new();
+        if (!new_is_empty())
+        {
+            log_info(logger, "LTS: Verificando cola NEW con algoritmo: %s.", algoritmo_ingreso_a_ready);
+
+            if (strcmp(algoritmo_ingreso_a_ready, "FIFO") == 0)
+            {
+                t_pcb *process_to_check_new = (t_pcb *)peek_from_new_queue();
+                log_info(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
+
+                // TODO: Implementar comunicación real con Memoria para verificar espacio. Mandandole el tamanio del proceso y op_code
+                // bool memory_has_space_new_fifo = check_memory_space_for_process(process_to_check_new, actual_args->memory_socket, logger);
+                bool memory_has_space_new_fifo = true; // Placeholder
+
+                if (memory_has_space_new_fifo)
+                {
+                    t_pcb *process_to_ready_new = (t_pcb *)pop_from_new_queue();
+                    log_info(logger, "LTS: FIFO (NEW) - Proceso PID: %d admitido. Moviendo a READY.", process_to_ready_new->pid);
+
+                    mutex_lock_ready();
+                    transition_state(process_to_ready_new, READY, logger);
+                    add_to_ready_queue(process_to_ready_new);
+                    mutex_unlock_ready();
+
+                    
+                    log_info(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY y sem_ready_process_count incrementado.", process_to_ready_new->pid);
+                    admitted_a_process_this_activation = true;
+                }
+                else
+                {
+                    log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.", process_to_check_new->pid);
+                }
+            }
+            else if (strcmp(algoritmo_ingreso_a_ready, "PMCP") == 0)
+            {
+                log_info(logger, "LTS: PMCP (NEW) - Algoritmo seleccionado. Lógica de admisión pendiente de implementación detallada.");
+                // No se intenta admitir ningún proceso bajo PMCP por ahora.
+            }
+            else
+            {
+                log_error(logger, "LTS: Algoritmo de ingreso a READY desde NEW no reconocido: %s", algoritmo_ingreso_a_ready);
+            }
+        }
+        mutex_unlock_new();
+
+        if (admitted_a_process_this_activation)
+        {
+            log_info(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
+            post_trigger();
+        }
     }
 
     log_info(logger, "LTS: Hilo finalizando.");
