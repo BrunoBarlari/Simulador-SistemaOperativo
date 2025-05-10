@@ -10,8 +10,8 @@ static t_queue *SUSP_BLOCKED_queue;
 static t_queue *EXIT_queue;
 
 // Semáforo para el grado de multiprogramación
-static sem_t *sem_ready_process_count; // Semáforo para contar procesos en READY (STS)
-static sem_t *sem_new_process_count;   // Semáforo para contar procesos en NEW (LTS)
+static sem_t *sem_ready_process_count;        // Semáforo para contar procesos en READY (STS)
+static sem_t *sem_new_process_count;          // Semáforo para contar procesos en NEW (LTS)
 static sem_t *sem_blocked_process_count;      // Semáforo para contar procesos en BLOCKED (MTS)
 static sem_t *sem_exec_process_count;         // Semáforo para contar procesos en EXEC (STS)
 static sem_t *sem_exit_process_count;         // Semáforo para contar procesos en EXIT (STS)
@@ -26,7 +26,6 @@ pthread_mutex_t mutex_blocked;
 pthread_mutex_t mutex_susp_ready;
 pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_exit;
-
 
 sem_t *sem_lts_trigger; // Semáforo para activar el LTS
 
@@ -92,21 +91,14 @@ void initialize_state_queues_and_mutexes(t_log *logger)
 
 // Agregar un PCB a la cola NEW
 // lock
-void add_to_new_queue(t_pcb *pcb, t_log *logger, sem_t *sem_lts_trigger)
+void add_to_new_queue(t_pcb *pcb, t_log *logger)
 { //--------------------------------------------------------------------------------
     pthread_mutex_lock(&mutex_new);
     queue_push(NEW_queue, pcb);
     pthread_mutex_unlock(&mutex_new);
     log_info(logger, "PID: %d agregado a la cola NEW.", pcb->pid);
-    if (sem_lts_trigger != NULL)
-    {
-        log_info(logger, "Notificando al LTS (sem_post a sem_lts_trigger) que hay un nuevo proceso.");
-        sem_post(sem_lts_trigger);
-    }
-    else
-    {
-        log_warning(logger, "sem_lts_trigger es NULL en add_to_new_queue. No se puede notificar al LTS.");
-    }
+    sem_post(&sem_lts_trigger);
+    sem_post(&sem_new_process_count); // Incrementar el semáforo de procesos en NEW
 }
 // UNlock
 
@@ -128,7 +120,7 @@ void add_to_ready_queue(t_pcb *pcb)
 {
     pthread_mutex_lock(&mutex_ready);
     queue_push(READY_queue, pcb);
-    sem_post(sem_ready_process_count); // Incrementar el semáforo de procesos en READY
+    sem_post(&sem_ready_process_count); // Incrementar el semáforo de procesos en READY
     pthread_mutex_unlock(&mutex_ready);
     // Aquí podrías señalar a un semáforo si el Planificador de Corto Plazo está esperando
 }
@@ -141,7 +133,7 @@ t_pcb *pop_from_ready_queue()
     if (!queue_is_empty(READY_queue))
     {
         pcb = queue_pop(READY_queue);
-        sem_wait(sem_ready_process_count);
+        sem_wait(&sem_ready_process_count);
     }
     pthread_mutex_unlock(&mutex_ready);
     return pcb;
@@ -162,32 +154,28 @@ t_pcb *peek_from_ready_queue()
 t_pcb *peek_from_new_queue()
 {
     t_pcb *pcb = NULL;
-    pthread_mutex_lock(&mutex_new);
     if (!queue_is_empty(NEW_queue))
     {
         pcb = queue_peek(NEW_queue);
     }
-    pthread_mutex_unlock(&mutex_new);
     return pcb;
 }
 
-t_pcb *new_is_empty()
+bool new_is_empty()
 {
     bool is_empty = false;
-    pthread_mutex_lock(&mutex_new);
     is_empty = queue_is_empty(NEW_queue);
-    pthread_mutex_unlock(&mutex_new);
     return is_empty;
 }
 
 void trigger_wait()
 {
-    sem_wait(sem_lts_trigger);
+    sem_wait(&sem_lts_trigger);
 }
 
 void trigger_post()
 {
-    sem_post(sem_lts_trigger);
+    sem_post(&sem_lts_trigger);
 }
 
 // ... Implementar funciones similares para las otras colas (EXEC, BLOCKED, etc.) ...

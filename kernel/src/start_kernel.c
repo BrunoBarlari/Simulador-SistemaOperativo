@@ -52,7 +52,7 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     log_debug(logger, "Proceso inicial (PID %d) creado con archivo: %s, tamaño: %d", initial_process->pid, initial_process->pseudocode_file, initial_process->size);
 
     // Encolar el proceso inicial en NEW
-    add_to_new_queue(initial_process, logger, &global_sem_lts_trigger); // Pasar el logger y el sem_lts_trigger //TODO: meter dentro de create pcb
+   
     log_debug(logger, "Proceso inicial (PID %d) encolado en NEW y LTS notificado.");
 
     // 4. Configurar argumentos para los hilos planificadores
