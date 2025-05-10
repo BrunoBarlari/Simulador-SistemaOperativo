@@ -8,6 +8,7 @@
 #include <stdlib.h>                      // Para exit
 
 
+
 #include <semaphore.h> // Para sem_t
 
 

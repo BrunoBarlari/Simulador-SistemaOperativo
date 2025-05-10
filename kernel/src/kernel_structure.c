@@ -1,8 +1,5 @@
 #include "Include/kernel_structure.h"
-#include <stdlib.h> // Para malloc, free
-#include <stdio.h>  // Para printf en print_pcb_metrics
-#include <string.h> // Para strdup, free
-#include <time.h>   // Para timespec, clock_gettime
+
 
 // Función para crear un nuevo PCB
 t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *config, t_log *logger)

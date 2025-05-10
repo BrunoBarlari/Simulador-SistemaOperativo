@@ -106,22 +106,22 @@ void add_to_new_queue(t_pcb *pcb, t_log *logger)
 t_pcb *pop_from_new_queue()
 { //-----------------------------------------------------------------------------------------------
     t_pcb *pcb = NULL;
-    pthread_mutex_lock(&mutex_new);
+    
     if (!queue_is_empty(NEW_queue))
     {
         pcb = queue_pop(NEW_queue);
     }
-    pthread_mutex_unlock(&mutex_new);
+   
     return pcb;
 }
 
 // Agregar un PCB a la cola READY
 void add_to_ready_queue(t_pcb *pcb)
 {
-    pthread_mutex_lock(&mutex_ready);
+   
     queue_push(READY_queue, pcb);
     sem_post(&sem_ready_process_count); // Incrementar el semáforo de procesos en READY
-    pthread_mutex_unlock(&mutex_ready);
+    
     // Aquí podrías señalar a un semáforo si el Planificador de Corto Plazo está esperando
 }
 
@@ -129,25 +129,25 @@ void add_to_ready_queue(t_pcb *pcb)
 t_pcb *pop_from_ready_queue()
 {
     t_pcb *pcb = NULL;
-    pthread_mutex_lock(&mutex_ready);
+   
     if (!queue_is_empty(READY_queue))
     {
         pcb = queue_pop(READY_queue);
         sem_wait(&sem_ready_process_count);
     }
-    pthread_mutex_unlock(&mutex_ready);
+   
     return pcb;
 }
 
 t_pcb *peek_from_ready_queue()
 {
     t_pcb *pcb = NULL;
-    pthread_mutex_lock(&mutex_ready);
+    
     if (!queue_is_empty(READY_queue))
     {
         pcb = queue_peek(READY_queue);
     }
-    pthread_mutex_unlock(&mutex_ready);
+   
     return pcb;
 }
 
