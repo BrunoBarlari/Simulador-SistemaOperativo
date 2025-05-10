@@ -5,6 +5,7 @@
 #include <commons/collections/queue.h>
 #include "../kernel_config.h" // Para t_kernel_config y t_log
 #include <semaphore.h>        // Para sem_t
+#include "./Include/state_managment.h"
 // Otros includes necesarios para colas, semáforos, etc.
 
 // Estructura de argumentos para el hilo del planificador de largo plazo
@@ -13,6 +14,8 @@ typedef struct
     t_log *logger;
     t_kernel_config *kernel_config;
     sem_t *sem_lts_can_start; // Semáforo para esperar el Enter
+    sem_t *sem_lts_trigger; // Semáforo para activar el LTS
+    sem_t *sem_ready_process_count; // Semáforo para contar procesos en READY (STS)
     // Punteros a colas (NEW, SUSP_READY), mutexes y semáforos necesarios
     // Ejemplo:
     t_queue *new_queue;

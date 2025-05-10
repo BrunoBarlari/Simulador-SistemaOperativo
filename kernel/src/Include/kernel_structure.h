@@ -7,7 +7,7 @@
 #include <time.h>
 #include <commons/collections/list.h>
 #include <pthread.h> // Para pthread_t
-
+//#include "../Include/state_managment.h"
 
 // Enumeración de estados posibles para un proceso (según diagrama de 7 estados)
 typedef enum
