@@ -1,4 +1,11 @@
-#include "utils/utils.h"
+#include "Include/cpu_main.h"
 
 
-void *deserialize_process(int socket_conection, t_log *logger);
+int deserialize_process(struct t_cycle_process *process_context);
+
+int serialize_mem_process(struct t_cycle_process *process_context);
+
+int deserialize_mem_process(struct t_cycle_process *process_context);
+
+
+

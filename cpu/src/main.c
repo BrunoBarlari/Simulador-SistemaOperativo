@@ -8,6 +8,7 @@
 #include "Include/Communication/CpuCommunicationProtocol.h"
 #include "Include/Communication/CpuConnections.h"
 #include "Include/Communication/CpuMessageSerialization.h"
+#include "Include/Instrucitions_process/cycle_process.h"
 
 
 
@@ -78,7 +79,99 @@ int main(int argc, char *argv[])
 
     // Aquí va el resto del código de ejecución de la CPU
     
-    sleep(20);
+
+    // Creo la variable para el proceso
+    struct t_cycle_process * process_context;
+    
+    process_context = malloc(sizeof(struct t_cycle_process));
+
+    // Inicializo la estructura del proceso
+    process_context->socket_memoria = socket_memoria;
+    process_context->socket_dispatch = socket_dispatch;
+    process_context->socket_interrupt = socket_interrupt;
+    process_context->PID = -1;
+    process_context->PC = 0;
+    process_context->logger = logger;
+    process_context->interrupt_received = false;
+
+    // Inicializo los semáforos
+    sem_init(&sem_interrupt_attended, 0, 0);
+    sem_init(&sem_process_pid, 0, 1);
+    sem_init(&sem_process_interrupt_received, 0, 1);
+
+    // Creo hilo para esperar interrupciones
+    pthread_t interrupt_thread;
+
+    // Lanzo el hilo de interrupciones
+    if (pthread_create(&interrupt_thread, NULL, wait_interrupt, (void*)process_context) != 0) {
+        log_error(logger, "Error al crear el hilo de interrupciones.");
+        destruir_configuracion_cpu(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+    
+
+    while (true)
+    {
+        log_debug(logger, "Esperando proceso...");
+        // Recibir el proceso desde el kernel
+        if(deserialize_process(process_context))
+        {
+            log_error(logger, "Error al recibir el proceso desde el kernel");
+            break;
+        }
+
+        while (process_context->PID != -1)
+        {   
+            sleep(20);
+            log_debug(logger, "Corriendo el ciclo de ejecución...");
+            // Inicio Fetch
+            log_debug(logger, "Iniciando fetch...");
+            // Enviar PID y PC a la memoria
+            if(serialize_mem_process(process_context))
+            {
+                log_error(logger, "Error al serializar el proceso para la memoria");
+                break;
+            }
+            if(deserialize_mem_process(process_context))
+            {
+                log_error(logger, "Error al deserializar el proceso desde la memoria");
+                break;
+            }
+            process_context->PC++;
+            log_debug(logger, "Iniciando Decode");
+            log_debug(logger, "Iniciando Execute...");
+            
+            // Checkear si hay interrupción
+            log_debug(logger, "Iniciando CheckInterrupt...");
+            if(process_context->interrupt_received)
+            {
+                log_debug(logger, "Interrupción recibida. PID: %d", process_context->PID);
+                // Enviar PID y PC al kernel
+                send(socket_dispatch, &process_context->PID, sizeof(int), 0);
+                send(socket_dispatch, &process_context->PC, sizeof(int), 0);
+                log_debug(logger, "Enviando PID y PC al kernel");
+
+                sem_wait(&sem_process_interrupt_received);
+                process_context->interrupt_received = false;
+                sem_post(&sem_process_interrupt_received);
+
+                // Aviso al hilo de interrupciones que la interrupción ha sido atendida
+                sem_post(&sem_interrupt_attended);
+            }
+            else
+            {
+                log_debug(logger, "No hay interrupción");
+            }
+
+            log_debug(logger, "La ejecuion ha terminado. PID: %d, PC: %d", process_context->PID, process_context->PC);
+        }
+        free(process_context);
+        process_context = NULL;
+        break;        
+    }
+    
+
 
     // Liberar recursos
     destruir_configuracion_cpu(config);
@@ -86,108 +179,4 @@ int main(int argc, char *argv[])
 
     return EXIT_SUCCESS;
 
-
-
-    
-
-    //-------------------------------------Espera de proceso----------------------------------------------
-    semaforo = 0
-    bool = false
-        while (true)
-        {       
-            recv
-
-            bool = true
-
-            PID = 
-
-            semaforo_wait
-        }  
-
-    while{
-        if (bool)
-        {
-            /* code */
-            if (PID = PIDEjecutando)
-            {
-                /* code */
-            }
-            
-            bool = false
-            semaforo_signal
-        }
-    }
-
-
-    while (true)
-    {
-        t_proceso_cpu* struct_proceso;   
-
-        if (!deserialize_process(socket_dispatch,logger,process))
-        {
-            break;
-        }
-        
-        /*
-            struct_proceso{
-            int PID;
-            char* PC;            
-            }
-        */
-
-        while (struct_proceso)
-        {
-            fetch(){
-                send(PID,PC);
-            };
-            PC ++;
-            //Fetch Instrucción: “## PID: <PID> - FETCH - Program Counter: <PROGRAM_COUNTER>”.       
-            decode(){
-                x = deserialize_instruction();
-            }
-            
-
-            //execute();
-            //Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección
-            //Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
-
-            if (deserialize_instruction())
-            {   
-                //Guardamos en algun lugar los datos de finalizacion del proceso
-                send("Termino el proceso");
-                struct_proceso = NULL;
-            }
-
-            PID = interrupt(socket_interrupt); // Indica el PID que quiere interrumpir
-            //Interrupción Recibida: “## Llega interrupción al puerto Interrupt”.
-            //Instrucción Ejecutada: “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
-
-            if (PID = struct_proceso->PID)
-            {
-                //Devuelvo PID y PC del proceso al kernel
-                break;
-            }
-        }
-    }
-
-
-
-    /*En este momento, se deberá chequear si el Kernel nos envió una interrupción al PID que se está
-    ejecutando, en caso afirmativo, se devuelve el PID y el Program Counter (PC) actualizado al Kernel
-    con motivo de la interrupción. Caso contrario, se descarta la interrupción
-    */
-
-
-    //-------------------------------------Decode----------------------------------------------
-    // interpreto la instruccion
-    /*
-    NOOP
-    WRITE 0 EJEMPLO_DE_ENUNCIADO
-    READ 0 20
-    GOTO 0
-    IO IMPRESORA 25000
-    INIT_PROC proceso1 256
-    DUMP_MEMORY
-    EXIT
-    */
 }

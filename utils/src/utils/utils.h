@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <unistd.h>
 #include <signal.h>
+#include <semaphore.h>
 
 // Networking
 #include <netdb.h>
@@ -42,6 +43,20 @@ typedef enum
     // Add other operation codes here as needed
 
 } op_code_t;
+
+typedef enum
+{
+    // Instruction types
+    NOOP = 20,
+    READ = 21,
+    WRITE = 22,
+    GOTO = 23,
+    IO_INSTRUCTION = 24,
+    INIT_PROC = 25,
+    DUMP_MEMORY = 26,
+    EXIT = 27,
+
+} instruction_t;
 
 typedef struct
 {
