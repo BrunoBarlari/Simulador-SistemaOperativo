@@ -1,16 +1,15 @@
 #ifndef STATE_MANAGEMENT_H
 #define STATE_MANAGEMENT_H
 
-#include "../Include/kernel_structure.h" // Para t_pcb (asumo que está definido ahí)
+// #include "../Include/kernel_structure.h" // Para t_pcb (asumo que está definido ahí)
+#include "../Include/process_structure.h"
 #include <commons/collections/queue.h>
 #include <pthread.h>
-#include <stdio.h>                       // Para perror en caso de error
-#include <stdlib.h>                      // Para exit
-
-
+#include <stdio.h>  // Para perror en caso de error
+#include <stdlib.h> // Para exit
+#include <commons/log.h>
 
 #include <semaphore.h> // Para sem_t
-
 
 #include <stdbool.h>
 
@@ -34,7 +33,6 @@ void add_to_exec_queue(t_pcb *pcb);
 void add_to_blocked_queue(t_pcb *pcb);
 void add_to_susp_ready_queue(t_pcb *pcb);
 void add_to_susp_blocked_queue(t_pcb *pcb);
-
 
 t_pcb *pop_from_new_queue();
 t_pcb *pop_from_ready_queue();
@@ -61,7 +59,5 @@ void mutex_lock_susp_blocked();
 void mutex_unlock_susp_blocked();
 void mutex_lock_exit();
 void mutex_unlock_exit();
-
-
 
 #endif // STATE_MANAGEMENT_H
