@@ -83,6 +83,7 @@ void *long_term_scheduler_loop(void *void_args)
         if (admitted_a_process_this_activation)
         {
             log_info(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
+            trigger_post();
             
         }
     }
