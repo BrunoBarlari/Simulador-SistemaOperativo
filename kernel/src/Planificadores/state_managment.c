@@ -10,13 +10,13 @@ static t_queue *SUSP_BLOCKED_queue;
 static t_queue *EXIT_queue;
 
 // Semáforo para el grado de multiprogramación
-static sem_t *sem_ready_process_count;        // Semáforo para contar procesos en READY (STS)
-static sem_t *sem_new_process_count;          // Semáforo para contar procesos en NEW (LTS)
-static sem_t *sem_blocked_process_count;      // Semáforo para contar procesos en BLOCKED (MTS)
-static sem_t *sem_exec_process_count;         // Semáforo para contar procesos en EXEC (STS)
-static sem_t *sem_exit_process_count;         // Semáforo para contar procesos en EXIT (STS)
-static sem_t *sem_susp_ready_process_count;   // Semáforo para contar procesos en SUSP_READY (MTS)
-static sem_t *sem_susp_blocked_process_count; // Semáforo para contar procesos en SUSP_BLOCKED (MTS)
+static sem_t sem_ready_process_count;        // Semáforo para contar procesos en READY (STS)
+static sem_t sem_new_process_count;          // Semáforo para contar procesos en NEW (LTS)
+static sem_t sem_blocked_process_count;      // Semáforo para contar procesos en BLOCKED (MTS)
+static sem_t sem_exec_process_count;         // Semáforo para contar procesos en EXEC (STS)
+static sem_t sem_exit_process_count;         // Semáforo para contar procesos en EXIT (STS)
+static sem_t sem_susp_ready_process_count;   // Semáforo para contar procesos en SUSP_READY (MTS)
+static sem_t sem_susp_blocked_process_count; // Semáforo para contar procesos en SUSP_BLOCKED (MTS)
 
 // Mutexes para cada cola de estado
 pthread_mutex_t mutex_new;
@@ -27,7 +27,7 @@ pthread_mutex_t mutex_susp_ready;
 pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_exit;
 
-sem_t *sem_lts_trigger; // Semáforo para activar el LTS
+static sem_t sem_lts_trigger; // Semáforo para activar el LTS
 
 // --- Inicialización de las colas y mutexes ---
 // Esta función debería llamarse una vez al iniciar el Kernel
