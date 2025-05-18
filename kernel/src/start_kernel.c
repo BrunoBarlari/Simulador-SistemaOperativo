@@ -41,6 +41,9 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
 
     // 3. Crear el primer proceso (proceso inicial)
     t_pcb *initial_process = create_pcb(0, initial_pseudocode_file, initial_process_size, kernel_config, logger);
+    t_pcb *initial_process1 = create_pcb(1, initial_pseudocode_file, initial_process_size, kernel_config, logger);
+    t_pcb *initial_process2 = create_pcb(2, initial_pseudocode_file, initial_process_size, kernel_config, logger);
+
     if (initial_process == NULL)
     {
         log_debug(logger, "No se pudo crear el proceso inicial.");
@@ -52,7 +55,7 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     log_debug(logger, "Proceso inicial (PID %d) creado con archivo: %s, tamaño: %d", initial_process->pid, initial_process->pseudocode_file, initial_process->size);
 
     // Encolar el proceso inicial en NEW
-   
+
     log_debug(logger, "Proceso inicial (PID %d) encolado en NEW y LTS notificado.");
 
     // 4. Configurar argumentos para los hilos planificadores
@@ -60,8 +63,6 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     lts_args.kernel_config = kernel_config;
     lts_args.sem_lts_can_start = &sem_lts_start_signal;
     lts_args.kernel_running_flag = &kernel_main_loop_running;
-    
-   
 
     sts_args.logger = logger;
     sts_args.kernel_config = kernel_config;
