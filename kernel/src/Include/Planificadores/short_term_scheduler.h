@@ -8,8 +8,10 @@
 #include <commons/collections/list.h>
 //#include "kernel_config.h"     // For t_kernel_config
 #include "Include/kernel_config.h"
-//#include "kernel_structures.h" // For t_pcb, cpu_connection_t, kernel_pcb_context_t, process_state_t etc.
-                            
+#include "Include/kernel_structure.h"
+#include "Include/state_managment.h"
+#include "Include/process_structure.h"
+#include "Include/Communication/cpu_connections_list.h"
 
 // Arguments for the Short-Term Scheduler thread
 typedef struct

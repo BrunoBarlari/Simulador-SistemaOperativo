@@ -168,6 +168,12 @@ bool new_is_empty()
     return is_empty;
 }
 
+bool is_ready_queue_empty(){
+    bool is_empty = false;
+    is_empty = queue_is_empty(READY_queue);
+    return is_empty;
+}
+
 void trigger_wait()
 {
     sem_wait(&sem_lts_trigger);
