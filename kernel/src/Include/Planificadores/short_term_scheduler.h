@@ -1,25 +1,41 @@
-#ifndef SHORT_TERM_SCHEDULER_H_
-#define SHORT_TERM_SCHEDULER_H_
+#ifndef SHORT_TERM_SCHEDULER_H
+#define SHORT_TERM_SCHEDULER_H
 
+#include <pthread.h>
+#include <semaphore.h>
 #include <commons/log.h>
-#include "../kernel_config.h" // Para t_kernel_config y t_log
-// Otros includes necesarios
+#include <commons/collections/queue.h>
+#include <commons/collections/list.h>
+//#include "kernel_config.h"     // For t_kernel_config
+#include "Include/kernel_config.h"
+//#include "kernel_structures.h" // For t_pcb, cpu_connection_t, kernel_pcb_context_t, process_state_t etc.
+                            
 
-// Estructura de argumentos para el hilo del planificador de corto plazo
+// Arguments for the Short-Term Scheduler thread
 typedef struct
 {
     t_log *logger;
     t_kernel_config *kernel_config;
-    // Punteros a colas (READY, EXEC), mutexes y semáforos necesarios
-    // Ejemplo:
-    // t_queue* ready_queue;
-    // pthread_mutex_t* mutex_ready_queue;
-    // sem_t* sem_process_in_ready;
-    // sem_t* sem_cpu_free;
-    bool *kernel_running_flag; // Para controlar el bucle del hilo
+    volatile bool *kernel_running_flag; // Pointer to the global running flag
 
+    pthread_mutex_t *mutex_ready_queue;
+    t_queue *ready_queue; // Queue of t_pcb*
+
+    pthread_mutex_t *mutex_cpu_list; // Mutex for the list of CPU connections
+    t_list *cpu_connections_list;    // List of cpu_connection_t*
+
+    // Mutex to protect shared PCB lists and individual PCB states during transitions.
+    // This could be a single coarse-grained mutex or multiple fine-grained ones.
+    pthread_mutex_t *mutex_process_lists_and_pcbs;
+
+    sem_t *sem_sts_trigger; // Semaphore to activate the STS planning cycle
+                            // Posted when:
+                            // 1. A process enters READY.
+                            // 2. A CPU becomes free.
+                            // 3. (For SRT) A preemption check might be triggered.
 } sts_args_t;
 
-void *short_term_scheduler_loop(void *args);
+// Function prototype for the short-term scheduler loop
+void *short_term_scheduler_loop(void *void_args);
 
-#endif /* SHORT_TERM_SCHEDULER_H_ */
+#endif // SHORT_TERM_SCHEDULER_H
