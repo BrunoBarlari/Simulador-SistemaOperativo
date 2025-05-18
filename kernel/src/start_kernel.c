@@ -93,19 +93,19 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     sem_post(&sem_lts_start_signal); // Envía la señal al LTS para que comience
     log_info(logger, "Señal enviada para iniciar el Planificador de Largo Plazo.");
 
-    // log_debug(logger, "Iniciando hilo del Planificador de Corto Plazo...");
-    // if (pthread_create(&sts_thread_id, NULL, short_term_scheduler_loop, &sts_args) != 0)
-    // {
-    //     log_debug(logger, "Error al crear el hilo del Planificador de Corto Plazo.");
-    //     kernel_main_loop_running = false; // Indicar a LTS que termine
-    //     sem_post(&sem_lts_start_signal);  // Desbloquear LTS para que pueda salir limpiamente
-    //     pthread_join(lts_thread_id, NULL);
-    //     destroy_pcb(initial_process, logger);
-    //     destroy_state_queues_and_mutexes(logger);
-    //     sem_destroy(&sem_lts_start_signal);
-    //     sem_destroy(&global_sem_lts_trigger); // Destruir también el nuevo semáforo
-    //     return EXIT_FAILURE;
-    // }
+    log_debug(logger, "Iniciando hilo del Planificador de Corto Plazo...");
+    if (pthread_create(&sts_thread_id, NULL, short_term_scheduler_loop, &sts_args) != 0)
+    {
+        log_debug(logger, "Error al crear el hilo del Planificador de Corto Plazo.");
+        kernel_main_loop_running = false; // Indicar a LTS que termine
+        sem_post(&sem_lts_start_signal);  // Desbloquear LTS para que pueda salir limpiamente
+        pthread_join(lts_thread_id, NULL);
+        destroy_pcb(initial_process, logger);
+        destroy_state_queues_and_mutexes(logger);
+        sem_destroy(&sem_lts_start_signal);
+        sem_destroy(&global_sem_lts_trigger); // Destruir también el nuevo semáforo
+        return EXIT_FAILURE;
+    }
 
     // log_debug(logger, "Iniciando hilo del Planificador de Mediano Plazo...");
     // if (pthread_create(&mts_thread_id, NULL, medium_term_scheduler_loop, &mts_args) != 0)
