@@ -28,6 +28,7 @@ pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_exit;
 
 static sem_t sem_lts_trigger; // Semáforo para activar el LTS
+static sem_t sem_sts_trigger; 
 
 // --- Inicialización de las colas y mutexes ---
 // Esta función debería llamarse una vez al iniciar el Kernel
@@ -174,15 +175,27 @@ bool is_ready_queue_empty(){
     return is_empty;
 }
 
-void trigger_wait()
+void trigger_lts_wait()
 {
     sem_wait(&sem_lts_trigger);
 }
 
-void trigger_post()
+void trigger_sts_wait()
+{
+    sem_wait(&sem_sts_trigger);
+}
+
+void trigger_lts_post()
 {
     sem_post(&sem_lts_trigger);
 }
+
+void trigger_sts_post()
+{
+    sem_post(&sem_sts_trigger);
+}
+
+
 
 // ... Implementar funciones similares para las otras colas (EXEC, BLOCKED, etc.) ...
 // Por ejemplo, para EXEC, usualmente solo hay un proceso, así que podría no ser una cola,

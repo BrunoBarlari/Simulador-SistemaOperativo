@@ -88,32 +88,7 @@ char *buffer_read_string(t_buffer *buffer, uint32_t *length)
     return name;
 }
 
-char *deserialize_send_IoName(int socket_conection)
-{
-    char *name;
-    uint32_t name_size;
-    op_code_t op_code; // Add op_code_t variable to receive the op code
-    t_IoMessage *paquete = malloc(sizeof(t_IoMessage));
-    paquete->buffer = malloc(sizeof(t_buffer));
 
-    // Receive the op_code first
-    recv(socket_conection, &op_code, sizeof(op_code_t), 0);
-    paquete->op_code = op_code;
 
-    // Después ya podemos recibir el buffer. Primero su tamaño seguido del contenido
-    recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
-    paquete->buffer->stream = malloc(paquete->buffer->stream_size); // TAS MUTEADO PEDAZO DE NASHE PERO YA TA TERMINADA ESTA FUNCION, HABRIA Q PROBAR
-    recv(socket_conection, paquete->buffer->stream, paquete->buffer->stream_size, 0);
 
-    void *stream = paquete->buffer->stream;
-    memcpy(&(name_size), stream, sizeof(uint32_t));
-    stream += sizeof(uint32_t);
-    name = malloc(name_size);
-    memcpy(name, stream, name_size); // no se si aca perdemos memoria porque el nombre nunca se libera
 
-    free(paquete->buffer->stream);
-    free(paquete->buffer);
-    free(paquete);
-
-    return name;
-}

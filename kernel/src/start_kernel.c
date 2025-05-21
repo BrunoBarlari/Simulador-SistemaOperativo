@@ -154,36 +154,3 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     return EXIT_SUCCESS;
 }
 
-// Implementaciones placeholder para las funciones de los hilos planificadores
-// Estas deberían estar en sus respectivos archivos .c
-// void* long_term_scheduler_loop(void* args) {
-//     lts_args_t* actual_args = (lts_args_t*)args;
-//     log_info(actual_args->logger, "LTS: Hilo iniciado.");
-//     // Bucle principal del LTS
-//     // while(condicion_para_seguir_ejecutando_kernel)
-//     // sleep(1); // Simular trabajo
-//     log_info(actual_args->logger, "LTS: Hilo finalizando.");
-//     return NULL;
-// }
-
-// void* short_term_scheduler_loop(void* args) {
-//     sts_args_t* actual_args = (sts_args_t*)args;
-//     log_info(actual_args->logger, "STS: Hilo iniciado.");
-//     // Bucle principal del STS
-//     // sleep(1); // Simular trabajo
-//     log_info(actual_args->logger, "STS: Hilo finalizando.");
-//     return NULL;
-// }
-
-// void* medium_term_scheduler_loop(void* args) {
-//     mts_args_t* actual_args = (mts_args_t*)args;
-//     log_info(actual_args->logger, "MTS: Hilo iniciado.");
-//     // Bucle principal del MTS
-//     // sleep(1); // Simular trabajo
-//     log_info(actual_args->logger, "MTS: Hilo finalizando.");
-//     return NULL;
-// }
-
-// Nota: Las funciones initialize_state_queues_and_mutexes, add_to_new_queue,
-// destroy_pcb y destroy_state_queues_and_mutexes deben estar implementadas
-// en kernel_structure.c o state_management.c y sus prototipos en los .h correspondientes.

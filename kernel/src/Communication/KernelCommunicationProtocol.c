@@ -107,6 +107,29 @@ void process_kernel_connections(void *args)
       log_info(logger, "Interrupt conectado");
       break;
 
+    case INIT_PROC:
+      // hace algo
+      // signal al semaforo de vuelta a corto plazo
+      break;
+
+    case DUMP_MEMORY:
+      // hace algo
+      // signal al semaforo de vuelta a corto plazo
+      // t_pcb *process_to_execute = pop_from_ready_queue();
+      break;
+
+    case IO:
+      // hace algo
+      // signal al semaforo de vuelta a corto plazo
+      // t_pcb *process_to_execute = pop_from_ready_queue();
+
+    case EXITT:
+      // hace algo
+      // signal al semaforo de vuelta a corto plazo
+      // trigger
+      // t_pcb *process_to_execute = pop_from_ready_queue();
+      break;
+
     default:
       log_error(logger, "Error: op_code no reconocido");
       break;

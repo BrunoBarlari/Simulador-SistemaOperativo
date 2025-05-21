@@ -6,11 +6,10 @@ void *short_term_scheduler_loop(void *void_args)
     t_log *logger = actual_args->logger;
     t_kernel_config *config = actual_args->kernel_config;
     char *algoritmo_corto_plazo = config->ALGORITMO_CORTO_PLAZO; // Aunque ahora solo usaremos FIFO para NEW
-    
 
     while (*(actual_args->kernel_running_flag))
     {
-        //TODO: un trigger o algo parecido
+        trigger_sts_wait();
 
         if (!(*(actual_args->kernel_running_flag)))
         { // Doble chequeo por si el flag cambió mientras esperaba
@@ -29,17 +28,17 @@ void *short_term_scheduler_loop(void *void_args)
 
             if (strcmp(algoritmo_corto_plazo, "FIFO") == 0)
             {
-                t_pcb *process_to_execute = pop_from_ready_queue();
+                t_pcb *process_to_execute = peek_from_ready_queue();
+
                 transition_state(process_to_execute, EXEC, logger);
                 CPUs_conectadas_t *cpu = find_free_cpu();
-                log_info(logger, "El proceso ID: %d está ejecutando en cpu",process_to_execute->pid);
-                //send el pcb a la cpu
-                //recv del motivo por el que fue devuelto como es bloqueante los otros procesos no pueden seguir
-                log_info(logger, "El proceso ID: %d está volvió de cpu y hago algo",process_to_execute->pid);
-
+                log_info(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+                // send el pcb a la cpu
+                //  wait recv del motivo por el que fue devuelto como es bloqueante los otros procesos no pueden seguir y me mandan un op_code
+                log_info(logger, "El proceso ID: %d está volvió de cpu y hago algo", process_to_execute->pid);
             }
-            else if(strcmp(algoritmo_corto_plazo, "SJF") == 0){
-
+            else if (strcmp(algoritmo_corto_plazo, "SJF") == 0)
+            {
             }
         }
         else

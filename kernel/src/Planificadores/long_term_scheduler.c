@@ -23,7 +23,7 @@ void *long_term_scheduler_loop(void *void_args)
     while (*(actual_args->kernel_running_flag))
     {
 
-        trigger_wait(); // Espera una señal para actuar
+        trigger_lts_wait(); // Espera una señal para actuar
 
         if (!(*(actual_args->kernel_running_flag)))
         { // Doble chequeo por si el flag cambió mientras esperaba
@@ -93,7 +93,7 @@ void *long_term_scheduler_loop(void *void_args)
         if (admitted_a_process_this_activation)
         {
             log_info(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
-            trigger_post();
+            trigger_lts_post();
         }
     }
 

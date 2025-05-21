@@ -1,6 +1,12 @@
 #include "../Include/Communication/KernelConnections.h"
 #include <pthread.h>
 
+// Sockets
+static int socket_cpu_dispatch;
+static int socket_cpu_interrupt;
+static int socket_io;
+static int socket_mem;
+
 void *listener_thread_routine(void *arg)
 {
   t_listener_args *listener_args = (t_listener_args *)arg;
@@ -125,7 +131,7 @@ int create_mem_socket(t_log *logger, t_kernel_config *config)
 
   log_info(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
 
-  if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem)==-1)
+  if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem) == -1)
   {
     log_error(logger, "Error al crear el socket con Memoria.");
     return -1;
