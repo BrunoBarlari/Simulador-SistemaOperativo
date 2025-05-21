@@ -136,4 +136,44 @@ bool deserialize_recv_ask_for_space(int socket_conection)
     return answer;
 }
 
-// deserialize message that cointains opcode_t and bool is_able
+void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion)
+{
+    t_buffer *buffer = malloc(sizeof(t_buffer));
+
+    buffer->stream_size = sizeof(u_int32_t); // mensaje más su tamaño
+    buffer->offset = 0;
+    buffer->stream = malloc(buffer->stream_size);
+
+    memcpy(buffer->stream + buffer->offset, &time, sizeof(u_int32_t));
+
+    // Empaquetar el buffer en un paquete
+
+    t_message *paquete = malloc(sizeof(t_message));
+
+    paquete->op_code = op_code;
+    paquete->buffer = buffer;
+
+    void *to_send = malloc(buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t));
+    uint32_t offset = 0;
+
+    memcpy(to_send + offset, &(paquete->op_code), sizeof(op_code_t));
+    offset += sizeof(op_code_t);
+
+    memcpy(to_send + offset, &(paquete->buffer->stream_size), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    memcpy(to_send + offset, paquete->buffer->stream, paquete->buffer->stream_size);
+
+    if (send(socket_conexion, to_send, buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t), 0) == -1)
+    {
+        return NULL;
+    }
+
+    // free(nombre_io);
+    free(to_send);
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return 0;
+}

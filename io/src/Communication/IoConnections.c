@@ -19,8 +19,7 @@ void handle_kernel_messages(t_log *logger, int socket_kernel)
             // TODO: Funcion para deserializar el handshake y guardar la info en la estructura de datos correspondiente
             break;
 
-        case IO:
-            log_info(logger,"ENTROOOOOOOOOOOOOOO ACAAAAAAAAAAAAAAAAAA WTF");
+        case SYS_IO:
             int time_to_sleep;
             recv(socket_kernel, &time_to_sleep, sizeof(int), MSG_WAITALL);
             sleep(time_to_sleep);

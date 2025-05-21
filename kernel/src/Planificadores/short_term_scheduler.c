@@ -2,6 +2,11 @@
 
 void *short_term_scheduler_loop(void *void_args)
 {
+    int cpu_dispatch_socket = get_cpu_dispatch_socket();
+    int cpu_interrupt_socket = get_cpu_interrupt_socket();
+    int io_socket = get_io_socket();
+    int mem_socket = get_mem_socket();
+
     sts_args_t *actual_args = (sts_args_t *)void_args;
     t_log *logger = actual_args->logger;
     t_kernel_config *config = actual_args->kernel_config;
@@ -33,7 +38,8 @@ void *short_term_scheduler_loop(void *void_args)
                 transition_state(process_to_execute, EXEC, logger);
                 CPUs_conectadas_t *cpu = find_free_cpu();
                 log_info(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
-                // send el pcb a la cpu
+
+                serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
                 //  wait recv del motivo por el que fue devuelto como es bloqueante los otros procesos no pueden seguir y me mandan un op_code
                 log_info(logger, "El proceso ID: %d está volvió de cpu y hago algo", process_to_execute->pid);
             }

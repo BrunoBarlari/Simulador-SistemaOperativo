@@ -15,10 +15,6 @@ typedef struct
     void *stream; // Payload
 } t_buffer;
 
-
-
-
-
 typedef struct
 {
     uint32_t op_code;
@@ -30,5 +26,6 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
 void *serialize_send_process(uint32_t pid, u_int32_t pc, op_code_t op_code, int socket_conexion);
 bool deserialize_recv_ask_for_space(int socket_conection);
 char *deserialize_send_IoName(int socket_conection);
+void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion);
 
 #endif /* KERNEL_MESSAGE_SERIALIZATION_H_ */

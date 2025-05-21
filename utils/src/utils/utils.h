@@ -41,14 +41,15 @@ typedef enum
     HANDSHAKEMEMORIA = 14,
 
     // Syscalls
-    INIT_PROC = 20,
-    EXITT = 21,
-    DUMP_MEMORY = 22,
-    IO = 23,
+    SYS_INIT_PROC = 20,
+    SYS_EXIT = 21,
+    SYS_DUMP_MEMORY = 22,
+    SYS_IO = 23,
 
     ASK_FOR_SPACE = 24,
     ANSWER_SPACE=25,
-    SEND_PROCESS=26
+    SEND_PROCESS=26,
+    MEMORY_ENDED_PROCESS=27
 
     // Add other operation codes here as needed
 

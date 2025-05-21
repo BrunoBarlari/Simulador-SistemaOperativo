@@ -1,13 +1,5 @@
 #include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
-#include "../Include/kernel_structure.h"
-// #include "../Include/Planificadores/state_management.h"
-#include <stdio.h>
-#include <pthread.h>
-#include <semaphore.h>
-#include <commons/collections/queue.h>
-#include <commons/collections/list.h>
-#include <unistd.h>
-#include <string.h>
+
 
 void *long_term_scheduler_loop(void *void_args)
 {
@@ -49,7 +41,8 @@ void *long_term_scheduler_loop(void *void_args)
                 mutex_unlock_new();
                 log_info(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
 
-                // TODO: Implementar comunicación real con Memoria para verificar espacio. Mandandole el tamanio del proceso y op_code
+               
+                //serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, mem_socket);
                 // bool memory_has_space_new_fifo = check_memory_space_for_process(process_to_check_new, actual_args->memory_socket, logger);
 
                 bool memory_has_space_new_fifo = true; // Placeholder

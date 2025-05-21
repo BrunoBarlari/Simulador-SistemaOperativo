@@ -30,6 +30,9 @@ pthread_mutex_t mutex_exit;
 static sem_t sem_lts_trigger; // Semáforo para activar el LTS
 static sem_t sem_sts_trigger; 
 
+
+static sem_t process_ended; 
+
 // --- Inicialización de las colas y mutexes ---
 // Esta función debería llamarse una vez al iniciar el Kernel
 void initialize_state_queues_and_mutexes(t_log *logger)
@@ -193,6 +196,16 @@ void trigger_lts_post()
 void trigger_sts_post()
 {
     sem_post(&sem_sts_trigger);
+}
+
+void trigger_process_ended_wait()
+{
+    sem_wait(&process_ended);
+}
+
+void trigger_process_ended_post()
+{
+    sem_post(&process_ended);
 }
 
 

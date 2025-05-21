@@ -6,12 +6,15 @@
 #include <commons/log.h>
 #include <commons/collections/queue.h>
 #include <commons/collections/list.h>
-//#include "kernel_config.h"     // For t_kernel_config
+// #include "kernel_config.h"     // For t_kernel_config
 #include "Include/kernel_config.h"
 #include "Include/kernel_structure.h"
 #include "Include/state_managment.h"
 #include "Include/process_structure.h"
 #include "Include/Communication/cpu_connections_list.h"
+#include "Include/Communication/KernelConnections.h"
+#include "Include/Communication/KernelMessagSerialization.h"
+#include "../../utils/src/utils/utils.h" // For op_code_t enum
 
 // Arguments for the Short-Term Scheduler thread
 typedef struct
