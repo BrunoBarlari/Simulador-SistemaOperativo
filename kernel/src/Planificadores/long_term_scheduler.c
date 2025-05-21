@@ -1,13 +1,5 @@
 #include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
-#include "../Include/kernel_structure.h"
-// #include "../Include/Planificadores/state_management.h"
-#include <stdio.h>
-#include <pthread.h>
-#include <semaphore.h>
-#include <commons/collections/queue.h>
-#include <commons/collections/list.h>
-#include <unistd.h>
-#include <string.h>
+
 
 void *long_term_scheduler_loop(void *void_args)
 {
@@ -22,8 +14,8 @@ void *long_term_scheduler_loop(void *void_args)
 
     while (*(actual_args->kernel_running_flag))
     {
-        log_info(logger, "LTS: Esperando activación (sem_lts_trigger)...");
-        trigger_wait(); // Espera una señal para actuar
+
+        trigger_lts_wait(); // Espera una señal para actuar
 
         if (!(*(actual_args->kernel_running_flag)))
         { // Doble chequeo por si el flag cambió mientras esperaba
@@ -34,24 +26,32 @@ void *long_term_scheduler_loop(void *void_args)
 
         bool admitted_a_process_this_activation = false;
 
-       
         mutex_lock_new();
-        if (!new_is_empty())
+        bool is_new_empty = new_is_empty();
+        mutex_unlock_new();
+
+        if (!is_new_empty)
         {
             log_info(logger, "LTS: Verificando cola NEW con algoritmo: %s.", algoritmo_ingreso_a_ready);
 
             if (strcmp(algoritmo_ingreso_a_ready, "FIFO") == 0)
             {
+                mutex_lock_new();
                 t_pcb *process_to_check_new = peek_from_new_queue();
+                mutex_unlock_new();
                 log_info(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
 
-                // TODO: Implementar comunicación real con Memoria para verificar espacio. Mandandole el tamanio del proceso y op_code
+               
+                //serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, mem_socket);
                 // bool memory_has_space_new_fifo = check_memory_space_for_process(process_to_check_new, actual_args->memory_socket, logger);
+
                 bool memory_has_space_new_fifo = true; // Placeholder
 
                 if (memory_has_space_new_fifo)
                 {
+                    mutex_lock_new();
                     t_pcb *process_to_ready_new = (t_pcb *)pop_from_new_queue();
+                    mutex_unlock_new();
                     log_info(logger, "LTS: FIFO (NEW) - Proceso PID: %d admitido. Moviendo a READY.", process_to_ready_new->pid);
 
                     mutex_lock_ready();
@@ -59,13 +59,13 @@ void *long_term_scheduler_loop(void *void_args)
                     add_to_ready_queue(process_to_ready_new);
                     mutex_unlock_ready();
 
-                    
                     log_info(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY y sem_ready_process_count incrementado.", process_to_ready_new->pid);
                     admitted_a_process_this_activation = true;
                 }
                 else
                 {
                     log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.", process_to_check_new->pid);
+                    // wait(se_libero_memoria)
                 }
             }
             else if (strcmp(algoritmo_ingreso_a_ready, "PMCP") == 0)
@@ -78,13 +78,15 @@ void *long_term_scheduler_loop(void *void_args)
                 log_error(logger, "LTS: Algoritmo de ingreso a READY desde NEW no reconocido: %s", algoritmo_ingreso_a_ready);
             }
         }
-        mutex_unlock_new();
+        else
+        {
+            log_info(logger, "No hay elementos en NEW");
+        }
 
         if (admitted_a_process_this_activation)
         {
             log_info(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
-            trigger_post();
-            
+            trigger_lts_post();
         }
     }
 

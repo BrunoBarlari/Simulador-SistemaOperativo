@@ -4,6 +4,7 @@
 #include "../../utils/src/utils/utils.h" // Para timespec_diff_ns
 #include "../Include/process_structure.h"
 #include "../Include/kernel_config.h"
+#include "../Include/state_managment.h"
 #include <stdint.h>
 #include <time.h>
 #include <commons/collections/list.h>

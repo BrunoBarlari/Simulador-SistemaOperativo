@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include "../../utils/src/utils/utils.h"
 
 // Define message structure types
 typedef struct
@@ -16,11 +17,15 @@ typedef struct
 
 typedef struct
 {
-    int op_code;
+    uint32_t op_code;
     t_buffer *buffer;
-} t_IoMessage;
+} t_message;
 
 // Function prototypes
+void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int socket_conexion);
+void *serialize_send_process(uint32_t pid, u_int32_t pc, op_code_t op_code, int socket_conexion);
+bool deserialize_recv_ask_for_space(int socket_conection);
 char *deserialize_send_IoName(int socket_conection);
+void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion);
 
 #endif /* KERNEL_MESSAGE_SERIALIZATION_H_ */

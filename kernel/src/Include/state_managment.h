@@ -41,8 +41,12 @@ t_pcb *peek_from_ready_queue();
 t_pcb *peek_from_new_queue();
 
 bool new_is_empty();
+bool is_ready_queue_empty();
 
-void trigger_wait();
+void trigger_lts_wait();
+void trigger_sts_wait();
+void trigger_lts_post();
+void trigger_sts_post();
 void trigger_post();
 
 void mutex_lock_new();

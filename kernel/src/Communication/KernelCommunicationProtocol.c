@@ -1,15 +1,4 @@
 #include "../Include/Communication/KernelCommunicationProtocol.h"
-#include "../Include/Communication/KernelMessagSerialization.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <sys/socket.h>
-
-// We need forward declarations for the t_conexion_args structure
-typedef struct
-{
-  t_log *logger;
-  int socket_conexion;
-} t_conexion_args;
 
 static volatile sig_atomic_t exit_request_received = 0;
 
@@ -76,6 +65,11 @@ void wait_for_exit_signal(void)
 
 void process_kernel_connections(void *args)
 {
+  int mem_socket = get_mem_socket();
+  int socket_cpu_dispatch = get_cpu_dispatch_socket();
+  int socket_cpu_interrupt = get_cpu_interrupt_socket();
+  int socket_io = get_io_socket();
+
   t_conexion_args *conexion_args = (t_conexion_args *)args;
   t_log *logger = conexion_args->logger;
   int socket_conexion = conexion_args->socket_conexion;
@@ -97,15 +91,51 @@ void process_kernel_connections(void *args)
 
       char *name = deserialize_send_IoName(socket_conexion);
       log_info(logger, "Handshake de %s recibido", name);
+      add_io_device(&name, socket_conexion);
       break;
 
     case HANDSHAKEDISPATCH:
+      // recv(del id)
+      int cpu_id_dispatch;
       log_info(logger, "Dispatch conectado");
+      manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
       break;
 
     case HANDSHAKEINTERRUPT:
+      // recv(del id)
+      int cpu_id_interrupt;
       log_info(logger, "Interrupt conectado");
+      manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
       break;
+
+    case SYS_INIT_PROC:
+      // hace algo
+      // signal al semaforo de vuelta a corto plazo
+      break;
+
+    case SYS_DUMP_MEMORY:
+      // hace algo
+      // signal al semaforo de vuelta a corto plazo
+      // t_pcb *process_to_execute = pop_from_ready_queue();
+      break;
+
+    case SYS_IO:
+      // hace algo
+      // signal al semaforo de vuelta a corto plazo
+      // t_pcb *process_to_execute = pop_from_ready_queue();
+
+    case SYS_EXIT:
+      t_pcb *process_to_execute = pop_from_ready_queue();
+      serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, mem_socket);
+      trigger_process_ended_wait();
+      destroy_pcb(process_to_execute);
+      void trigger_lts_post();
+      void trigger_sts_post();
+
+      break;
+
+    case MEMORY_ENDED_PROCESS:
+      trigger_process_ended_post();
 
     default:
       log_error(logger, "Error: op_code no reconocido");

@@ -6,6 +6,17 @@
 #include <stdio.h>
 #include <signal.h>
 #include "../../../../utils/src/utils/utils.h" // Include utils.h for the shared op_code_t enum
+#include "Include/Communication/KernelMessagSerialization.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/socket.h>
+#include "Include/Communication/KernelConnections.h"
+// Include semaphores
+#include <semaphore.h>
+#include "Include/state_managment.h"
+#include "Include/Communication/cpu_connections_list.h"
+#include "Include/Communication/io_connections_list.h"
 
 int setup_signal_handlers(t_log *logger);
 void wait_for_exit_signal(void);
