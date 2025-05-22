@@ -8,10 +8,10 @@ char *deserialize_send_IoName(int socket_conection)
 
     t_message *paquete = malloc(sizeof(t_message));
     paquete->buffer = malloc(sizeof(t_buffer));
-  
+
     // Después ya podemos recibir el buffer. Primero su tamaño seguido del contenido
     recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
-    paquete->buffer->stream = malloc(paquete->buffer->stream_size); 
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
     recv(socket_conection, paquete->buffer->stream, paquete->buffer->stream_size, 0);
 
     void *stream = paquete->buffer->stream;
@@ -27,8 +27,6 @@ char *deserialize_send_IoName(int socket_conection)
     return name;
 }
 
-
-
 void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int socket_conexion)
 {
     t_buffer *buffer = malloc(sizeof(t_buffer));
@@ -37,7 +35,7 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
     buffer->offset = 0;
     buffer->stream = malloc(buffer->stream_size);
 
-    memcpy(buffer->stream + buffer->offset,  &process_size, sizeof(u_int32_t));
+    memcpy(buffer->stream + buffer->offset, &process_size, sizeof(u_int32_t));
 
     // Empaquetar el buffer en un paquete
 
@@ -176,4 +174,39 @@ void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion)
     free(paquete);
 
     return 0;
+}
+
+// deserializa mensaje que recibe nombre del pseucododigo y tamaño del proceso (el tamanio del nombre,el char* nombre,y un int tamanio proceso)char *deserialize_send_IoName(int socket_conection)
+
+t_process_recv *deserialize_process_recv(int socket_conection)
+{
+    t_process_recv *process;
+    char *pseudocode_name;
+    uint32_t pseudocode_name_size;
+    uint32_t process_size;
+
+    t_message *paquete = malloc(sizeof(t_message));
+    paquete->buffer = malloc(sizeof(t_buffer));
+
+    // Después ya podemos recibir el buffer. Primero su tamaño seguido del contenido
+    recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    recv(socket_conection, paquete->buffer->stream, paquete->buffer->stream_size, 0);
+
+    void *stream = paquete->buffer->stream;
+    memcpy(&(pseudocode_name_size), stream, sizeof(uint32_t));
+    stream += sizeof(uint32_t);
+    pseudocode_name = malloc(pseudocode_name_size);
+    memcpy(&(pseudocode_name), stream, pseudocode_name_size);
+    stream += pseudocode_name_size;
+    memcpy(&(process_size), stream, sizeof(uint32_t));
+
+    process->process_size = process_size;
+    memcpy(process->pseudocode, pseudocode_name, pseudocode_name_size);
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return process;
 }

@@ -18,4 +18,10 @@ typedef struct
 
 } IOs_conectados_t;
 
+void init_ios_connected_list();
+bool add_pcb_to_io_wait_queue(char *io_nombre, t_pcb *pcb);
+bool is_io_device_connected(char *nombre);
+bool io_has_waiting_processes(char *io_nombre);
+void add_io_device(char *nombre, int socket);
+
 #endif /* IO_CONNECTIONS_LIST_H_ */ // Changed from CONNECTIONS_LIST_H_ to IO_CONNECTIONS_LIST_H_

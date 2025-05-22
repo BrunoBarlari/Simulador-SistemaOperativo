@@ -21,11 +21,18 @@ typedef struct
     t_buffer *buffer;
 } t_message;
 
+typedef struct
+{
+    uint32_t process_size;
+    char *pseudocode;
+} t_process_recv;
+
 // Function prototypes
 void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int socket_conexion);
 void *serialize_send_process(uint32_t pid, u_int32_t pc, op_code_t op_code, int socket_conexion);
 bool deserialize_recv_ask_for_space(int socket_conection);
 char *deserialize_send_IoName(int socket_conection);
 void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion);
+t_process_recv *deserialize_process_recv(int socket_conection);
 
 #endif /* KERNEL_MESSAGE_SERIALIZATION_H_ */
