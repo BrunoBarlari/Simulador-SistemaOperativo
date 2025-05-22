@@ -88,7 +88,6 @@ void process_kernel_connections(void *args)
     switch (op_code)
     {
     case HANDSHAKEIO:
-
       char *name = deserialize_send_IoName(socket_conexion);
       log_info(logger, "Handshake de %s recibido", name);
       add_io_device(&name, socket_conexion);
@@ -109,8 +108,9 @@ void process_kernel_connections(void *args)
       break;
 
     case SYS_INIT_PROC:
-      // hace algo
-      // signal al semaforo de vuelta a corto plazo
+      // deserializa mensaje que recibe nombre del pseucododigo y tamaño del proceso
+      //create_pcb(int pid, char *pseudocode_file, int size, config, logger);
+      trigger_sts_post();
       break;
 
     case SYS_DUMP_MEMORY:
@@ -129,8 +129,8 @@ void process_kernel_connections(void *args)
       serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, mem_socket);
       trigger_process_ended_wait();
       destroy_pcb(process_to_execute);
-      void trigger_lts_post();
-      void trigger_sts_post();
+      trigger_lts_post();
+      trigger_sts_post();
 
       break;
 
