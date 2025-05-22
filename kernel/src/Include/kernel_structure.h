@@ -11,7 +11,7 @@
 #include <pthread.h> // Para pthread_t
 
 // Prototipos de funciones (opcional, pero buena práctica)
-t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *config, t_log *logger);
+t_pcb *create_pcb(char *pseudocode_file, int size, t_kernel_config *config, t_log *logger);
 void destroy_pcb(t_pcb *pcb, t_log *logger);
 void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger);
 void update_state_metrics(t_pcb *pcb);

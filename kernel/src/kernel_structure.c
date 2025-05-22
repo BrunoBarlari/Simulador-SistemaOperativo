@@ -1,8 +1,9 @@
 #include "Include/kernel_structure.h"
 
+uint32_t id = 0;
 
 // Función para crear un nuevo PCB
-t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *config, t_log *logger)
+t_pcb *create_pcb(char *pseudocode_file, int size, t_kernel_config *config, t_log *logger)
 {
     if (pseudocode_file == NULL || config == NULL || logger == NULL)
     {
@@ -23,7 +24,8 @@ t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *con
             return NULL;
         }
 
-        new_pcb->pid = pid;
+        new_pcb->pid = id;
+        id += 1;
         new_pcb->pc = 0;      // El PC siempre empieza en 0
         new_pcb->state = NEW; // El estado inicial siempre es NEW
         new_pcb->size = size;
@@ -72,8 +74,7 @@ t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *con
         // el código invocador DEBE realizar un sem_post al sem_lts_trigger correspondiente
         // para notificar al Planificador de Largo Plazo.
 
-        add_to_new_queue(new_pcb, logger); 
-        
+        add_to_new_queue(new_pcb, logger);
 
         return new_pcb;
     }

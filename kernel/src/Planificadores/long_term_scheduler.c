@@ -1,6 +1,5 @@
 #include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
 
-
 void *long_term_scheduler_loop(void *void_args)
 {
     lts_args_t *actual_args = (lts_args_t *)void_args;
@@ -41,9 +40,8 @@ void *long_term_scheduler_loop(void *void_args)
                 mutex_unlock_new();
                 log_info(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
 
-               
-                //serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, mem_socket);
-                // bool memory_has_space_new_fifo = check_memory_space_for_process(process_to_check_new, actual_args->memory_socket, logger);
+                // serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, mem_socket);
+                //  bool memory_has_space_new_fifo = check_memory_space_for_process(process_to_check_new, actual_args->memory_socket, logger);
 
                 bool memory_has_space_new_fifo = true; // Placeholder
 

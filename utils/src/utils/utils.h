@@ -66,7 +66,7 @@ typedef enum
     IO_INSTRUCTION = 24,
     INIT_PROC = 25,
     DUMP_MEMORY = 26,
-    EXIT = 27,
+    //EXIT = 27,
 
 } instruction_t;
 
