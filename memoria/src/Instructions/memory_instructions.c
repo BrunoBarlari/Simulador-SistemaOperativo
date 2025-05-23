@@ -2,8 +2,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
-// Implementaciones de funciones
+
 int readInstructionsFromFile(const char *filename, Instruction instructions[], int *numInstructions, t_log *logger) {
     FILE *file = fopen(filename, "r");
     if (file == NULL) {
@@ -36,18 +37,43 @@ int readInstructionsFromFile(const char *filename, Instruction instructions[], i
     return 0;
 }
 
-int sendInstructions(int socket, Instruction instructions[], int numInstructions, t_log *logger) {
-    if (send(socket, &numInstructions, sizeof(int), 0) == -1) {
-        log_error(logger, "Error al enviar el número de instrucciones");
+// Función para obtener una instrucción de la memoria, dado el PID y PC
+int getInstruction(int socket_cpu, Instruction instructions[], int numInstructions, t_log *logger) {
+    t_cpu_request cpu_request;
+    Instruction instruction_to_send;
+    int instruction_found = 0;
+
+    // Recibir la solicitud de la CPU (PID y PC)
+    if (recv(socket_cpu, &cpu_request, sizeof(t_cpu_request), 0) == -1) {
+        log_error(logger, "Error al recibir la solicitud de la CPU");
         return -1;
     }
+    log_info(logger, "Recibida solicitud de CPU. PID: %d, PC: %d", cpu_request.pid, cpu_request.pc);
 
-    for (int i = 0; i < numInstructions; i++) {
-        if (send(socket, &instructions[i], sizeof(Instruction), 0) == -1) {
-            log_error(logger, "Error al enviar la instrucción %d", i);
+    // Buscar la instrucción correspondiente en la lista de instrucciones
+    if (cpu_request.pc >= 0 && cpu_request.pc < numInstructions) {
+        instruction_to_send = instructions[cpu_request.pc];
+        instruction_found = 1;
+    }
+
+    // Enviar la instrucción a la CPU
+    if (instruction_found) {
+        if (send(socket_cpu, &instruction_to_send, sizeof(Instruction), 0) == -1) {
+            log_error(logger, "Error al enviar la instrucción a la CPU");
             return -1;
         }
+        log_info(logger, "Instrucción enviada a CPU. Operacion: %s, Operando1: %s, Operando2: %d",
+            instruction_to_send.operation, instruction_to_send.operand1, instruction_to_send.operand2);
+    } else {
+        log_error(logger, "No se encontró la instrucción en la dirección PC: %d", cpu_request.pc);
+        // Enviar una instrucción vacía o un código de error para indicar que no se encontró
+        Instruction empty_instruction = {"", "", -1};  // Instrucción vacía
+        if (send(socket_cpu, &empty_instruction, sizeof(Instruction), 0) == -1) {
+            log_error(logger, "Error al enviar la instrucción vacía a la CPU");
+            return -1;
+        }
+        return -1;
     }
-    log_info(logger, "Se enviaron %d instrucciones a través del socket %d", numInstructions, socket);
+    
     return 0;
 }

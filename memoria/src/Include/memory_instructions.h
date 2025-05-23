@@ -14,8 +14,13 @@ typedef struct {
     int operand2;
 } Instruction;
 
+typedef struct {
+    int pid;
+    int pc;
+} t_cpu_request;
+
 // Declaraciones de funciones
 int readInstructionsFromFile(const char *filename, Instruction instructions[], int *numInstructions, t_log *logger);
-int sendInstructions(int socket, Instruction instructions[], int numInstructions, t_log *logger);
+int getInstruction(int socket_cpu, Instruction instructions[], int numInstructions, t_log *logger);
 
 #endif // MEMORY_INSTRUCTIONS_H_
