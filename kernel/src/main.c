@@ -14,6 +14,11 @@
 
 int main(int argc, char *argv[])
 {
+
+    // int *socket_mem;
+    // int *socket_cpu_dispatch;
+    // int *socket_cpu_interrupt;
+
     // if (argc < 2)
     // {
     //     fprintf(stderr, "Uso: %s <archivo_instrucciones>\n", argv[0]);
@@ -58,7 +63,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    if (serialize_message(logger, "Hola", sizeof("Hola"), KERNEL, socket_mem) == -1)
+    if (serialize_message(logger, "Hola", sizeof("Hola"), KERNEL_MODULE, socket_mem) == -1)
     {
         log_error(logger, "Error al enviar el nombre del Kernel a mem");
         destruir_configuracion_kernel(config);
@@ -69,7 +74,7 @@ int main(int argc, char *argv[])
     // Iniciar los servidores
     log_info(logger, "Iniciando servidores del Kernel...");
     if (start_kernel_server(logger, config) == -1)
-    {
+    { 
         log_error(logger, "Error al iniciar los servidores.");
         close(socket_mem);
         destruir_configuracion_kernel(config);

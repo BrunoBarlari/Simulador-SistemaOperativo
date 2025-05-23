@@ -25,4 +25,10 @@ void *listener_thread_routine(void *arg);
 int start_kernel_server(t_log *logger, t_kernel_config *config);
 int create_mem_socket(t_log *logger, t_kernel_config *config);
 
+// Prototipos de los getters para los sockets globales
+int get_cpu_dispatch_socket();
+int get_cpu_interrupt_socket();
+int get_io_socket();
+int get_mem_socket();
+
 #endif /* KERNEL_CONNECTIONS_H_ */

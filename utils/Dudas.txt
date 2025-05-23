@@ -1,0 +1,6 @@
+Modulo cpu
+
+¿Como deberia manejar las interrupciones anidadas? - Nico C
+¿El handshake se sigue enviando luego del accept? - Nico C
+¿Quien deberia checkear si el PID recibido es igual al PID en ejecucion? - Nico C
+¿Unificar Buffer? - Mati S

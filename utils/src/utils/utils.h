@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <unistd.h>
 #include <signal.h>
+#include <semaphore.h>
 
 // Networking
 #include <netdb.h>
@@ -28,10 +29,10 @@
 typedef enum
 {
     // Module identifiers
-    IO = 1,
-    KERNEL = 2,
-    CPU = 3,
-    MEMORIA = 4,
+    IO_MODULE = 1,
+    KERNEL_MODULE = 2,
+    CPU_MODULE = 3,
+    MEMORIA_MODULE = 4,
 
     // Handshake types (from kernel, CPU, and IO modules)
     HANDSHAKE = 10,
@@ -40,9 +41,34 @@ typedef enum
     HANDSHAKEINTERRUPT = 13,
     HANDSHAKEMEMORIA = 14,
 
+    // Syscalls
+    SYS_INIT_PROC = 20,
+    SYS_EXIT = 21,
+    SYS_DUMP_MEMORY = 22,
+    SYS_IO = 23,
+
+    ASK_FOR_SPACE = 24,
+    ANSWER_SPACE=25,
+    SEND_PROCESS=26,
+    MEMORY_ENDED_PROCESS=27
+
     // Add other operation codes here as needed
 
 } op_code_t;
+
+typedef enum
+{
+    // Instruction types
+    NOOP = 20,
+    READ = 21,
+    WRITE = 22,
+    GOTO = 23,
+    IO_INSTRUCTION = 24,
+    INIT_PROC = 25,
+    DUMP_MEMORY = 26,
+    //EXIT = 27,
+
+} instruction_t;
 
 typedef struct
 {
@@ -59,8 +85,8 @@ typedef struct
 
 typedef struct
 {
-    uint32_t PID;
-    uint32_t PC;            
+    int PID;
+    int PC;
 } t_proceso_cpu;
 
 // Function prototypes

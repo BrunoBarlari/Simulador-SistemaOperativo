@@ -1,11 +1,9 @@
 #include "Include/kernel_structure.h"
-#include <stdlib.h> // Para malloc, free
-#include <stdio.h>  // Para printf en print_pcb_metrics
-#include <string.h> // Para strdup, free
-#include <time.h>   // Para timespec, clock_gettime
+
+uint32_t id = 0;
 
 // Función para crear un nuevo PCB
-t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *config, t_log *logger)
+t_pcb *create_pcb(char *pseudocode_file, int size, t_kernel_config *config, t_log *logger)
 {
     if (pseudocode_file == NULL || config == NULL || logger == NULL)
     {
@@ -26,7 +24,8 @@ t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *con
             return NULL;
         }
 
-        new_pcb->pid = pid;
+        new_pcb->pid = id;
+        id += 1;
         new_pcb->pc = 0;      // El PC siempre empieza en 0
         new_pcb->state = NEW; // El estado inicial siempre es NEW
         new_pcb->size = size;
@@ -70,6 +69,12 @@ t_pcb *create_pcb(int pid, char *pseudocode_file, int size, t_kernel_config *con
         new_pcb->table_page_id = (uint32_t)-1; // Usar -1 casteado o UINT32_MAX si se incluye <stdint.h>
 
         log_info(logger, "“## %i Se crea el proceso - Estado: NEW”", new_pcb->pid);
+
+        // IMPORTANTE: Después de llamar a create_pcb y agregar el PCB resultante a la cola NEW,
+        // el código invocador DEBE realizar un sem_post al sem_lts_trigger correspondiente
+        // para notificar al Planificador de Largo Plazo.
+
+        add_to_new_queue(new_pcb, logger);
 
         return new_pcb;
     }

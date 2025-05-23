@@ -91,6 +91,7 @@ void process_connections(void *args)
     int socket_conexion = conexion_args->socket_conexion;
     free(conexion_args);
     log_info(logger, "Entro al process");
+
     op_code_t op_code;
 
     while (socket_conexion != -1)
@@ -103,7 +104,7 @@ void process_connections(void *args)
 
         switch (op_code)
         {
-        case KERNEL:
+        case KERNEL_MODULE:
 
             log_info(logger, "Kernel conectado");
 
