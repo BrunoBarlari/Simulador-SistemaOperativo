@@ -5,10 +5,17 @@
 #include <commons/log.h>
 
 #include "Include/memory_config.h"
+#include "Include/memory_instructions.h"
 #include "utils/Server/include/server_connection.h"
 
 int main(int argc, char *argv[])
 {
+  
+
+    const char *instructionFile = argv[1];
+    int numInstructions;
+    Instruction instructions[MAX_INSTRUCTIONS];
+
     t_log *logger = log_create("Memory.log", "Memory", 1, LOG_LEVEL_INFO);
     if (logger == NULL)
     {
@@ -49,6 +56,23 @@ int main(int argc, char *argv[])
     {
         // Manejo de clientes
     }
+
+  // Verifica los argumentos de la línea de comandos
+    if (argc != 2) {
+        fprintf(stderr, "Uso: %s <archivo_instrucciones>\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+    // Lee las instrucciones del archivo
+    if (readInstructionsFromFile(instructionFile, instructions, &numInstructions, logger) != 0) {
+        log_error(logger, "Error al leer las instrucciones del archivo");
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
+    int socket_memoria_cpu = 1; // Simula el socket de comunicación con la CPU
+
+    // Simular la interacción con la CPU
+    getInstruction(socket_memoria_cpu, instructions, numInstructions, logger);
 
     // Liberar recursos
     destruir_configuracion_memoria(config);
