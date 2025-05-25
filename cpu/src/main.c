@@ -7,6 +7,10 @@
 #include "Include/cpu_config.h"
 #include "Include/Communication/CpuCommunicationProtocol.h"
 #include "Include/Communication/CpuConnections.h"
+#include "Include/Communication/CpuMessageSerialization.h"
+#include "Include/Instrucitions_process/cycle_process.h"
+
+
 
 int main(int argc, char *argv[])
 {
@@ -75,11 +79,104 @@ int main(int argc, char *argv[])
 
     // Aquí va el resto del código de ejecución de la CPU
     
-    sleep(20);
+
+    // Creo la variable para el proceso
+    struct t_cycle_process * process_context;
+    
+    process_context = malloc(sizeof(struct t_cycle_process));
+
+    // Inicializo la estructura del proceso
+    process_context->socket_memoria = socket_memoria;
+    process_context->socket_dispatch = socket_dispatch;
+    process_context->socket_interrupt = socket_interrupt;
+    process_context->PID = -1;
+    process_context->PC = 0;
+    process_context->logger = logger;
+    process_context->interrupt_received = false;
+
+    // Inicializo los semáforos
+    sem_init(&sem_interrupt_attended, 0, 0);
+    sem_init(&sem_process_pid, 0, 1);
+    sem_init(&sem_process_interrupt_received, 0, 1);
+
+    // Creo hilo para esperar interrupciones
+    pthread_t interrupt_thread;
+
+    // Lanzo el hilo de interrupciones
+    if (pthread_create(&interrupt_thread, NULL, wait_interrupt, (void*)process_context) != 0) {
+        log_error(logger, "Error al crear el hilo de interrupciones.");
+        destruir_configuracion_cpu(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+    
+
+    while (true)
+    {
+        log_debug(logger, "Esperando proceso...");
+        // Recibir el proceso desde el kernel
+        if(deserialize_process(process_context))
+        {
+            log_error(logger, "Error al recibir el proceso desde el kernel");
+            break;
+        }
+
+        while (process_context->PID != -1)
+        {   
+            sleep(20);
+            log_debug(logger, "Corriendo el ciclo de ejecución...");
+            // Inicio Fetch
+            log_debug(logger, "Iniciando fetch...");
+            // Enviar PID y PC a la memoria
+            if(serialize_mem_process(process_context))
+            {
+                log_error(logger, "Error al serializar el proceso para la memoria");
+                break;
+            }
+            if(deserialize_mem_process(process_context))
+            {
+                log_error(logger, "Error al deserializar el proceso desde la memoria");
+                break;
+            }
+            process_context->PC++;
+            log_debug(logger, "Iniciando Decode");
+            log_debug(logger, "Iniciando Execute...");
+            
+            // Checkear si hay interrupción
+            log_debug(logger, "Iniciando CheckInterrupt...");
+            if(process_context->interrupt_received)
+            {
+                log_debug(logger, "Interrupción recibida. PID: %d", process_context->PID);
+                // Enviar PID y PC al kernel
+                send(socket_dispatch, &process_context->PID, sizeof(int), 0);
+                send(socket_dispatch, &process_context->PC, sizeof(int), 0);
+                log_debug(logger, "Enviando PID y PC al kernel");
+
+                sem_wait(&sem_process_interrupt_received);
+                process_context->interrupt_received = false;
+                sem_post(&sem_process_interrupt_received);
+
+                // Aviso al hilo de interrupciones que la interrupción ha sido atendida
+                sem_post(&sem_interrupt_attended);
+            }
+            else
+            {
+                log_debug(logger, "No hay interrupción");
+            }
+
+            log_debug(logger, "La ejecuion ha terminado. PID: %d, PC: %d", process_context->PID, process_context->PC);
+        }
+        free(process_context);
+        process_context = NULL;
+        break;        
+    }
+    
+
 
     // Liberar recursos
     destruir_configuracion_cpu(config);
     log_destroy(logger);
 
     return EXIT_SUCCESS;
+
 }

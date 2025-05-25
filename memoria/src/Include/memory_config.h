@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <commons/config.h>
 #include <commons/log.h>
+#include <stdint.h>
 #include <string.h>
 
 // Estructura para almacenar la configuración de la Memoria

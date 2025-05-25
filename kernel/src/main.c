@@ -7,10 +7,27 @@
 #include "Include/Communication/KernelConnections.h"
 #include "Include/Communication/KernelCommunicationProtocol.h"
 #include "Include/Communication/KernelMessagSerialization.h"
+#include "Include/kernel_structure.h"
 #include "utils/utils.h"
+#include "Include/start_kernel.h"
+#include "Include/state_managment.h"
 
-int main()
+int main(int argc, char *argv[])
 {
+
+    // int *socket_mem;
+    // int *socket_cpu_dispatch;
+    // int *socket_cpu_interrupt;
+
+    // if (argc < 2)
+    // {
+    //     fprintf(stderr, "Uso: %s <archivo_instrucciones>\n", argv[0]);
+    //     return EXIT_FAILURE;
+    // }
+
+    // char *archivo_instrucciones = argv[1];
+    // int process_size = atoi(argv[2]);
+
     t_log *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_INFO);
     if (logger == NULL)
     {
@@ -46,7 +63,7 @@ int main()
         return EXIT_FAILURE;
     }
 
-    if (serialize_message(logger, "Hola", sizeof("Hola"), KERNEL, socket_mem) == -1)
+    if (serialize_message(logger, "Hola", sizeof("Hola"), KERNEL_MODULE, socket_mem) == -1)
     {
         log_error(logger, "Error al enviar el nombre del Kernel a mem");
         destruir_configuracion_kernel(config);
@@ -57,7 +74,7 @@ int main()
     // Iniciar los servidores
     log_info(logger, "Iniciando servidores del Kernel...");
     if (start_kernel_server(logger, config) == -1)
-    {
+    { 
         log_error(logger, "Error al iniciar los servidores.");
         close(socket_mem);
         destruir_configuracion_kernel(config);
@@ -66,6 +83,11 @@ int main()
     }
 
     log_info(logger, "Servidores del Kernel iniciados correctamente. Esperando señal de terminación...");
+
+    if (start_kernel_scheduler(logger, config, "HOLAAA", 2) == -1)
+    {
+        log_error(logger, "Error al iniciar el planificador del Kernel.");
+    }
 
     wait_for_exit_signal();
 

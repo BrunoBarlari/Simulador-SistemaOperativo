@@ -50,6 +50,7 @@ int main(int argc, char *argv[])
 
     log_info(logger_io, "Esperando solicitudes del Kernel...");
 
+    //handle_kernel_messages(logger_io,&socket_kernel);
     sleep(15);
 
     // Liberar recursos

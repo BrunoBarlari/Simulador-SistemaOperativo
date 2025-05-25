@@ -35,7 +35,7 @@ void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_cod
 
     memcpy(buffer->stream, mensaje, data_size);
 
-    // paquete
+    // paquete 
 
     t_paquete *paquete = malloc(sizeof(t_paquete));
 
@@ -70,13 +70,9 @@ void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_cod
 
 void *deserialize_message(int socket_conection, t_log *logger)
 {
-
-
     // paquete
     t_paquete *paquete = malloc(sizeof(t_paquete));
     paquete->buffer = malloc(sizeof(t_buffer_V2));
-
-
 
     recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
 

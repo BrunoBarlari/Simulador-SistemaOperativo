@@ -1,5 +1,14 @@
 #include "../Include/Communication/KernelConnections.h"
 #include <pthread.h>
+#include <string.h> // Required for strerror
+#include <unistd.h> // Required for close
+#include <stdlib.h> // Required for malloc, free
+
+// Sockets - Changed to int and initialized
+static int g_socket_cpu_dispatch = -1;
+static int g_socket_cpu_interrupt = -1;
+static int g_socket_io = -1;
+static int g_socket_mem = -1;
 
 void *listener_thread_routine(void *arg)
 {
@@ -54,9 +63,10 @@ void *listener_thread_routine(void *arg)
 
 int start_kernel_server(t_log *logger, t_kernel_config *config)
 {
-  int socket_escucha_cpu_dispatch;
-  int socket_escucha_cpu_interrupt;
-  int socket_escucha_io;
+  // Local variables for socket creation, then assign to globals
+  int socket_escucha_cpu_dispatch_local;
+  int socket_escucha_cpu_interrupt_local;
+  int socket_escucha_io_local;
 
   if (config == NULL)
   {
@@ -67,42 +77,87 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   log_info(logger, "Puertos de escucha: Dispatch(%s), Interrupt(%s), IO(%s)",
            config->PUERTO_ESCUCHA_DISPATCH, config->PUERTO_ESCUCHA_INTERRUPT, config->PUERTO_ESCUCHA_IO);
 
-  socket_escucha_cpu_dispatch = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_DISPATCH);
-  socket_escucha_cpu_interrupt = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_INTERRUPT);
-  socket_escucha_io = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_IO);
+  socket_escucha_cpu_dispatch_local = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_DISPATCH);
+  socket_escucha_cpu_interrupt_local = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_INTERRUPT);
+  socket_escucha_io_local = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_IO);
 
-  if (socket_escucha_cpu_dispatch == -1 || socket_escucha_cpu_interrupt == -1 || socket_escucha_io == -1)
+  if (socket_escucha_cpu_dispatch_local == -1 || socket_escucha_cpu_interrupt_local == -1 || socket_escucha_io_local == -1)
   {
     log_error(logger, "Error al crear uno o más sockets de escucha.");
-    if (socket_escucha_cpu_dispatch != -1)
-      close(socket_escucha_cpu_dispatch);
-    if (socket_escucha_cpu_interrupt != -1)
-      close(socket_escucha_cpu_interrupt);
-    if (socket_escucha_io != -1)
-      close(socket_escucha_io);
+    if (socket_escucha_cpu_dispatch_local != -1)
+      close(socket_escucha_cpu_dispatch_local);
+    if (socket_escucha_cpu_interrupt_local != -1)
+      close(socket_escucha_cpu_interrupt_local);
+    if (socket_escucha_io_local != -1)
+      close(socket_escucha_io_local);
     return -1;
   }
+
+  // Assign to global variables
+  g_socket_cpu_dispatch = socket_escucha_cpu_dispatch_local;
+  g_socket_cpu_interrupt = socket_escucha_cpu_interrupt_local;
+  g_socket_io = socket_escucha_io_local;
+
   log_info(logger, "Sockets de escucha creados: Dispatch(%d), Interrupt(%d), IO(%d)",
-           socket_escucha_cpu_dispatch, socket_escucha_cpu_interrupt, socket_escucha_io);
+           g_socket_cpu_dispatch, g_socket_cpu_interrupt, g_socket_io);
 
   pthread_t thread_listener_dispatch, thread_listener_interrupt, thread_listener_io;
 
   t_listener_args *args_dispatch = malloc(sizeof(t_listener_args));
-  args_dispatch->socket_escucha = socket_escucha_cpu_dispatch;
+  if (args_dispatch == NULL)
+  {
+    log_error(logger, "Failed to allocate memory for args_dispatch");
+    return -1;
+  }
+  args_dispatch->socket_escucha = g_socket_cpu_dispatch;
   args_dispatch->logger = logger;
 
   t_listener_args *args_interrupt = malloc(sizeof(t_listener_args));
-  args_interrupt->socket_escucha = socket_escucha_cpu_interrupt;
+  if (args_interrupt == NULL)
+  {
+    log_error(logger, "Failed to allocate memory for args_interrupt");
+    free(args_dispatch);
+    return -1;
+  }
+  args_interrupt->socket_escucha = g_socket_cpu_interrupt;
   args_interrupt->logger = logger;
 
   t_listener_args *args_io = malloc(sizeof(t_listener_args));
-  args_io->socket_escucha = socket_escucha_io;
+  if (args_io == NULL)
+  {
+    log_error(logger, "Failed to allocate memory for args_io");
+    free(args_dispatch);
+    free(args_interrupt);
+    return -1;
+  }
+  args_io->socket_escucha = g_socket_io;
   args_io->logger = logger;
 
   log_info(logger, "Lanzando hilos escuchadores...");
-  pthread_create(&thread_listener_dispatch, NULL, listener_thread_routine, (void *)args_dispatch);
-  pthread_create(&thread_listener_interrupt, NULL, listener_thread_routine, (void *)args_interrupt);
-  pthread_create(&thread_listener_io, NULL, listener_thread_routine, (void *)args_io);
+  if (pthread_create(&thread_listener_dispatch, NULL, listener_thread_routine, (void *)args_dispatch) != 0)
+  {
+    log_error(logger, "Error creating dispatch listener thread");
+    free(args_dispatch);
+    free(args_interrupt);
+    free(args_io);
+    return -1;
+  }
+  if (pthread_create(&thread_listener_interrupt, NULL, listener_thread_routine, (void *)args_interrupt) != 0)
+  {
+    log_error(logger, "Error creating interrupt listener thread");
+    free(args_dispatch);
+    free(args_interrupt);
+    free(args_io);
+    return -1;
+  }
+  if (pthread_create(&thread_listener_io, NULL, listener_thread_routine, (void *)args_io) != 0)
+  {
+    log_error(logger, "Error creating IO listener thread");
+    free(args_dispatch);
+    free(args_interrupt);
+    free(args_io);
+    return -1;
+  }
 
   pthread_detach(thread_listener_dispatch);
   pthread_detach(thread_listener_interrupt);
@@ -115,7 +170,7 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
 
 int create_mem_socket(t_log *logger, t_kernel_config *config)
 {
-  int socket_mem;
+  int socket_mem_local;
 
   if (config == NULL)
   {
@@ -125,12 +180,36 @@ int create_mem_socket(t_log *logger, t_kernel_config *config)
 
   log_info(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
 
-  if (!create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem))
+  if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem_local) == -1)
   {
     log_error(logger, "Error al crear el socket con Memoria.");
+    g_socket_mem = -1;
     return -1;
   }
 
-  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", socket_mem);
-  return socket_mem;
+  g_socket_mem = socket_mem_local;
+
+  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", g_socket_mem);
+  return g_socket_mem;
+}
+
+// Getter functions
+int get_cpu_dispatch_socket()
+{
+  return g_socket_cpu_dispatch;
+}
+
+int get_cpu_interrupt_socket()
+{
+  return g_socket_cpu_interrupt;
+}
+
+int get_io_socket()
+{
+  return g_socket_io;
+}
+
+int get_mem_socket()
+{
+  return g_socket_mem;
 }
