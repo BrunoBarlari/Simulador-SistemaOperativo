@@ -1,5 +1,9 @@
 #include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
 
+// Variables compartidas
+static bool global_memory_space_available;
+static sem_t sem_memory_space; // Semáforo para controlar el espacio de memoria disponible
+
 void *long_term_scheduler_loop(void *void_args)
 {
     lts_args_t *actual_args = (lts_args_t *)void_args;
@@ -40,12 +44,13 @@ void *long_term_scheduler_loop(void *void_args)
                 mutex_unlock_new();
                 log_info(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
 
-                // serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, mem_socket);
-                //  bool memory_has_space_new_fifo = check_memory_space_for_process(process_to_check_new, actual_args->memory_socket, logger);
+                serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, get_mem_socket());
+                wait_sem_memory_space();
+              
 
-                bool memory_has_space_new_fifo = true; // Placeholder
+                // TODO: FIAJRNOS QUE ESTO ANDE BIEN CON MEMORIA
 
-                if (memory_has_space_new_fifo)
+                if (global_memory_space_available)
                 {
                     mutex_lock_new();
                     t_pcb *process_to_ready_new = (t_pcb *)pop_from_new_queue();
@@ -90,4 +95,19 @@ void *long_term_scheduler_loop(void *void_args)
 
     log_info(logger, "LTS: Hilo finalizando.");
     return NULL;
+}
+
+void post_sem_memory_space()
+{
+    sem_post(&sem_memory_space);
+}
+
+void wait_sem_memory_space()
+{
+    sem_wait(&sem_memory_space);
+}
+
+int set_global_memory_space(bool space_available)
+{
+    global_memory_space_available = space_available;
 }
