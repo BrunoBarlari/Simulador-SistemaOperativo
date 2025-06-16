@@ -10,7 +10,7 @@ int deserialize_process(struct t_cycle_process *process_context)
 
     recv(process_context->socket_dispatch, &(paquete->op_code), sizeof(op_code_t), 0);
 
-    if(paquete->op_code != KERNEL) {
+    if(paquete->op_code != HANDSHAKEDISPATCH) {
         log_error(process_context->logger, "Error: el op_code recibido no es KERNEL");
         free(paquete->buffer);
         free(paquete);
@@ -71,7 +71,7 @@ int deserialize_mem_process(struct t_cycle_process *process_context) {
     recv(process_context->socket_memoria, &(paquete->op_code), sizeof(op_code_t), 0);
     
     // Validar que el op_code sea válido
-    if (paquete->op_code == MEMORIA) {
+    if (paquete->op_code == HANDSHAKEMEMORIA) {
         log_error(process_context->logger, "Error: el op_code recibido no es válido");
         free(paquete->buffer);
         free(paquete);
@@ -162,7 +162,7 @@ int deserialize_mem_process(struct t_cycle_process *process_context) {
             inst_dump_memory(process_context->logger);        
             break;
 
-        case EXIT:
+        case EXIT_INSTRUCTION:
             // Ejecutar la instrucción
             inst_exit(process_context->logger);
             break;

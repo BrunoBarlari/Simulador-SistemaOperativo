@@ -48,6 +48,51 @@ void add_io_device(char *nombre, int socket)
     list_add(ios_connected_list, new_io_device);
 }
 
+// Remove first element from processes list
+void remove_first_process_from_io(char *io_nombre)
+{
+    if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
+    {
+        return; // No hay dispositivos IO conectados
+    }
+
+    for (int i = 0; i < list_size(ios_connected_list); i++)
+    {
+        IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
+        if (strcmp(io_device->nombre, io_nombre) == 0)
+        {
+            if (io_device->processes_waiting_io != NULL && !list_is_empty(io_device->processes_waiting_io))
+            {
+                t_pcb *pcb = list_remove(io_device->processes_waiting_io, 0);
+                free(pcb); // Liberar el PCB si ya no se necesita
+            }
+            return; // Se removio el primer proceso de la lista de espera del dispositivo IO
+        }
+    }
+}
+
+t_pcb *get_first_process_from_io(char *io_nombre)
+{
+    if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
+    {
+        return NULL; // No hay dispositivos IO conectados
+    }
+
+    for (int i = 0; i < list_size(ios_connected_list); i++)
+    {
+        IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
+        if (strcmp(io_device->nombre, io_nombre) == 0)
+        {
+            if (io_device->processes_waiting_io != NULL && !list_is_empty(io_device->processes_waiting_io))
+            {
+                return (t_pcb *)list_get(io_device->processes_waiting_io, 0); // Retorna el primer PCB de la lista
+            }
+            return NULL; // No hay procesos esperando en este dispositivo IO
+        }
+    }
+    return NULL; // Dispositivo IO no encontrado
+}
+
 // Verifica si un dispositivo IO con el nombre dado esta en la lista.
 bool is_io_device_connected(char *nombre)
 {
@@ -114,5 +159,5 @@ bool io_has_waiting_processes(char *io_nombre)
     return false; // Ningun dispositivo IO con ese nombre tiene procesos esperando, o no se encontro el dispositivo.
 }
 
-// Nota: Faltarian funciones para remover dispositivos IO y para liberar la memoria
-// de la lista global y todos sus elementos (incluyendo los nombres duplicados y las listas internas).
+// TODO:  Nota: Faltarian funciones para remover dispositivos IO y para liberar la memoria
+//  de la lista global y todos sus elementos (incluyendo los nombres duplicados y las listas internas).

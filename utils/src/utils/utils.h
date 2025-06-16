@@ -50,8 +50,10 @@ typedef enum
     ASK_FOR_SPACE = 24,
     ANSWER_SPACE=25,
     SEND_PROCESS=26,
-    MEMORY_ENDED_PROCESS=27
-
+    MEMORY_ENDED_PROCESS=27,
+    IO_FINISHED_OK=28,
+    IO_FINISHED_BAD=29,
+    
     // Add other operation codes here as needed
 
 } op_code_t;
@@ -66,7 +68,7 @@ typedef enum
     IO_INSTRUCTION = 24,
     INIT_PROC = 25,
     DUMP_MEMORY = 26,
-    //EXIT = 27,
+    EXIT_INSTRUCTION = 27,
 
 } instruction_t;
 
