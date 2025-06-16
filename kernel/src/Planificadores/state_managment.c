@@ -125,6 +125,8 @@ void add_to_ready_queue(t_pcb *pcb)
    
     queue_push(READY_queue, pcb);
     sem_post(&sem_ready_process_count); // Incrementar el semáforo de procesos en READY
+    trigger_sts_post();
+    
     
     // Aquí podrías señalar a un semáforo si el Planificador de Corto Plazo está esperando
 }

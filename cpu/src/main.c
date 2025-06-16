@@ -17,6 +17,7 @@ int main(int argc, char *argv[])
     int socket_dispatch;
     int socket_interrupt;
     int socket_memoria;
+    int cpu_id = 1;
 
     t_log *logger = log_create("Cpu.log", "CPU", 1, LOG_LEVEL_INFO);
 
@@ -71,11 +72,15 @@ int main(int argc, char *argv[])
     op_code_t hand_shake_memoria = HANDSHAKEMEMORIA;
 
     send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
-    log_info(logger, "HandShake de dispatch enviado");
+    send(socket_dispatch, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de dispatch e ID enviados");
+
+    // Handshake para interrupt
     send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
-    log_info(logger, "HandShake de interrupt enviado");
+    send(socket_interrupt, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de interrupt e ID enviados");
     send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
-    log_info(logger, "HandShake a memoria enviado");
+    log_debug(logger, "HandShake a memoria enviado");
 
     // Aquí va el resto del código de ejecución de la CPU
     
@@ -120,6 +125,8 @@ int main(int argc, char *argv[])
             log_error(logger, "Error al recibir el proceso desde el kernel");
             break;
         }
+
+        log_info(logger, "RECIBO EL PID: %d", process_context->PID);
 
         while (process_context->PID != -1)
         {   

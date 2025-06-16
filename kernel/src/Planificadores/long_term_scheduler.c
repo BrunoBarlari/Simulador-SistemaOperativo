@@ -1,4 +1,4 @@
-#include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
+    #include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
 
 // Variables compartidas
 static bool global_memory_space_available;
@@ -45,12 +45,12 @@ void *long_term_scheduler_loop(void *void_args)
                 log_info(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
 
                 serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, get_mem_socket());
-                wait_sem_memory_space();
+                //wait_sem_memory_space();
               
 
                 // TODO: FIAJRNOS QUE ESTO ANDE BIEN CON MEMORIA
 
-                if (global_memory_space_available)
+                if (true)
                 {
                     mutex_lock_new();
                     t_pcb *process_to_ready_new = (t_pcb *)pop_from_new_queue();

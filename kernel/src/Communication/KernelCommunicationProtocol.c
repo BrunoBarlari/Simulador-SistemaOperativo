@@ -137,26 +137,25 @@ void process_kernel_connections(void *args)
     case SYS_IO:
       // io_nombre = deserializar el mensaje para que nos de el nombre del io y el tiempo (y capaz nos pueden mandar el proceso en si)
 
-      if (is_io_device_connected(io_nombre))
-      {
-        // le mando a ese IO el PID y el tiempo
-        add_to_blocked_queue(process_to_block);
-      }
-      else
-      {
-        add_to_exit_queue(process_to_block);
-      }
-
+      /*     if (is_io_device_connected(io_nombre))
+            {
+              // le mando a ese IO el PID y el tiempo
+              add_to_blocked_queue(process_to_block);
+            }
+            else
+            {
+              add_to_exit_queue(process_to_block);
+            }
+      */
       // signal al semaforo de vuelta a corto plazo
 
     case IO_FINISHED_OK:
       // recibir el nombre de dicha IO
-      remove_first_process_from_io(io_nombre);
+     /* remove_first_process_from_io(io_nombre);
       io_has_waiting_processes(io_nombre);
       t_pcb *process = get_first_process_from_io(io_nombre);
-      //send(el proximo proceso al io)
-     
-
+      // send(el proximo proceso al io)
+*/
     case IO_FINISHED_BAD:
       // paso el proceso que estaba aca a exit y si hay procesos encolados y no hay mas instancias disponibles los paso a exit tmb
 
@@ -167,7 +166,6 @@ void process_kernel_connections(void *args)
       destroy_pcb(process_to_execute, logger);
       trigger_lts_post();
       trigger_sts_post();
-
       break;
 
     case MEMORY_ENDED_PROCESS:
