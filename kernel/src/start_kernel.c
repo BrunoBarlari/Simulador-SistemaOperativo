@@ -40,9 +40,9 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config, char *
     log_debug(logger, "Colas de estado y mutexes inicializados.");
 
     // 3. Crear el primer proceso (proceso inicial)
-    t_pcb *initial_process = create_pcb(initial_pseudocode_file, initial_process_size, kernel_config, logger);
-    t_pcb *initial_process1 = create_pcb(initial_pseudocode_file, initial_process_size, kernel_config, logger);
-    t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, initial_process_size, kernel_config, logger);
+    t_pcb *initial_process = create_pcb(initial_pseudocode_file, 2, kernel_config, logger);//id 0 
+    t_pcb *initial_process1 = create_pcb(initial_pseudocode_file, 1, kernel_config, logger);//id 1
+    t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, 3, kernel_config, logger);//id 2
 
     if (initial_process == NULL)
     {

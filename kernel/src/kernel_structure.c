@@ -287,3 +287,6 @@ int calculate_next_burst(t_pcb *pcb, t_kernel_config *config)
     pcb->estimated_burst = alpha * pcb->last_real_burst + (1.0 - alpha) * pcb->estimated_burst;
     return pcb->estimated_burst;
 }
+
+
+//Funcion que le paso un PID y me devuelve el PCB asociado

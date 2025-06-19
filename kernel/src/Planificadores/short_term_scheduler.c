@@ -33,7 +33,7 @@ void *short_term_scheduler_loop(void *void_args)
 
             if (strcmp(algoritmo_corto_plazo, "FIFO") == 0)
             {
-                t_pcb *process_to_execute = peek_from_ready_queue();
+                t_pcb *process_to_execute = pop_from_ready_queue();
 
                 transition_state(process_to_execute, EXEC, logger);
                 //TODO: semaforo que espera a que se libere alguna cpu en caso de que estén todas ocupadas (ver bien cuando va [proceso bloqueado o terminado])
@@ -44,6 +44,20 @@ void *short_term_scheduler_loop(void *void_args)
                 log_info(logger, "El proceso ID: %d está volvió de cpu y hago algo", process_to_execute->pid);
             }
             else if (strcmp(algoritmo_corto_plazo, "SJF") == 0)
+            {
+                t_pcb *process_to_execute = //elegir la de rafaga más corta de la cola de ready;
+
+                transition_state(process_to_execute, EXEC, logger);
+                //TODO: semaforo que espera a que se libere alguna cpu en caso de que estén todas ocupadas (ver bien cuando va [proceso bloqueado o terminado])
+                CPUs_conectadas_t *cpu = find_free_cpu();
+                log_info(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+
+                serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
+                log_info(logger, "El proceso ID: %d está volvió de cpu y hago algo", process_to_execute->pid);
+
+            }
+
+            else if (strcmp(algoritmo_corto_plazo, "SRT") == 0)
             {
             }
         }

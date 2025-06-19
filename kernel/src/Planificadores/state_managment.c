@@ -9,6 +9,11 @@ static t_queue *SUSP_READY_queue;
 static t_queue *SUSP_BLOCKED_queue;
 static t_queue *EXIT_queue;
 
+// Lista de pcbs 
+
+static t_list *pcbs_list; // Lista para almacenar todos los PCBs creados
+
+
 // Semáforo para el grado de multiprogramación
 static sem_t sem_ready_process_count;        // Semáforo para contar procesos en READY (STS)
 static sem_t sem_new_process_count;          // Semáforo para contar procesos en NEW (LTS)
@@ -17,6 +22,9 @@ static sem_t sem_exec_process_count;         // Semáforo para contar procesos e
 static sem_t sem_exit_process_count;         // Semáforo para contar procesos en EXIT (STS)
 static sem_t sem_susp_ready_process_count;   // Semáforo para contar procesos en SUSP_READY (MTS)
 static sem_t sem_susp_blocked_process_count; // Semáforo para contar procesos en SUSP_BLOCKED (MTS)
+
+static sem_t sem_pcb_count;
+
 
 // Mutexes para cada cola de estado
 pthread_mutex_t mutex_new;
@@ -27,11 +35,12 @@ pthread_mutex_t mutex_susp_ready;
 pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_exit;
 
+pthread_mutex_t mutex_pcb_list; // Mutex para la lista de PCBs
+
 static sem_t sem_lts_trigger; // Semáforo para activar el LTS
-static sem_t sem_sts_trigger; 
+static sem_t sem_sts_trigger;
 
-
-static sem_t process_ended; 
+static sem_t process_ended;
 
 // --- Inicialización de las colas y mutexes ---
 // Esta función debería llamarse una vez al iniciar el Kernel
@@ -93,6 +102,15 @@ void initialize_state_queues_and_mutexes(t_log *logger)
 
 // --- Funciones para manipular las colas (ejemplos) ---
 
+// Manejo de la lista de pcbs 
+
+void add_to_pcb_list(t_pcb *pcb){
+    pthread_mutex_lock(&mutex_pcb_list);
+    list_add(pcbs_list, pcb);
+    pthread_mutex_unlock(&mutex_pcb_list);
+}
+
+
 // Agregar un PCB a la cola NEW
 // lock
 void add_to_new_queue(t_pcb *pcb, t_log *logger)
@@ -110,24 +128,23 @@ void add_to_new_queue(t_pcb *pcb, t_log *logger)
 t_pcb *pop_from_new_queue()
 { //-----------------------------------------------------------------------------------------------
     t_pcb *pcb = NULL;
-    
+
     if (!queue_is_empty(NEW_queue))
     {
         pcb = queue_pop(NEW_queue);
     }
-   
+
     return pcb;
 }
 
 // Agregar un PCB a la cola READY
 void add_to_ready_queue(t_pcb *pcb)
 {
-   
+
     queue_push(READY_queue, pcb);
     sem_post(&sem_ready_process_count); // Incrementar el semáforo de procesos en READY
     trigger_sts_post();
-    
-    
+
     // Aquí podrías señalar a un semáforo si el Planificador de Corto Plazo está esperando
 }
 
@@ -135,25 +152,25 @@ void add_to_ready_queue(t_pcb *pcb)
 t_pcb *pop_from_ready_queue()
 {
     t_pcb *pcb = NULL;
-   
+
     if (!queue_is_empty(READY_queue))
     {
         pcb = queue_pop(READY_queue);
         sem_wait(&sem_ready_process_count);
     }
-   
+
     return pcb;
 }
 
 t_pcb *peek_from_ready_queue()
 {
     t_pcb *pcb = NULL;
-    
+
     if (!queue_is_empty(READY_queue))
     {
         pcb = queue_peek(READY_queue);
     }
-   
+
     return pcb;
 }
 
@@ -167,6 +184,56 @@ t_pcb *peek_from_new_queue()
     return pcb;
 }
 
+t_pcb *peek_smallest_process_from_new_queue()
+{
+    t_pcb *smaller_pcb = NULL;
+    if (!queue_is_empty(NEW_queue))
+    {
+        t_list *new_list = NEW_queue->elements;
+        if (!list_is_empty(new_list))
+        {
+            smaller_pcb = (t_pcb *)list_get(new_list, 0);
+            for (int i = 1; i < list_size(new_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(new_list, i);
+                if (current_pcb->size < smaller_pcb->size)
+                {
+                    smaller_pcb = current_pcb;
+                }
+            }
+        }
+    }
+    return smaller_pcb;
+}
+
+t_pcb *pop_smallest_process_from_new_queue()
+{
+    t_pcb *smaller_pcb = NULL;
+    int smaller_pcb_index = -1;
+
+    if (!queue_is_empty(NEW_queue))
+    {
+        t_list *new_list = NEW_queue->elements;
+        if (!list_is_empty(new_list))
+        {
+            smaller_pcb_index = 0;
+            t_pcb *current_smallest = (t_pcb *)list_get(new_list, 0);
+
+            for (int i = 1; i < list_size(new_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(new_list, i);
+                if (current_pcb->size < current_smallest->size)
+                {
+                    current_smallest = current_pcb;
+                    smaller_pcb_index = i;
+                }
+            }
+            smaller_pcb = list_remove(new_list, smaller_pcb_index);
+        }
+    }
+    return smaller_pcb;
+}
+
 bool new_is_empty()
 {
     bool is_empty = false;
@@ -174,9 +241,17 @@ bool new_is_empty()
     return is_empty;
 }
 
-bool is_ready_queue_empty(){
+bool is_ready_queue_empty()
+{
     bool is_empty = false;
     is_empty = queue_is_empty(READY_queue);
+    return is_empty;
+}
+
+bool susp_ready_is_empty()
+{
+    bool is_empty = false;
+    is_empty = queue_is_empty(SUSP_READY_queue);
     return is_empty;
 }
 
@@ -209,8 +284,6 @@ void trigger_process_ended_post()
 {
     sem_post(&process_ended);
 }
-
-
 
 // ... Implementar funciones similares para las otras colas (EXEC, BLOCKED, etc.) ...
 // Por ejemplo, para EXEC, usualmente solo hay un proceso, así que podría no ser una cola,
@@ -292,7 +365,6 @@ void destroy_state_queues_and_mutexes(t_log *logger)
 //     // Lógica para liberar la memoria de un PCB
 //     // free(pcb->pseudocode_file);
 //     // free(pcb);
-// }
 
 void mutex_lock_new()
 {
@@ -351,6 +423,3 @@ void mutex_unlock_exit()
 {
     pthread_mutex_unlock(&mutex_exit);
 }
-
-
-
