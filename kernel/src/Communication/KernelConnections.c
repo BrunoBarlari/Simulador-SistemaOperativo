@@ -16,7 +16,7 @@ void *listener_thread_routine(void *arg)
   int socket_escucha = listener_args->socket_escucha;
   t_log *logger = listener_args->logger;
 
-  log_info(logger, "Hilo escuchador iniciado para socket %d", socket_escucha);
+  log_debug(logger, "Hilo escuchador iniciado para socket %d", socket_escucha);
 
   while (1)
   {
@@ -47,7 +47,7 @@ void *listener_thread_routine(void *arg)
       else
       {
         pthread_detach(working_thread);
-        log_info(logger, "Hilo trabajador lanzado para cliente en socket %d", socket_conexion_cliente);
+        log_debug(logger, "Hilo trabajador lanzado para cliente en socket %d", socket_conexion_cliente);
       }
     }
     else
@@ -57,7 +57,7 @@ void *listener_thread_routine(void *arg)
     }
   }
 
-  log_info(logger, "Hilo escuchador para socket %d finalizado.", socket_escucha);
+  log_debug(logger, "Hilo escuchador para socket %d finalizado.", socket_escucha);
   return NULL;
 }
 
@@ -74,8 +74,8 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
     return -1;
   }
 
-  log_info(logger, "Puertos de escucha: Dispatch(%s), Interrupt(%s), IO(%s)",
-           config->PUERTO_ESCUCHA_DISPATCH, config->PUERTO_ESCUCHA_INTERRUPT, config->PUERTO_ESCUCHA_IO);
+  log_debug(logger, "Puertos de escucha: Dispatch(%s), Interrupt(%s), IO(%s)",
+            config->PUERTO_ESCUCHA_DISPATCH, config->PUERTO_ESCUCHA_INTERRUPT, config->PUERTO_ESCUCHA_IO);
 
   socket_escucha_cpu_dispatch_local = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_DISPATCH);
   socket_escucha_cpu_interrupt_local = create_socket_server(logger, config->IP_MEMORIA, config->PUERTO_ESCUCHA_INTERRUPT);
@@ -98,8 +98,8 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   g_socket_cpu_interrupt = socket_escucha_cpu_interrupt_local;
   g_socket_io = socket_escucha_io_local;
 
-  log_info(logger, "Sockets de escucha creados: Dispatch(%d), Interrupt(%d), IO(%d)",
-           g_socket_cpu_dispatch, g_socket_cpu_interrupt, g_socket_io);
+  log_debug(logger, "Sockets de escucha creados: Dispatch(%d), Interrupt(%d), IO(%d)",
+            g_socket_cpu_dispatch, g_socket_cpu_interrupt, g_socket_io);
 
   pthread_t thread_listener_dispatch, thread_listener_interrupt, thread_listener_io;
 
@@ -133,7 +133,7 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   args_io->socket_escucha = g_socket_io;
   args_io->logger = logger;
 
-  log_info(logger, "Lanzando hilos escuchadores...");
+  log_debug(logger, "Lanzando hilos escuchadores...");
   if (pthread_create(&thread_listener_dispatch, NULL, listener_thread_routine, (void *)args_dispatch) != 0)
   {
     log_error(logger, "Error creating dispatch listener thread");
@@ -163,7 +163,7 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   pthread_detach(thread_listener_interrupt);
   pthread_detach(thread_listener_io);
 
-  log_info(logger, "Hilos escuchadores lanzados en background.");
+  log_debug(logger, "Hilos escuchadores lanzados en background.");
 
   return 0;
 }
@@ -178,7 +178,7 @@ int create_mem_socket(t_log *logger, t_kernel_config *config)
     return -1;
   }
 
-  log_info(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
+  log_debug(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
 
   if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem_local) == -1)
   {
@@ -189,7 +189,7 @@ int create_mem_socket(t_log *logger, t_kernel_config *config)
 
   g_socket_mem = socket_mem_local;
 
-  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", g_socket_mem);
+  log_debug(logger, "Conexión con Memoria establecida correctamente (socket %d)", g_socket_mem);
   return g_socket_mem;
 }
 

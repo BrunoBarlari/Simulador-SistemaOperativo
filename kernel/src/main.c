@@ -42,7 +42,7 @@ int main(int argc, char *argv[])
         log_destroy(logger);
         return EXIT_FAILURE;
     }
-    log_info(logger, "Presiona Ctrl+C para terminar limpiamente.");
+    log_debug(logger, "Presiona Ctrl+C para terminar limpiamente.");
 
     // Cargar configuración
     t_kernel_config *config = cargar_configuracion_kernel("./src/Communication/configs.config", logger);
@@ -72,9 +72,9 @@ int main(int argc, char *argv[])
     }
 
     // Iniciar los servidores
-    log_info(logger, "Iniciando servidores del Kernel...");
+    log_debug(logger, "Iniciando servidores del Kernel...");
     if (start_kernel_server(logger, config) == -1)
-    { 
+    {
         log_error(logger, "Error al iniciar los servidores.");
         close(socket_mem);
         destruir_configuracion_kernel(config);
@@ -82,7 +82,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Servidores del Kernel iniciados correctamente. Esperando señal de terminación...");
+    log_debug(logger, "Servidores del Kernel iniciados correctamente. Esperando señal de terminación...");
 
     if (start_kernel_scheduler(logger, config, "HOLAAA", 2) == -1)
     {
@@ -92,7 +92,7 @@ int main(int argc, char *argv[])
     wait_for_exit_signal();
 
     // --- Limpieza Final ---
-    log_info(logger, "Señal de terminación recibida. Cerrando Kernel...");
+    log_debug(logger, "Señal de terminación recibida. Cerrando Kernel...");
 
     // ... (Lógica de cierre de hilos y liberación de recursos) ...
     close(socket_mem);
