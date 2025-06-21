@@ -54,34 +54,39 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     SUSP_READY_queue = queue_create();
     SUSP_BLOCKED_queue = queue_create();
     EXIT_queue = queue_create();
-    
+
     // Inicializar lista de PCBs
     pcbs_list = list_create();
 
     // Inicializar mutexes
-    if (pthread_mutex_init(&mutex_new, NULL) != 0) {
+    if (pthread_mutex_init(&mutex_new, NULL) != 0)
+    {
         perror("Error inicializando mutex_new");
         exit(EXIT_FAILURE);
     }
-    if (pthread_mutex_init(&mutex_ready, NULL) != 0) {
+    if (pthread_mutex_init(&mutex_ready, NULL) != 0)
+    {
         perror("Error inicializando mutex_ready");
         pthread_mutex_destroy(&mutex_new);
         exit(EXIT_FAILURE);
     }
-    if (pthread_mutex_init(&mutex_exec, NULL) != 0) {
+    if (pthread_mutex_init(&mutex_exec, NULL) != 0)
+    {
         perror("Error inicializando mutex_exec");
         pthread_mutex_destroy(&mutex_new);
         pthread_mutex_destroy(&mutex_ready);
         exit(EXIT_FAILURE);
     }
-    if (pthread_mutex_init(&mutex_blocked, NULL) != 0) {
+    if (pthread_mutex_init(&mutex_blocked, NULL) != 0)
+    {
         perror("Error inicializando mutex_blocked");
         pthread_mutex_destroy(&mutex_new);
         pthread_mutex_destroy(&mutex_ready);
         pthread_mutex_destroy(&mutex_exec);
         exit(EXIT_FAILURE);
     }
-    if (pthread_mutex_init(&mutex_susp_ready, NULL) != 0) {
+    if (pthread_mutex_init(&mutex_susp_ready, NULL) != 0)
+    {
         perror("Error inicializando mutex_susp_ready");
         pthread_mutex_destroy(&mutex_new);
         pthread_mutex_destroy(&mutex_ready);
@@ -89,7 +94,8 @@ void initialize_state_queues_and_mutexes(t_log *logger)
         pthread_mutex_destroy(&mutex_blocked);
         exit(EXIT_FAILURE);
     }
-    if (pthread_mutex_init(&mutex_susp_blocked, NULL) != 0) {
+    if (pthread_mutex_init(&mutex_susp_blocked, NULL) != 0)
+    {
         perror("Error inicializando mutex_susp_blocked");
         pthread_mutex_destroy(&mutex_new);
         pthread_mutex_destroy(&mutex_ready);
@@ -98,7 +104,8 @@ void initialize_state_queues_and_mutexes(t_log *logger)
         pthread_mutex_destroy(&mutex_susp_ready);
         exit(EXIT_FAILURE);
     }
-    if (pthread_mutex_init(&mutex_exit, NULL) != 0) {
+    if (pthread_mutex_init(&mutex_exit, NULL) != 0)
+    {
         perror("Error inicializando mutex_exit");
         pthread_mutex_destroy(&mutex_new);
         pthread_mutex_destroy(&mutex_ready);
@@ -108,7 +115,8 @@ void initialize_state_queues_and_mutexes(t_log *logger)
         pthread_mutex_destroy(&mutex_susp_blocked);
         exit(EXIT_FAILURE);
     }
-    if (pthread_mutex_init(&mutex_pcb_list, NULL) != 0) {
+    if (pthread_mutex_init(&mutex_pcb_list, NULL) != 0)
+    {
         perror("Error inicializando mutex_pcb_list");
         pthread_mutex_destroy(&mutex_new);
         pthread_mutex_destroy(&mutex_ready);
@@ -141,7 +149,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
 {
     // Aquí se destruirían las estructuras de datos y mutexes
     // La liberación de PCBs debe manejarse antes de llamar esta función
-    
+
     log_debug(logger, "Kernel finalizado correctamente");
 }
 
@@ -151,11 +159,13 @@ void destroy_state_queues_and_mutexes(t_log *logger)
 
 void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger)
 {
-    if (pcb != NULL && pcb->state != new_state) {
+    if (pcb != NULL && pcb->state != new_state)
+    {
         t_process_state old_state = pcb->state;
 
         // Adquirir mutex según el estado de destino
-        switch (new_state) {
+        switch (new_state)
+        {
         case NEW:
             mutex_lock_new();
             break;
@@ -184,14 +194,15 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger)
 
         // Cambiar el estado
         pcb->state = new_state;
-        log_debug(logger, "PID: %i - Estado Anterior: %s - Estado Actual: %s", 
-                 pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
+        log_debug(logger, "PID: %i - Estado Anterior: %s - Estado Actual: %s",
+                  pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
 
         // Actualizar contadores de estado DESPUÉS de cambiar el estado
         update_state_metrics(pcb);
 
         // Liberar mutex según el estado de destino
-        switch (new_state) {
+        switch (new_state)
+        {
         case NEW:
             mutex_unlock_new();
             break;
@@ -308,7 +319,8 @@ t_pcb *pop_from_new_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_new);
-    if (!queue_is_empty(NEW_queue)) {
+    if (!queue_is_empty(NEW_queue))
+    {
         pcb = queue_pop(NEW_queue);
     }
     pthread_mutex_unlock(&mutex_new);
@@ -321,7 +333,8 @@ t_pcb *pop_from_ready_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_ready);
-    if (!queue_is_empty(READY_queue)) {
+    if (!queue_is_empty(READY_queue))
+    {
         pcb = queue_pop(READY_queue);
         pthread_mutex_unlock(&mutex_ready);
         sem_wait(&sem_ready_process_count);
@@ -337,7 +350,8 @@ t_pcb *pop_from_exec_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_exec);
-    if (!queue_is_empty(EXEC_queue)) {
+    if (!queue_is_empty(EXEC_queue))
+    {
         pcb = queue_pop(EXEC_queue);
         pthread_mutex_unlock(&mutex_exec);
         sem_wait(&sem_exec_process_count);
@@ -353,7 +367,8 @@ t_pcb *pop_from_blocked_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_blocked);
-    if (!queue_is_empty(BLOCKED_queue)) {
+    if (!queue_is_empty(BLOCKED_queue))
+    {
         pcb = queue_pop(BLOCKED_queue);
         pthread_mutex_unlock(&mutex_blocked);
         sem_wait(&sem_blocked_process_count);
@@ -369,7 +384,8 @@ t_pcb *pop_from_susp_ready_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_susp_ready);
-    if (!queue_is_empty(SUSP_READY_queue)) {
+    if (!queue_is_empty(SUSP_READY_queue))
+    {
         pcb = queue_pop(SUSP_READY_queue);
         pthread_mutex_unlock(&mutex_susp_ready);
         sem_wait(&sem_susp_ready_process_count);
@@ -385,7 +401,8 @@ t_pcb *pop_from_susp_blocked_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_susp_blocked);
-    if (!queue_is_empty(SUSP_BLOCKED_queue)) {
+    if (!queue_is_empty(SUSP_BLOCKED_queue))
+    {
         pcb = queue_pop(SUSP_BLOCKED_queue);
         pthread_mutex_unlock(&mutex_susp_blocked);
         sem_wait(&sem_susp_blocked_process_count);
@@ -401,7 +418,8 @@ t_pcb *pop_from_exit_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_exit);
-    if (!queue_is_empty(EXIT_queue)) {
+    if (!queue_is_empty(EXIT_queue))
+    {
         pcb = queue_pop(EXIT_queue);
         pthread_mutex_unlock(&mutex_exit);
         sem_wait(&sem_exit_process_count);
@@ -419,13 +437,14 @@ t_pcb *pop_from_exit_queue()
 t_pcb *peek_from_new_queue()
 {
     t_pcb *pcb = NULL;
-    
+
     pthread_mutex_lock(&mutex_new);
-    if (!queue_is_empty(NEW_queue)) {
+    if (!queue_is_empty(NEW_queue))
+    {
         pcb = queue_peek(NEW_queue);
     }
     pthread_mutex_unlock(&mutex_new);
-    
+
     return pcb;
 }
 
@@ -434,7 +453,8 @@ t_pcb *peek_from_ready_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_ready);
-    if (!queue_is_empty(READY_queue)) {
+    if (!queue_is_empty(READY_queue))
+    {
         pcb = queue_peek(READY_queue);
     }
     pthread_mutex_unlock(&mutex_ready);
@@ -447,7 +467,8 @@ t_pcb *peek_from_exec_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_exec);
-    if (!queue_is_empty(EXEC_queue)) {
+    if (!queue_is_empty(EXEC_queue))
+    {
         pcb = queue_peek(EXEC_queue);
     }
     pthread_mutex_unlock(&mutex_exec);
@@ -460,7 +481,8 @@ t_pcb *peek_from_blocked_queue()
     t_pcb *pcb = NULL;
 
     pthread_mutex_lock(&mutex_blocked);
-    if (!queue_is_empty(BLOCKED_queue)) {
+    if (!queue_is_empty(BLOCKED_queue))
+    {
         pcb = queue_peek(BLOCKED_queue);
     }
     pthread_mutex_unlock(&mutex_blocked);
@@ -475,44 +497,52 @@ t_pcb *peek_from_blocked_queue()
 t_pcb *peek_smallest_process_from_new_queue()
 {
     t_pcb *smaller_pcb = NULL;
-    
+
     pthread_mutex_lock(&mutex_new);
-    if (!queue_is_empty(NEW_queue)) {
+    if (!queue_is_empty(NEW_queue))
+    {
         t_list *new_list = NEW_queue->elements;
-        if (!list_is_empty(new_list)) {
+        if (!list_is_empty(new_list))
+        {
             smaller_pcb = (t_pcb *)list_get(new_list, 0);
-            for (int i = 1; i < list_size(new_list); i++) {
+            for (int i = 1; i < list_size(new_list); i++)
+            {
                 t_pcb *current_pcb = (t_pcb *)list_get(new_list, i);
-                if (current_pcb->size < smaller_pcb->size) {
+                if (current_pcb->size < smaller_pcb->size)
+                {
                     smaller_pcb = current_pcb;
                 }
             }
         }
     }
     pthread_mutex_unlock(&mutex_new);
-    
+
     return smaller_pcb;
 }
 
 t_pcb *peek_smallest_process_from_ready_queue()
 {
     t_pcb *smaller_pcb = NULL;
-    
+
     pthread_mutex_lock(&mutex_ready);
-    if (!queue_is_empty(READY_queue)) {
+    if (!queue_is_empty(READY_queue))
+    {
         t_list *ready_list = READY_queue->elements;
-        if (!list_is_empty(ready_list)) {
+        if (!list_is_empty(ready_list))
+        {
             smaller_pcb = (t_pcb *)list_get(ready_list, 0);
-            for (int i = 1; i < list_size(ready_list); i++) {
+            for (int i = 1; i < list_size(ready_list); i++)
+            {
                 t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
-                if (current_pcb->size < smaller_pcb->size) {
+                if (current_pcb->size < smaller_pcb->size)
+                {
                     smaller_pcb = current_pcb;
                 }
             }
         }
     }
     pthread_mutex_unlock(&mutex_ready);
-    
+
     return smaller_pcb;
 }
 
@@ -522,15 +552,19 @@ t_pcb *pop_smallest_process_from_new_queue()
     int smaller_pcb_index = -1;
 
     pthread_mutex_lock(&mutex_new);
-    if (!queue_is_empty(NEW_queue)) {
+    if (!queue_is_empty(NEW_queue))
+    {
         t_list *new_list = NEW_queue->elements;
-        if (!list_is_empty(new_list)) {
+        if (!list_is_empty(new_list))
+        {
             smaller_pcb_index = 0;
             t_pcb *current_smallest = (t_pcb *)list_get(new_list, 0);
 
-            for (int i = 1; i < list_size(new_list); i++) {
+            for (int i = 1; i < list_size(new_list); i++)
+            {
                 t_pcb *current_pcb = (t_pcb *)list_get(new_list, i);
-                if (current_pcb->size < current_smallest->size) {
+                if (current_pcb->size < current_smallest->size)
+                {
                     current_smallest = current_pcb;
                     smaller_pcb_index = i;
                 }
@@ -540,7 +574,8 @@ t_pcb *pop_smallest_process_from_new_queue()
     }
     pthread_mutex_unlock(&mutex_new);
 
-    if (smaller_pcb != NULL) {
+    if (smaller_pcb != NULL)
+    {
         sem_wait(&sem_new_process_count);
     }
 
@@ -553,15 +588,19 @@ t_pcb *pop_smallest_process_from_ready_queue()
     int smaller_pcb_index = -1;
 
     pthread_mutex_lock(&mutex_ready);
-    if (!queue_is_empty(READY_queue)) {
+    if (!queue_is_empty(READY_queue))
+    {
         t_list *ready_list = READY_queue->elements;
-        if (!list_is_empty(ready_list)) {
+        if (!list_is_empty(ready_list))
+        {
             smaller_pcb_index = 0;
             t_pcb *current_smallest = (t_pcb *)list_get(ready_list, 0);
 
-            for (int i = 1; i < list_size(ready_list); i++) {
+            for (int i = 1; i < list_size(ready_list); i++)
+            {
                 t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
-                if (current_pcb->size < current_smallest->size) {
+                if (current_pcb->size < current_smallest->size)
+                {
                     current_smallest = current_pcb;
                     smaller_pcb_index = i;
                 }
@@ -571,7 +610,8 @@ t_pcb *pop_smallest_process_from_ready_queue()
     }
     pthread_mutex_unlock(&mutex_ready);
 
-    if (smaller_pcb != NULL) {
+    if (smaller_pcb != NULL)
+    {
         sem_wait(&sem_ready_process_count);
     }
 

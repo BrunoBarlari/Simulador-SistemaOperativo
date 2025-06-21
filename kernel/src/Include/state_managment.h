@@ -1,81 +1,88 @@
 #ifndef STATE_MANAGEMENT_H
 #define STATE_MANAGEMENT_H
 
-// #include "../Include/kernel_structure.h" // Para t_pcb (asumo que está definido ahí)
 #include "../Include/process_structure.h"
 #include <commons/collections/queue.h>
-#include <pthread.h>
-#include <stdio.h>  // Para perror en caso de error
-#include <stdlib.h> // Para exit
 #include <commons/log.h>
-
-#include <semaphore.h> // Para sem_t
-
+#include <pthread.h>
+#include <semaphore.h>
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 
-// Enum for process states
-
-// Function prototypes
+// ================================================================================
+// FUNCIONES DE INICIALIZACIÓN Y DESTRUCCIÓN
+// ================================================================================
 void initialize_state_queues_and_mutexes(t_log *logger);
 void destroy_state_queues_and_mutexes(t_log *logger);
 
+// ================================================================================
+// FUNCIONES DE TRANSICIÓN DE ESTADO
+// ================================================================================
 void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger);
 
+// ================================================================================
+// FUNCIONES DE MANEJO DE LISTA DE PCBs
+// ================================================================================
 void add_to_pcb_list(t_pcb *pcb);
 
+// ================================================================================
+// FUNCIONES DE AGREGAR A COLAS - ORDENADAS POR ESTADO
+// ================================================================================
 void add_to_new_queue(t_pcb *pcb, t_log *logger);
 void add_to_ready_queue(t_pcb *pcb);
-void add_to_blocked_queue(t_pcb *pcb);
-void add_to_susp_ready_queue(t_pcb *pcb);
-void add_to_exit_queue(t_pcb *pcb);
 void add_to_exec_queue(t_pcb *pcb);
 void add_to_blocked_queue(t_pcb *pcb);
 void add_to_susp_ready_queue(t_pcb *pcb);
 void add_to_susp_blocked_queue(t_pcb *pcb);
 void add_to_exit_queue(t_pcb *pcb);
-void add_to_exec_queue(t_pcb *pcb);
-void add_to_blocked_queue(t_pcb *pcb);
-void add_to_susp_ready_queue(t_pcb *pcb);
-void add_to_susp_blocked_queue(t_pcb *pcb);
 
-t_pcb *pop_from_new_queue();
-t_pcb *pop_from_ready_queue();
+// ================================================================================
+// FUNCIONES DE POP (EXTRAER) DE COLAS - ORDENADAS POR ESTADO
+// ================================================================================
+t_pcb *pop_from_new_queue(void);
+t_pcb *pop_from_ready_queue(void);
+t_pcb *pop_from_exec_queue(void);
+t_pcb *pop_from_blocked_queue(void);
+t_pcb *pop_from_susp_ready_queue(void);
+t_pcb *pop_from_susp_blocked_queue(void);
+t_pcb *pop_from_exit_queue(void);
 
-t_pcb *pop_smallest_process_from_new_queue();
-t_pcb *peek_smallest_process_from_new_queue();
+// ================================================================================
+// FUNCIONES DE PEEK (OBSERVAR SIN EXTRAER) DE COLAS - ORDENADAS POR ESTADO
+// ================================================================================
+t_pcb *peek_from_new_queue(void);
+t_pcb *peek_from_ready_queue(void);
+t_pcb *peek_from_exec_queue(void);
+t_pcb *peek_from_blocked_queue(void);
 
-t_pcb *pop_smallest_process_from_ready_queue();
-t_pcb *peek_smallest_process_from_ready_queue();
+// ================================================================================
+// FUNCIONES DE SELECCIÓN POR TAMAÑO - ALGORITMO DE MENOR PROCESO
+// ================================================================================
+t_pcb *peek_smallest_process_from_new_queue(void);
+t_pcb *peek_smallest_process_from_ready_queue(void);
+t_pcb *pop_smallest_process_from_new_queue(void);
+t_pcb *pop_smallest_process_from_ready_queue(void);
 
-t_pcb *peek_from_ready_queue();
-t_pcb *peek_from_new_queue();
+// ================================================================================
+// FUNCIONES DE VERIFICACIÓN DE ESTADO VACÍO - ORDENADAS POR ESTADO
+// ================================================================================
+bool new_is_empty(void);
+bool is_ready_queue_empty(void);
+bool exec_is_empty(void);
+bool blocked_is_empty(void);
+bool susp_ready_is_empty(void);
+bool susp_blocked_is_empty(void);
+bool exit_is_empty(void);
 
-bool new_is_empty();
-bool is_ready_queue_empty();
-bool susp_ready_is_empty();
-
-void trigger_lts_wait();
-void trigger_sts_wait();
-void trigger_lts_post();
-void trigger_sts_post();
-void trigger_post();
-
-//
-void mutex_lock_new();
-void mutex_unlock_new();
-void mutex_lock_ready();
-void mutex_unlock_ready();
-void mutex_lock_exec();
-void mutex_unlock_exec();
-void mutex_lock_blocked();
-void mutex_unlock_blocked();
-void mutex_lock_susp_ready();
-void mutex_unlock_susp_ready();
-void mutex_lock_susp_blocked();
-void mutex_unlock_susp_blocked();
-void mutex_lock_exit();
-void mutex_unlock_exit();
-void mutex_lock_pcb_list();
-void mutex_unlock_pcb_list();
+// ================================================================================
+// FUNCIONES DE CONTROL DE PLANIFICADORES
+// ================================================================================
+void trigger_lts_wait(void);
+void trigger_lts_post(void);
+void trigger_sts_wait(void);
+void trigger_sts_post(void);
+void trigger_process_ended_wait(void);
+void trigger_process_ended_post(void);
 
 #endif // STATE_MANAGEMENT_H
