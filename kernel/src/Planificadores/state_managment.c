@@ -1,24 +1,36 @@
 #include "../Include/state_managment.h"
 
-// Colas de estado (estáticas para este módulo)
-static t_queue *NEW_queue; // Renombrado para evitar conflicto con el enum t_process_state
+// ================================================================================
+// VARIABLES GLOBALES ESTÁTICAS
+// ================================================================================
+
+// Colas de estado
+static t_queue *NEW_queue;
 static t_queue *READY_queue;
-static t_queue *EXEC_queue; // Asumo que también tendrás estas
+static t_queue *EXEC_queue;
 static t_queue *BLOCKED_queue;
 static t_queue *SUSP_READY_queue;
 static t_queue *SUSP_BLOCKED_queue;
 static t_queue *EXIT_queue;
 
-// Semáforo para el grado de multiprogramación
-static sem_t sem_ready_process_count;        // Semáforo para contar procesos en READY (STS)
-static sem_t sem_new_process_count;          // Semáforo para contar procesos en NEW (LTS)
-static sem_t sem_blocked_process_count;      // Semáforo para contar procesos en BLOCKED (MTS)
-static sem_t sem_exec_process_count;         // Semáforo para contar procesos en EXEC (STS)
-static sem_t sem_exit_process_count;         // Semáforo para contar procesos en EXIT (STS)
-static sem_t sem_susp_ready_process_count;   // Semáforo para contar procesos en SUSP_READY (MTS)
-static sem_t sem_susp_blocked_process_count; // Semáforo para contar procesos en SUSP_BLOCKED (MTS)
+// Lista de PCBs
+static t_list *pcbs_list;
 
-// Mutexes para cada cola de estado
+// Semáforos para conteo de procesos por estado
+static sem_t sem_new_process_count;
+static sem_t sem_ready_process_count;
+static sem_t sem_exec_process_count;
+static sem_t sem_blocked_process_count;
+static sem_t sem_susp_ready_process_count;
+static sem_t sem_susp_blocked_process_count;
+static sem_t sem_exit_process_count;
+
+// Semáforos de control de planificadores
+static sem_t sem_lts_trigger;
+static sem_t sem_sts_trigger;
+static sem_t process_ended;
+
+// Mutexes para sincronización de colas
 pthread_mutex_t mutex_new;
 pthread_mutex_t mutex_ready;
 pthread_mutex_t mutex_exec;
@@ -26,17 +38,15 @@ pthread_mutex_t mutex_blocked;
 pthread_mutex_t mutex_susp_ready;
 pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_exit;
+pthread_mutex_t mutex_pcb_list;
 
-static sem_t sem_lts_trigger; // Semáforo para activar el LTS
-static sem_t sem_sts_trigger; 
+// ================================================================================
+// FUNCIONES DE INICIALIZACIÓN Y DESTRUCCIÓN
+// ================================================================================
 
-
-static sem_t process_ended; 
-
-// --- Inicialización de las colas y mutexes ---
-// Esta función debería llamarse una vez al iniciar el Kernel
 void initialize_state_queues_and_mutexes(t_log *logger)
 {
+    // Inicializar colas
     NEW_queue = queue_create();
     READY_queue = queue_create();
     EXEC_queue = queue_create();
@@ -45,6 +55,10 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     SUSP_BLOCKED_queue = queue_create();
     EXIT_queue = queue_create();
 
+    // Inicializar lista de PCBs
+    pcbs_list = list_create();
+
+    // Inicializar mutexes
     if (pthread_mutex_init(&mutex_new, NULL) != 0)
     {
         perror("Error inicializando mutex_new");
@@ -53,146 +67,641 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     if (pthread_mutex_init(&mutex_ready, NULL) != 0)
     {
         perror("Error inicializando mutex_ready");
-        // Aquí deberías destruir los mutexes ya inicializados antes de salir
         pthread_mutex_destroy(&mutex_new);
         exit(EXIT_FAILURE);
     }
     if (pthread_mutex_init(&mutex_exec, NULL) != 0)
     {
         perror("Error inicializando mutex_exec");
-        // ... destruir mutexes anteriores ...
+        pthread_mutex_destroy(&mutex_new);
+        pthread_mutex_destroy(&mutex_ready);
         exit(EXIT_FAILURE);
     }
     if (pthread_mutex_init(&mutex_blocked, NULL) != 0)
     {
         perror("Error inicializando mutex_blocked");
-        // ... destruir mutexes anteriores ...
+        pthread_mutex_destroy(&mutex_new);
+        pthread_mutex_destroy(&mutex_ready);
+        pthread_mutex_destroy(&mutex_exec);
         exit(EXIT_FAILURE);
     }
     if (pthread_mutex_init(&mutex_susp_ready, NULL) != 0)
     {
         perror("Error inicializando mutex_susp_ready");
-        // ... destruir mutexes anteriores ...
+        pthread_mutex_destroy(&mutex_new);
+        pthread_mutex_destroy(&mutex_ready);
+        pthread_mutex_destroy(&mutex_exec);
+        pthread_mutex_destroy(&mutex_blocked);
         exit(EXIT_FAILURE);
     }
     if (pthread_mutex_init(&mutex_susp_blocked, NULL) != 0)
     {
         perror("Error inicializando mutex_susp_blocked");
-        // ... destruir mutexes anteriores ...
+        pthread_mutex_destroy(&mutex_new);
+        pthread_mutex_destroy(&mutex_ready);
+        pthread_mutex_destroy(&mutex_exec);
+        pthread_mutex_destroy(&mutex_blocked);
+        pthread_mutex_destroy(&mutex_susp_ready);
         exit(EXIT_FAILURE);
     }
     if (pthread_mutex_init(&mutex_exit, NULL) != 0)
     {
         perror("Error inicializando mutex_exit");
-        // ... destruir mutexes anteriores ...
+        pthread_mutex_destroy(&mutex_new);
+        pthread_mutex_destroy(&mutex_ready);
+        pthread_mutex_destroy(&mutex_exec);
+        pthread_mutex_destroy(&mutex_blocked);
+        pthread_mutex_destroy(&mutex_susp_ready);
+        pthread_mutex_destroy(&mutex_susp_blocked);
         exit(EXIT_FAILURE);
     }
-    // Loggear éxito si es necesario
+    if (pthread_mutex_init(&mutex_pcb_list, NULL) != 0)
+    {
+        perror("Error inicializando mutex_pcb_list");
+        pthread_mutex_destroy(&mutex_new);
+        pthread_mutex_destroy(&mutex_ready);
+        pthread_mutex_destroy(&mutex_exec);
+        pthread_mutex_destroy(&mutex_blocked);
+        pthread_mutex_destroy(&mutex_susp_ready);
+        pthread_mutex_destroy(&mutex_susp_blocked);
+        pthread_mutex_destroy(&mutex_exit);
+        exit(EXIT_FAILURE);
+    }
+
+    // Inicializar semáforos de conteo
+    sem_init(&sem_new_process_count, 0, 0);
+    sem_init(&sem_ready_process_count, 0, 0);
+    sem_init(&sem_exec_process_count, 0, 0);
+    sem_init(&sem_blocked_process_count, 0, 0);
+    sem_init(&sem_susp_ready_process_count, 0, 0);
+    sem_init(&sem_susp_blocked_process_count, 0, 0);
+    sem_init(&sem_exit_process_count, 0, 0);
+
+    // Inicializar semáforos de control
+    sem_init(&sem_lts_trigger, 0, 0);
+    sem_init(&sem_sts_trigger, 0, 0);
+    sem_init(&process_ended, 0, 0);
+
     log_debug(logger, "Semaforos y listas creados correctamente");
 }
 
-// --- Funciones para manipular las colas (ejemplos) ---
+void destroy_state_queues_and_mutexes(t_log *logger)
+{
+    // Aquí se destruirían las estructuras de datos y mutexes
+    // La liberación de PCBs debe manejarse antes de llamar esta función
 
-// Agregar un PCB a la cola NEW
-// lock
+    log_debug(logger, "Kernel finalizado correctamente");
+}
+
+// ================================================================================
+// FUNCIONES DE TRANSICIÓN DE ESTADO
+// ================================================================================
+
+void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger)
+{
+    if (pcb != NULL && pcb->state != new_state)
+    {
+        t_process_state old_state = pcb->state;
+
+        // Adquirir mutex según el estado de destino
+        switch (new_state)
+        {
+        case NEW:
+            pthread_mutex_lock(&mutex_new);
+            break;
+        case READY:
+            pthread_mutex_lock(&mutex_ready);
+            break;
+        case EXEC:
+            pthread_mutex_lock(&mutex_exec);
+            break;
+        case BLOCKED:
+            pthread_mutex_lock(&mutex_blocked);
+            break;
+        case SUSP_READY:
+            pthread_mutex_lock(&mutex_susp_ready);
+            break;
+        case SUSP_BLOCKED:
+            pthread_mutex_lock(&mutex_susp_blocked);
+            break;
+        case EXIT:
+            pthread_mutex_lock(&mutex_exit);
+            break;
+        }
+
+        // Actualizar métricas de tiempo ANTES de cambiar el estado
+        update_time_metrics(pcb, old_state);
+
+        // Cambiar el estado
+        pcb->state = new_state;
+        log_debug(logger, "PID: %i - Estado Anterior: %s - Estado Actual: %s",
+                  pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
+
+        // Actualizar contadores de estado DESPUÉS de cambiar el estado
+        update_state_metrics(pcb);
+
+        // Liberar mutex según el estado de destino
+        switch (new_state)
+        {
+        case NEW:
+            pthread_mutex_unlock(&mutex_new);
+            break;
+        case READY:
+            pthread_mutex_unlock(&mutex_ready);
+            break;
+        case EXEC:
+            pthread_mutex_unlock(&mutex_exec);
+            break;
+        case BLOCKED:
+            pthread_mutex_unlock(&mutex_blocked);
+            break;
+        case SUSP_READY:
+            pthread_mutex_unlock(&mutex_susp_ready);
+            break;
+        case SUSP_BLOCKED:
+            pthread_mutex_unlock(&mutex_susp_blocked);
+            break;
+        case EXIT:
+            pthread_mutex_unlock(&mutex_exit);
+            break;
+        }
+    }
+}
+
+// ================================================================================
+// FUNCIONES DE MANEJO DE LISTA DE PCBs
+// ================================================================================
+
+void add_to_pcb_list(t_pcb *pcb)
+{
+    pthread_mutex_lock(&mutex_pcb_list);
+    list_add(pcbs_list, pcb);
+    pthread_mutex_unlock(&mutex_pcb_list);
+}
+
+// ================================================================================
+// FUNCIONES DE AGREGAR A COLAS - ORDENADAS POR ESTADO
+// ================================================================================
+
 void add_to_new_queue(t_pcb *pcb, t_log *logger)
-{ //--------------------------------------------------------------------------------
+{
     pthread_mutex_lock(&mutex_new);
     queue_push(NEW_queue, pcb);
     pthread_mutex_unlock(&mutex_new);
-    log_info(logger, "PID: %d agregado a la cola NEW.", pcb->pid);
-    sem_post(&sem_lts_trigger);
-    sem_post(&sem_new_process_count); // Incrementar el semáforo de procesos en NEW
-}
-// UNlock
 
-// Obtener y remover un PCB de la cola NEW (FIFO)
+    log_debug(logger, "PID: %d agregado a la cola NEW.", pcb->pid);
+
+    sem_post(&sem_new_process_count);
+    sem_post(&sem_lts_trigger);
+}
+
+void add_to_ready_queue(t_pcb *pcb)
+{
+    pthread_mutex_lock(&mutex_ready);
+    queue_push(READY_queue, pcb);
+    pthread_mutex_unlock(&mutex_ready);
+
+    sem_post(&sem_ready_process_count);
+    trigger_sts_post();
+}
+
+void add_to_exec_queue(t_pcb *pcb)
+{
+    pthread_mutex_lock(&mutex_exec);
+    queue_push(EXEC_queue, pcb);
+    pthread_mutex_unlock(&mutex_exec);
+
+    sem_post(&sem_exec_process_count);
+}
+
+void add_to_blocked_queue(t_pcb *pcb)
+{
+    pthread_mutex_lock(&mutex_blocked);
+    queue_push(BLOCKED_queue, pcb);
+    pthread_mutex_unlock(&mutex_blocked);
+
+    sem_post(&sem_blocked_process_count);
+}
+
+void add_to_susp_ready_queue(t_pcb *pcb)
+{
+    pthread_mutex_lock(&mutex_susp_ready);
+    queue_push(SUSP_READY_queue, pcb);
+    pthread_mutex_unlock(&mutex_susp_ready);
+
+    sem_post(&sem_susp_ready_process_count);
+}
+
+void add_to_susp_blocked_queue(t_pcb *pcb)
+{
+    pthread_mutex_lock(&mutex_susp_blocked);
+    queue_push(SUSP_BLOCKED_queue, pcb);
+    pthread_mutex_unlock(&mutex_susp_blocked);
+
+    sem_post(&sem_susp_blocked_process_count);
+}
+
+void add_to_exit_queue(t_pcb *pcb)
+{
+    pthread_mutex_lock(&mutex_exit);
+    queue_push(EXIT_queue, pcb);
+    pthread_mutex_unlock(&mutex_exit);
+
+    sem_post(&sem_exit_process_count);
+}
+
+// ================================================================================
+// FUNCIONES DE POP (EXTRAER) DE COLAS - ORDENADAS POR ESTADO
+// ================================================================================
+
 t_pcb *pop_from_new_queue()
-{ //-----------------------------------------------------------------------------------------------
+{
     t_pcb *pcb = NULL;
-    
+
+    pthread_mutex_lock(&mutex_new);
     if (!queue_is_empty(NEW_queue))
     {
         pcb = queue_pop(NEW_queue);
     }
-   
+    pthread_mutex_unlock(&mutex_new);
+
     return pcb;
 }
 
-// Agregar un PCB a la cola READY
-void add_to_ready_queue(t_pcb *pcb)
-{
-   
-    queue_push(READY_queue, pcb);
-    sem_post(&sem_ready_process_count); // Incrementar el semáforo de procesos en READY
-    trigger_sts_post();
-    
-    
-    // Aquí podrías señalar a un semáforo si el Planificador de Corto Plazo está esperando
-}
-
-// Obtener y remover un PCB de la cola READY (FIFO)
 t_pcb *pop_from_ready_queue()
 {
     t_pcb *pcb = NULL;
-   
+
+    pthread_mutex_lock(&mutex_ready);
     if (!queue_is_empty(READY_queue))
     {
         pcb = queue_pop(READY_queue);
+        pthread_mutex_unlock(&mutex_ready);
         sem_wait(&sem_ready_process_count);
+        return pcb;
     }
-   
+    pthread_mutex_unlock(&mutex_ready);
+
+    return pcb;
+}
+
+t_pcb *pop_from_exec_queue()
+{
+    t_pcb *pcb = NULL;
+
+    pthread_mutex_lock(&mutex_exec);
+    if (!queue_is_empty(EXEC_queue))
+    {
+        pcb = queue_pop(EXEC_queue);
+        pthread_mutex_unlock(&mutex_exec);
+        sem_wait(&sem_exec_process_count);
+        return pcb;
+    }
+    pthread_mutex_unlock(&mutex_exec);
+
+    return pcb;
+}
+
+t_pcb *pop_from_blocked_queue()
+{
+    t_pcb *pcb = NULL;
+
+    pthread_mutex_lock(&mutex_blocked);
+    if (!queue_is_empty(BLOCKED_queue))
+    {
+        pcb = queue_pop(BLOCKED_queue);
+        pthread_mutex_unlock(&mutex_blocked);
+        sem_wait(&sem_blocked_process_count);
+        return pcb;
+    }
+    pthread_mutex_unlock(&mutex_blocked);
+
+    return pcb;
+}
+
+t_pcb *pop_from_susp_ready_queue()
+{
+    t_pcb *pcb = NULL;
+
+    pthread_mutex_lock(&mutex_susp_ready);
+    if (!queue_is_empty(SUSP_READY_queue))
+    {
+        pcb = queue_pop(SUSP_READY_queue);
+        pthread_mutex_unlock(&mutex_susp_ready);
+        sem_wait(&sem_susp_ready_process_count);
+        return pcb;
+    }
+    pthread_mutex_unlock(&mutex_susp_ready);
+
+    return pcb;
+}
+
+t_pcb *pop_from_susp_blocked_queue()
+{
+    t_pcb *pcb = NULL;
+
+    pthread_mutex_lock(&mutex_susp_blocked);
+    if (!queue_is_empty(SUSP_BLOCKED_queue))
+    {
+        pcb = queue_pop(SUSP_BLOCKED_queue);
+        pthread_mutex_unlock(&mutex_susp_blocked);
+        sem_wait(&sem_susp_blocked_process_count);
+        return pcb;
+    }
+    pthread_mutex_unlock(&mutex_susp_blocked);
+
+    return pcb;
+}
+
+t_pcb *pop_from_exit_queue()
+{
+    t_pcb *pcb = NULL;
+
+    pthread_mutex_lock(&mutex_exit);
+    if (!queue_is_empty(EXIT_queue))
+    {
+        pcb = queue_pop(EXIT_queue);
+        pthread_mutex_unlock(&mutex_exit);
+        sem_wait(&sem_exit_process_count);
+        return pcb;
+    }
+    pthread_mutex_unlock(&mutex_exit);
+
+    return pcb;
+}
+
+// ================================================================================
+// FUNCIONES DE PEEK (OBSERVAR SIN EXTRAER) DE COLAS - ORDENADAS POR ESTADO
+// ================================================================================
+
+t_pcb *peek_from_new_queue()
+{
+    t_pcb *pcb = NULL;
+
+    pthread_mutex_lock(&mutex_new);
+    if (!queue_is_empty(NEW_queue))
+    {
+        pcb = queue_peek(NEW_queue);
+    }
+    pthread_mutex_unlock(&mutex_new);
+
     return pcb;
 }
 
 t_pcb *peek_from_ready_queue()
 {
     t_pcb *pcb = NULL;
-    
+
+    pthread_mutex_lock(&mutex_ready);
     if (!queue_is_empty(READY_queue))
     {
         pcb = queue_peek(READY_queue);
     }
-   
+    pthread_mutex_unlock(&mutex_ready);
+
     return pcb;
 }
 
-t_pcb *peek_from_new_queue()
+t_pcb *peek_from_exec_queue()
 {
     t_pcb *pcb = NULL;
-    if (!queue_is_empty(NEW_queue))
+
+    pthread_mutex_lock(&mutex_exec);
+    if (!queue_is_empty(EXEC_queue))
     {
-        pcb = queue_peek(NEW_queue);
+        pcb = queue_peek(EXEC_queue);
     }
+    pthread_mutex_unlock(&mutex_exec);
+
     return pcb;
 }
+
+t_pcb *peek_from_blocked_queue()
+{
+    t_pcb *pcb = NULL;
+
+    pthread_mutex_lock(&mutex_blocked);
+    if (!queue_is_empty(BLOCKED_queue))
+    {
+        pcb = queue_peek(BLOCKED_queue);
+    }
+    pthread_mutex_unlock(&mutex_blocked);
+
+    return pcb;
+}
+
+// ================================================================================
+// FUNCIONES DE SELECCIÓN POR TAMAÑO - ALGORITMO DE MENOR PROCESO
+// ================================================================================
+
+t_pcb *peek_smallest_process_from_new_queue()
+{
+    t_pcb *smaller_pcb = NULL;
+
+    pthread_mutex_lock(&mutex_new);
+    if (!queue_is_empty(NEW_queue))
+    {
+        t_list *new_list = NEW_queue->elements;
+        if (!list_is_empty(new_list))
+        {
+            smaller_pcb = (t_pcb *)list_get(new_list, 0);
+            for (int i = 1; i < list_size(new_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(new_list, i);
+                if (current_pcb->size < smaller_pcb->size)
+                {
+                    smaller_pcb = current_pcb;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&mutex_new);
+
+    return smaller_pcb;
+}
+
+t_pcb *peek_smallest_process_from_ready_queue()
+{
+    t_pcb *smaller_pcb = NULL;
+
+    pthread_mutex_lock(&mutex_ready);
+    if (!queue_is_empty(READY_queue))
+    {
+        t_list *ready_list = READY_queue->elements;
+        if (!list_is_empty(ready_list))
+        {
+            smaller_pcb = (t_pcb *)list_get(ready_list, 0);
+            for (int i = 1; i < list_size(ready_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
+                if (current_pcb->size < smaller_pcb->size)
+                {
+                    smaller_pcb = current_pcb;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&mutex_ready);
+
+    return smaller_pcb;
+}
+
+t_pcb *pop_smallest_process_from_new_queue()
+{
+    t_pcb *smaller_pcb = NULL;
+    int smaller_pcb_index = -1;
+
+    pthread_mutex_lock(&mutex_new);
+    if (!queue_is_empty(NEW_queue))
+    {
+        t_list *new_list = NEW_queue->elements;
+        if (!list_is_empty(new_list))
+        {
+            smaller_pcb_index = 0;
+            t_pcb *current_smallest = (t_pcb *)list_get(new_list, 0);
+
+            for (int i = 1; i < list_size(new_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(new_list, i);
+                if (current_pcb->size < current_smallest->size)
+                {
+                    current_smallest = current_pcb;
+                    smaller_pcb_index = i;
+                }
+            }
+            smaller_pcb = list_remove(new_list, smaller_pcb_index);
+        }
+    }
+    pthread_mutex_unlock(&mutex_new);
+
+    if (smaller_pcb != NULL)
+    {
+        sem_wait(&sem_new_process_count);
+    }
+
+    return smaller_pcb;
+}
+
+t_pcb *pop_smallest_process_from_ready_queue()
+{
+    t_pcb *smaller_pcb = NULL;
+    int smaller_pcb_index = -1;
+
+    pthread_mutex_lock(&mutex_ready);
+    if (!queue_is_empty(READY_queue))
+    {
+        t_list *ready_list = READY_queue->elements;
+        if (!list_is_empty(ready_list))
+        {
+            smaller_pcb_index = 0;
+            t_pcb *current_smallest = (t_pcb *)list_get(ready_list, 0);
+
+            for (int i = 1; i < list_size(ready_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
+                if (current_pcb->size < current_smallest->size)
+                {
+                    current_smallest = current_pcb;
+                    smaller_pcb_index = i;
+                }
+            }
+            smaller_pcb = list_remove(ready_list, smaller_pcb_index);
+        }
+    }
+    pthread_mutex_unlock(&mutex_ready);
+
+    if (smaller_pcb != NULL)
+    {
+        sem_wait(&sem_ready_process_count);
+    }
+
+    return smaller_pcb;
+}
+
+// ================================================================================
+// FUNCIONES DE VERIFICACIÓN DE ESTADO VACÍO - ORDENADAS POR ESTADO
+// ================================================================================
 
 bool new_is_empty()
 {
-    bool is_empty = false;
+    bool is_empty;
+    pthread_mutex_lock(&mutex_new);
     is_empty = queue_is_empty(NEW_queue);
+    pthread_mutex_unlock(&mutex_new);
     return is_empty;
 }
 
-bool is_ready_queue_empty(){
-    bool is_empty = false;
+bool is_ready_queue_empty()
+{
+    bool is_empty;
+    pthread_mutex_lock(&mutex_ready);
     is_empty = queue_is_empty(READY_queue);
+    pthread_mutex_unlock(&mutex_ready);
     return is_empty;
 }
+
+bool exec_is_empty()
+{
+    bool is_empty;
+    pthread_mutex_lock(&mutex_exec);
+    is_empty = queue_is_empty(EXEC_queue);
+    pthread_mutex_unlock(&mutex_exec);
+    return is_empty;
+}
+
+bool blocked_is_empty()
+{
+    bool is_empty;
+    pthread_mutex_lock(&mutex_blocked);
+    is_empty = queue_is_empty(BLOCKED_queue);
+    pthread_mutex_unlock(&mutex_blocked);
+    return is_empty;
+}
+
+bool susp_ready_is_empty()
+{
+    bool is_empty;
+    pthread_mutex_lock(&mutex_susp_ready);
+    is_empty = queue_is_empty(SUSP_READY_queue);
+    pthread_mutex_unlock(&mutex_susp_ready);
+    return is_empty;
+}
+
+bool susp_blocked_is_empty()
+{
+    bool is_empty;
+    pthread_mutex_lock(&mutex_susp_blocked);
+    is_empty = queue_is_empty(SUSP_BLOCKED_queue);
+    pthread_mutex_unlock(&mutex_susp_blocked);
+    return is_empty;
+}
+
+bool exit_is_empty()
+{
+    bool is_empty;
+    pthread_mutex_lock(&mutex_exit);
+    is_empty = queue_is_empty(EXIT_queue);
+    pthread_mutex_unlock(&mutex_exit);
+    return is_empty;
+}
+
+// ================================================================================
+// FUNCIONES DE CONTROL DE PLANIFICADORES
+// ================================================================================
 
 void trigger_lts_wait()
 {
     sem_wait(&sem_lts_trigger);
 }
 
-void trigger_sts_wait()
-{
-    sem_wait(&sem_sts_trigger);
-}
-
 void trigger_lts_post()
 {
     sem_post(&sem_lts_trigger);
+}
+
+void trigger_sts_wait()
+{
+    sem_wait(&sem_sts_trigger);
 }
 
 void trigger_sts_post()
@@ -209,148 +718,3 @@ void trigger_process_ended_post()
 {
     sem_post(&process_ended);
 }
-
-
-
-// ... Implementar funciones similares para las otras colas (EXEC, BLOCKED, etc.) ...
-// Por ejemplo, para EXEC, usualmente solo hay un proceso, así que podría no ser una cola,
-// sino una variable simple protegida por mutex_exec.
-// t_pcb* current_exec_pcb = NULL;
-//
-// void set_exec_pcb(t_pcb* pcb) {
-//     pthread_mutex_lock(&mutex_exec);
-//     current_exec_pcb = pcb;
-//     pthread_mutex_unlock(&mutex_exec);
-// }
-//
-// t_pcb* get_exec_pcb() {
-//     pthread_mutex_lock(&mutex_exec);
-//     t_pcb* pcb = current_exec_pcb;
-//     pthread_mutex_unlock(&mutex_exec);
-//     return pcb;
-// }
-//
-// void clear_exec_pcb() {
-//     pthread_mutex_lock(&mutex_exec);
-//     current_exec_pcb = NULL;
-//     pthread_mutex_unlock(&mutex_exec);
-// }
-
-// --- Destrucción de las colas y mutexes ---
-// Esta función debería llamarse una vez al finalizar el Kernel
-void destroy_state_queues_and_mutexes(t_log *logger)
-{
-    // Primero, asegurarse de que las colas estén vacías y los PCBs gestionados
-    // (liberados o movidos a EXIT y luego liberados)
-    // Aquí solo se destruyen las estructuras de las colas y los mutexes.
-    // La liberación de los PCBs dentro de las colas debe manejarse
-    // como parte de la finalización de procesos.
-
-    // pthread_mutex_lock(&mutex_new);
-    // queue_destroy_and_destroy_elements(NEW_queue, (void*)destroy_pcb_internal); // Asumiendo que tienes una función para liberar PCBs
-    // pthread_mutex_unlock(&mutex_new); // Aunque después de destroy, el lock es más por formalidad
-    // pthread_mutex_destroy(&mutex_new);
-
-    // pthread_mutex_lock(&mutex_ready);
-    // queue_destroy_and_destroy_elements(READY_queue, (void*)destroy_pcb_internal);
-    // pthread_mutex_unlock(&mutex_ready);
-    // pthread_mutex_destroy(&mutex_ready);
-
-    // pthread_mutex_lock(&mutex_exec);
-    // // Si EXEC es solo un puntero, liberar ese PCB si existe
-    // // if (current_exec_pcb != NULL) destroy_pcb_internal(current_exec_pcb);
-    // queue_destroy_and_destroy_elements(EXEC_queue, (void*)destroy_pcb_internal); // Si EXEC es una cola
-    // pthread_mutex_unlock(&mutex_exec);
-    // pthread_mutex_destroy(&mutex_exec);
-
-    // pthread_mutex_lock(&mutex_blocked);
-    // queue_destroy_and_destroy_elements(BLOCKED_queue, (void*)destroy_pcb_internal);
-    // pthread_mutex_unlock(&mutex_blocked);
-    // pthread_mutex_destroy(&mutex_blocked);
-
-    // pthread_mutex_lock(&mutex_susp_ready);
-    // queue_destroy_and_destroy_elements(SUSP_READY_queue, (void*)destroy_pcb_internal);
-    // pthread_mutex_unlock(&mutex_susp_ready);
-    // pthread_mutex_destroy(&mutex_susp_ready);
-
-    // pthread_mutex_lock(&mutex_susp_blocked);
-    // queue_destroy_and_destroy_elements(SUSP_BLOCKED_queue, (void*)destroy_pcb_internal);
-    // pthread_mutex_unlock(&mutex_susp_blocked);
-    // pthread_mutex_destroy(&mutex_susp_blocked);
-
-    // pthread_mutex_lock(&mutex_exit);
-    // queue_destroy_and_destroy_elements(EXIT_queue, (void*)destroy_pcb_internal);
-    // pthread_mutex_unlock(&mutex_exit);
-    // pthread_mutex_destroy(&mutex_exit);
-
-    // Loggear éxito si es necesario
-    log_debug(logger, "Kernel finalizado correctamente");
-}
-
-// Función auxiliar para liberar PCBs (debe estar definida en kernel_structure.c o similar)
-// void destroy_pcb_internal(t_pcb* pcb) {
-//     // Lógica para liberar la memoria de un PCB
-//     // free(pcb->pseudocode_file);
-//     // free(pcb);
-// }
-
-void mutex_lock_new()
-{
-    pthread_mutex_lock(&mutex_new);
-}
-
-void mutex_unlock_new()
-{
-    pthread_mutex_unlock(&mutex_new);
-}
-void mutex_lock_ready()
-{
-    pthread_mutex_lock(&mutex_ready);
-}
-void mutex_unlock_ready()
-{
-    pthread_mutex_unlock(&mutex_ready);
-}
-void mutex_lock_exec()
-{
-    pthread_mutex_lock(&mutex_exec);
-}
-void mutex_unlock_exec()
-{
-    pthread_mutex_unlock(&mutex_exec);
-}
-void mutex_lock_blocked()
-{
-    pthread_mutex_lock(&mutex_blocked);
-}
-void mutex_unlock_blocked()
-{
-    pthread_mutex_unlock(&mutex_blocked);
-}
-void mutex_lock_susp_ready()
-{
-    pthread_mutex_lock(&mutex_susp_ready);
-}
-void mutex_unlock_susp_ready()
-{
-    pthread_mutex_unlock(&mutex_susp_ready);
-}
-void mutex_lock_susp_blocked()
-{
-    pthread_mutex_lock(&mutex_susp_blocked);
-}
-void mutex_unlock_susp_blocked()
-{
-    pthread_mutex_unlock(&mutex_susp_blocked);
-}
-void mutex_lock_exit()
-{
-    pthread_mutex_lock(&mutex_exit);
-}
-void mutex_unlock_exit()
-{
-    pthread_mutex_unlock(&mutex_exit);
-}
-
-
-

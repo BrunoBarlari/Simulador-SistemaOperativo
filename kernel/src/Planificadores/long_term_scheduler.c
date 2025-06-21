@@ -1,8 +1,9 @@
-    #include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
+#include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
 
 // Variables compartidas
 static bool global_memory_space_available;
 static sem_t sem_memory_space; // Semáforo para controlar el espacio de memoria disponible
+static sem_t sem_memory_free;  // Semáforo para controlar la liberación de memoria
 
 void *long_term_scheduler_loop(void *void_args)
 {
@@ -29,67 +30,91 @@ void *long_term_scheduler_loop(void *void_args)
 
         bool admitted_a_process_this_activation = false;
 
-        mutex_lock_new();
-        bool is_new_empty = new_is_empty();
-        mutex_unlock_new();
+        bool is_susp_ready_empty = susp_ready_is_empty();
 
-        if (!is_new_empty)
+        if (!is_susp_ready_empty)
         {
-            log_info(logger, "LTS: Verificando cola NEW con algoritmo: %s.", algoritmo_ingreso_a_ready);
-
-            if (strcmp(algoritmo_ingreso_a_ready, "FIFO") == 0)
-            {
-                mutex_lock_new();
-                t_pcb *process_to_check_new = peek_from_new_queue();
-                mutex_unlock_new();
-                log_info(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
-
-                serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, get_mem_socket());
-                //wait_sem_memory_space();
-              
-
-                // TODO: FIAJRNOS QUE ESTO ANDE BIEN CON MEMORIA
-
-                if (true)
-                {
-                    mutex_lock_new();
-                    t_pcb *process_to_ready_new = (t_pcb *)pop_from_new_queue();
-                    mutex_unlock_new();
-                    log_info(logger, "LTS: FIFO (NEW) - Proceso PID: %d admitido. Moviendo a READY.", process_to_ready_new->pid);
-
-                    mutex_lock_ready();
-                    transition_state(process_to_ready_new, READY, logger);
-                    add_to_ready_queue(process_to_ready_new);
-                    mutex_unlock_ready();
-
-                    log_info(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY y sem_ready_process_count incrementado.", process_to_ready_new->pid);
-                    admitted_a_process_this_activation = true;
-                }
-                else
-                {
-                    log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.", process_to_check_new->pid);
-                    // wait(se_libero_memoria)
-                }
-            }
-            else if (strcmp(algoritmo_ingreso_a_ready, "PMCP") == 0)
-            {
-                log_info(logger, "LTS: PMCP (NEW) - Algoritmo seleccionado. Lógica de admisión pendiente de implementación detallada.");
-                // No se intenta admitir ningún proceso bajo PMCP por ahora.
-            }
-            else
-            {
-                log_error(logger, "LTS: Algoritmo de ingreso a READY desde NEW no reconocido: %s", algoritmo_ingreso_a_ready);
-            }
+            // hace algo suponemos que ejecuta el mts
         }
         else
         {
-            log_info(logger, "No hay elementos en NEW");
-        }
 
-        if (admitted_a_process_this_activation)
-        {
-            log_info(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
-            trigger_lts_post();
+            bool is_new_empty = new_is_empty();
+
+            if (!is_new_empty)
+            {
+                log_debug(logger, "LTS: Verificando cola NEW con algoritmo: %s.", algoritmo_ingreso_a_ready);
+
+                if (strcmp(algoritmo_ingreso_a_ready, "FIFO") == 0)
+                {
+                    t_pcb *process_to_check_new = peek_from_new_queue();
+
+                    log_debug(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
+
+                    serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, get_mem_socket());
+                    wait_sem_memory_space();
+
+                    // TODO: FIAJRNOS QUE ESTO ANDE BIEN CON MEMORIA
+
+                    if (global_memory_space_available)
+                    {
+                        t_pcb *process_to_ready_new = (t_pcb *)pop_from_new_queue();
+                        log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d admitido. Moviendo a READY.", process_to_ready_new->pid);
+
+                        transition_state(process_to_ready_new, READY, logger);
+                        add_to_ready_queue(process_to_ready_new);
+
+                        log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY y sem_ready_process_count incrementado.", process_to_ready_new->pid);
+                        admitted_a_process_this_activation = true;
+                    }
+                    else
+                    {
+                        log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.", process_to_check_new->pid);
+                        wait_sem_memory_free();
+                    }
+                }
+                else if (strcmp(algoritmo_ingreso_a_ready, "PMCP") == 0)
+                {
+                    log_debug(logger, "LTS: PMCP (NEW) - Algoritmo seleccionado. Lógica de admisión pendiente de implementación detallada.");
+
+                    t_pcb *process_to_check_new = peek_smallest_process_from_new_queue();
+
+                    serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, get_mem_socket());
+                    wait_sem_memory_space();
+
+                    if (global_memory_space_available)
+                    {
+                        t_pcb *process_to_ready_new = (t_pcb *)pop_smallest_process_from_new_queue();
+
+                        log_info(logger, "LTS: PMCP (NEW) - Proceso PID: %d admitido. Moviendo a READY.", process_to_ready_new->pid);
+
+                        transition_state(process_to_ready_new, READY, logger);
+                        add_to_ready_queue(process_to_ready_new);
+
+                        log_info(logger, "LTS: PMCP (NEW) - Proceso PID: %d movido a READY y sem_ready_process_count incrementado.", process_to_ready_new->pid);
+                        admitted_a_process_this_activation = true;
+                    }
+                    else
+                    {
+                        log_info(logger, "LTS: PMCP (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.", process_to_check_new->pid);
+                        wait_sem_memory_free();
+                    }
+                }
+                else
+                {
+                    log_error(logger, "LTS: Algoritmo de ingreso a READY desde NEW no reconocido: %s", algoritmo_ingreso_a_ready);
+                }
+            }
+            else
+            {
+                log_info(logger, "No hay elementos en NEW");
+            }
+
+            if (admitted_a_process_this_activation)
+            {
+                log_info(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
+                trigger_lts_post();
+            }
         }
     }
 
@@ -105,6 +130,16 @@ void post_sem_memory_space()
 void wait_sem_memory_space()
 {
     sem_wait(&sem_memory_space);
+}
+
+void wait_sem_memory_free()
+{
+    sem_wait(&sem_memory_free);
+}
+
+void post_sem_memory_free()
+{
+    sem_post(&sem_memory_free);
 }
 
 int set_global_memory_space(bool space_available)

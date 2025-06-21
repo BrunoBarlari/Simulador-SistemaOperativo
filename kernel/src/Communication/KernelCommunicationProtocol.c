@@ -49,7 +49,7 @@ int setup_signal_handlers(t_log *logger)
 
   if (logger)
   {
-    log_info(logger, "Manejadores de señales SIGINT y SIGTERM registrados por el módulo signals.");
+    log_debug(logger, "Manejadores de señales SIGINT y SIGTERM registrados por el módulo signals.");
   }
 
   return 0;
@@ -90,34 +90,52 @@ void process_kernel_connections(void *args)
     {
     case HANDSHAKEIO:
       char *name = deserialize_send_IoName(socket_conexion);
-      log_info(logger, "Handshake de %s recibido", name);
+      log_debug(logger, "Handshake de %s recibido", name);
       add_io_device(&name, socket_conexion);
       break;
 
     case HANDSHAKEDISPATCH:
       int cpu_id_dispatch; // TODO: CHECKEAR ESTO
       recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
-      log_info(logger, "Dispatch conectado");
+      log_debug(logger, "Dispatch conectado");
       manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
       break;
 
     case HANDSHAKEINTERRUPT:
       int cpu_id_interrupt;
       recv(socket_conexion, &cpu_id_interrupt, sizeof(uint32_t), 0);
-      log_info(logger, "Interrupt conectado");
+      log_debug(logger, "Interrupt conectado");
       manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
       break;
 
     case SYS_INIT_PROC:
       t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
+      log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid); // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
       create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
-      trigger_sts_post();
+      // no activamos el sts porque dice que no implica un cambio de estado y sigue ejecutando el proceso
       break;
 
     case SYS_DUMP_MEMORY:
-      // hace algo
-      // signal al semaforo de vuelta a corto plazo
-      // t_pcb *process_to_execute = pop_from_ready_queue();
+      // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
+      // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
+      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
+      // transition_state(process, BLOCKED, logger);
+      // trigger_sts_post();
+      // wait hasta que memoria nos responda
+
+      break;
+
+    case SYS_DUMP_MEMORY_OK:
+      // pedirle a memoria que nos mande el pid del proceso que solicitó la syscall
+      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
+      // transition_state(process, READY, logger);
+      // trigger_sts_post();
+      break;
+
+    case SYS_DUMP_MEMORY_BAD:
+      // pedirle a memoria que nos mande el pid del proceso que solicitó la syscall
+      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
+      // transition_state(process, EXIT, logger);
       break;
 
     case ANSWER_SPACE:
@@ -140,36 +158,42 @@ void process_kernel_connections(void *args)
       /*     if (is_io_device_connected(io_nombre))
             {
               // le mando a ese IO el PID y el tiempo
-              add_to_blocked_queue(process_to_block);
+              transicionar al estado blocked;
             }
             else
             {
-              add_to_exit_queue(process_to_block);
+               transicionar al estado exit;
             }
       */
-      // signal al semaforo de vuelta a corto plazo
+      // se bloquea el proceso
+      trigger_sts_post();
 
     case IO_FINISHED_OK:
       // recibir el nombre de dicha IO
-     /* remove_first_process_from_io(io_nombre);
-      io_has_waiting_processes(io_nombre);
-      t_pcb *process = get_first_process_from_io(io_nombre);
-      // send(el proximo proceso al io)
-*/
+      /* remove_first_process_from_io(io_nombre);
+       io_has_waiting_processes(io_nombre);
+       t_pcb *process = get_first_process_from_io(io_nombre);
+       // send(el proximo proceso al io)
+     */
+      trigger_sts_post();
     case IO_FINISHED_BAD:
       // paso el proceso que estaba aca a exit y si hay procesos encolados y no hay mas instancias disponibles los paso a exit tmb
 
     case SYS_EXIT:
-      t_pcb *process_to_execute = pop_from_ready_queue();
-      serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, mem_socket);
-      trigger_process_ended_wait();
-      destroy_pcb(process_to_execute, logger);
-      trigger_lts_post();
-      trigger_sts_post();
+      // recibir el pid por parte de cpu, no hacer el pop
+      // t_pcb *process_recv = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
+      // trigger_sts_post();
+      // log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
+      // serialize_send_process(process_recv->pid, process_recv->pc, SEND_PROCESS, mem_socket);
       break;
 
     case MEMORY_ENDED_PROCESS:
-      trigger_process_ended_post();
+      // que memoria nos devuelva el pcb que tenemos que destruir
+      // destroy_pcb(process_to_destroy, logger);
+      // print_pcb_metrics(process_to_destroy, logger);
+      // // trigger_lts_post(); creo que no hace falta
+      // post_sem_memory_free();
+      break;
 
     default:
       log_error(logger, "Error: op_code no reconocido");
