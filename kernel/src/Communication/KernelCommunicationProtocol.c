@@ -117,8 +117,8 @@ void process_kernel_connections(void *args)
 
     case SYS_DUMP_MEMORY:
       // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
-      log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", pid);
-      t_pcb *process = obtain_process_by_id(id);
+      log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
+      t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
       transition_state(process, BLOCKED, logger);
       trigger_sts_post();
       // wait hasta que memoria nos responda
@@ -127,14 +127,14 @@ void process_kernel_connections(void *args)
 
     case SYS_DUMP_MEMORY_OK:
       // pedirle a memoria que nos mande el pid del proceso que solicitó la syscall
-      t_pcb *process = obtain_process_by_id(id);
+      t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
       transition_state(process, READY, logger);
       trigger_sts_post();
       break;
 
     case SYS_DUMP_MEMORY_BAD:
       // pedirle a memoria que nos mande el pid del proceso que solicitó la syscall
-      t_pcb *process = obtain_process_by_id(id);
+      t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
       transition_state(process, EXIT, logger);
       break;
 
@@ -181,7 +181,7 @@ void process_kernel_connections(void *args)
 
     case SYS_EXIT:
       // recibir el pid por parte de cpu, no hacer el pop
-      t_pcb *process_recv = obtain_process_by_id(id);
+      t_pcb *process_recv = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
       trigger_sts_post();
       log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
       serialize_send_process(process_recv->pid, process_recv->pc, SEND_PROCESS, mem_socket);

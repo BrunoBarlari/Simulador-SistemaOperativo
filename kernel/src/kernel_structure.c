@@ -202,32 +202,7 @@ const char *process_state_to_string(t_process_state state)
     }
 }
 
-// Función para transicionar un PCB a un nuevo estado
-void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger)
-{
-    if (pcb == NULL || pcb->state == new_state)
-    {
-        return; // No hacer nada si el pcb es nulo o ya está en ese estado
-    }
 
-    t_process_state old_state = pcb->state;
-
-    // Actualizar métricas de tiempo ANTES de cambiar el estado
-    update_time_metrics(pcb, old_state);
-
-    // Cambiar el estado
-    pcb->state = new_state;
-    log_info(logger, "“## %i Pasa del estado %s al estado %s”", pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
-
-    // Actualizar contadores de estado DESPUÉS de cambiar el estado
-    update_state_metrics(pcb);
-
-    // Lógica adicional según la transición (ej: iniciar/cancelar timers)
-    // Esta lógica debería estar en el planificador, no aquí.
-    // Ejemplo:
-    // if (new_state == BLOCKED) { start_suspension_timer(pcb); }
-    // if (old_state == BLOCKED && new_state != SUSP_BLOCKED) { cancel_suspension_timer(pcb); }
-}
 
 // Función para imprimir las métricas de un PCB (formato según consigna)
 // Asegúrate de llamar a esta función DESPUÉS de que el proceso llegue a EXIT
@@ -288,5 +263,4 @@ int calculate_next_burst(t_pcb *pcb, t_kernel_config *config)
     return pcb->estimated_burst;
 }
 
-
-//Funcion que le paso un PID y me devuelve el PCB asociado
+// Funcion que le paso un PID y me devuelve el PCB asociado

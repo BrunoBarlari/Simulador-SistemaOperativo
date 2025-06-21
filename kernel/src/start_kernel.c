@@ -1,6 +1,5 @@
 #include "Include/start_kernel.h"
 
-// #include "Include/Planificadores/state_management.h" // Para inicializar colas y mutexes
 
 // Variables globales para los hilos y sus argumentos
 pthread_t lts_thread_id, sts_thread_id, mts_thread_id;
