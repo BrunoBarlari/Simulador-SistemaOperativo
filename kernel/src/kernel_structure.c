@@ -2,119 +2,133 @@
 
 uint32_t id = 0;
 
-// Función para crear un nuevo PCB
+// =============================================================================
+// FUNCIONES DE GESTIÓN DE PCB
+// =============================================================================
+
 t_pcb *create_pcb(char *pseudocode_file, int size, t_kernel_config *config, t_log *logger)
 {
-    if (pseudocode_file == NULL || config == NULL || logger == NULL)
+    if (!pseudocode_file || !config || !logger)
     {
-        // Manejar error de parámetros nulos
         perror("Invalid parameters for create_pcb");
         return NULL;
     }
 
-    // Asignar memoria para el nuevo PCB
-    // Se recomienda usar malloc y no calloc para evitar inicializar a 0
-    // ya que se inicializa en la función de creación.
+    t_pcb *new_pcb = malloc(sizeof(t_pcb));
+    if (!new_pcb)
     {
-        t_pcb *new_pcb = malloc(sizeof(t_pcb));
-        if (new_pcb == NULL)
-        {
-            // Manejar error de asignación de memoria
-            perror("Failed to allocate memory for PCB");
-            return NULL;
-        }
-
-        new_pcb->pid = id;
-        id += 1;
-        new_pcb->pc = 0;      // El PC siempre empieza en 0
-        new_pcb->state = NEW; // El estado inicial siempre es NEW
-        new_pcb->size = size;
-        new_pcb->pseudocode_file = strdup(pseudocode_file); // Copiar el nombre del archivo
-
-        if (new_pcb->pseudocode_file == NULL && pseudocode_file != NULL)
-        {
-            perror("Failed to duplicate pseudocode file name");
-            free(new_pcb);
-            return NULL;
-        }
-
-        // Inicializar métricas de estado
-        memset(&new_pcb->ME, 0, sizeof(t_state_metrics));
-        new_pcb->ME.new_count = 1; // El primer estado es NEW
-
-        //? Inicializar métricas de tiempo
-        memset(&new_pcb->MT, 0, sizeof(t_time_metrics));
-        if (clock_gettime(CLOCK_MONOTONIC_RAW, &new_pcb->state_init_time) == -1)
-        {
-            perror("Failed to get time for PCB creation");
-            // Considerar cómo manejar este error, quizás devolver NULL o loggear
-        }
-
-        // Inicializar campos de planificación SJF/SRT (valores iniciales pueden variar según config)
-        // TODO: Leer valor inicial de estimación desde config
-
-        new_pcb->estimated_burst = atoi(config->ESTIMACION_INICIAL); // O un valor inicial de config
-        new_pcb->last_real_burst = 0.0;
-
-        // Inicializar campos de suspensión
-        new_pcb->suspension_timer_active = 0; // Timer no activo inicialmente
-        new_pcb->suspension_timer = 0;        // Inicializar ID de hilo
-
-        // Inicializar campos de I/O
-        new_pcb->io_device = NULL;
-        new_pcb->io_time = 0;
-        memset(&new_pcb->block_init_time, 0, sizeof(struct timespec)); // Inicializar tiempo de bloqueo
-
-        // Inicializar ID de tabla de páginas (se asignará después por Memoria)
-        new_pcb->table_page_id = (uint32_t)-1; // Usar -1 casteado o UINT32_MAX si se incluye <stdint.h>
-
-        log_info(logger, "“## %i Se crea el proceso - Estado: NEW”", new_pcb->pid);
-
-        // IMPORTANTE: Después de llamar a create_pcb y agregar el PCB resultante a la cola NEW,
-        // el código invocador DEBE realizar un sem_post al sem_lts_trigger correspondiente
-        // para notificar al Planificador de Largo Plazo.
-
-        add_to_new_queue(new_pcb, logger);
-
-        return new_pcb;
+        perror("Failed to allocate memory for PCB");
+        return NULL;
     }
+
+    // Inicializar identificadores y estado básico
+    new_pcb->pid = id++;
+    new_pcb->pc = 0;
+    new_pcb->state = NEW;
+    new_pcb->size = size;
+
+    // Copiar nombre del archivo de pseudocódigo
+    new_pcb->pseudocode_file = strdup(pseudocode_file);
+    if (!new_pcb->pseudocode_file && pseudocode_file)
+    {
+        perror("Failed to duplicate pseudocode file name");
+        free(new_pcb);
+        return NULL;
+    }
+
+    // Inicializar métricas
+    _initialize_state_metrics(new_pcb);
+    _initialize_time_metrics(new_pcb);
+
+    // Configurar planificación SJF/SRT
+    _initialize_scheduling_fields(new_pcb, config);
+
+    // Configurar campos de suspensión e I/O
+    _initialize_suspension_fields(new_pcb);
+    _initialize_io_fields(new_pcb);
+
+    // Asignar ID de tabla de páginas (será configurado por Memoria)
+    new_pcb->table_page_id = UINT32_MAX;
+
+    log_info(logger, "## %i Se crea el proceso - Estado: NEW", new_pcb->pid);
+    add_to_new_queue(new_pcb, logger);
+
+    return new_pcb;
 }
 
-// Función para destruir un PCB y liberar memoria
 void destroy_pcb(t_pcb *pcb, t_log *logger)
 {
-    if (pcb != NULL)
+    if (!pcb)
+        return;
+
+    log_info(logger, "## %i - Finaliza el proceso", pcb->pid);
+
+    free(pcb->pseudocode_file);
+    free(pcb->io_device);
+    free(pcb);
+}
+
+// =============================================================================
+// FUNCIONES AUXILIARES DE INICIALIZACIÓN
+// =============================================================================
+
+static void _initialize_state_metrics(t_pcb *pcb)
+{
+    memset(&pcb->ME, 0, sizeof(t_state_metrics));
+    pcb->ME.new_count = 1; // El primer estado es NEW
+}
+
+static void _initialize_time_metrics(t_pcb *pcb)
+{
+    memset(&pcb->MT, 0, sizeof(t_time_metrics));
+
+    if (clock_gettime(CLOCK_MONOTONIC_RAW, &pcb->state_init_time) == -1)
     {
-        free(pcb->pseudocode_file); // Liberar la copia del nombre del archivo
-        free(pcb->io_device);       // Liberar si se asignó memoria para io_device
-        // Nota: No intentar cancelar/join suspension_timer aquí si ya terminó o no se creó.
-        // La gestión del hilo timer debe hacerse en la lógica de planificación.
-        log_info(logger, "“## %i - Finaliza el proceso”", pcb->pid);
-        free(pcb);
+        perror("Failed to get time for PCB creation");
     }
 }
 
-// Función para calcular el tiempo transcurrido entre dos timespec en nanosegundos
-uint64_t timespec_diff_ns(struct timespec *start, struct timespec *end)
+static void _initialize_scheduling_fields(t_pcb *pcb, t_kernel_config *config)
 {
-    return (end->tv_sec - start->tv_sec) * 1000000000 + (end->tv_nsec - start->tv_nsec);
+    pcb->estimated_burst = atoi(config->ESTIMACION_INICIAL);
+    pcb->last_real_burst = 0.0;
 }
 
-// Función para actualizar las métricas de tiempo al cambiar de estado
+static void _initialize_suspension_fields(t_pcb *pcb)
+{
+    pcb->suspension_timer_active = 0;
+    pcb->suspension_timer = 0;
+}
+
+static void _initialize_io_fields(t_pcb *pcb)
+{
+    pcb->io_device = NULL;
+    pcb->io_time = 0;
+    memset(&pcb->block_init_time, 0, sizeof(struct timespec));
+}
+
+// =============================================================================
+// FUNCIONES DE MÉTRICAS Y TIEMPO
+// =============================================================================
+
+uint64_t timespec_diff_ns(struct timespec *start, struct timespec *end)
+{
+    return (end->tv_sec - start->tv_sec) * 1000000000ULL +
+           (end->tv_nsec - start->tv_nsec);
+}
+
 void update_time_metrics(t_pcb *pcb, t_process_state old_state)
 {
     struct timespec current_time;
     if (clock_gettime(CLOCK_MONOTONIC_RAW, &current_time) == -1)
     {
         perror("Failed to get time for state transition");
-        // TODO: Considerar cómo manejar este error
         return;
     }
 
-    // Calcular tiempo transcurrido en el estado anterior
     uint64_t elapsed_ns = timespec_diff_ns(&pcb->state_init_time, &current_time);
 
-    // Acumular el tiempo en la métrica correspondiente al estado anterior
+    // Acumular tiempo según el estado anterior
     switch (old_state)
     {
     case NEW:
@@ -137,27 +151,26 @@ void update_time_metrics(t_pcb *pcb, t_process_state old_state)
         break;
     case EXIT:
         pcb->MT.exit_time += elapsed_ns;
-        break; // Aunque usualmente será 0 hasta la llamada final
+        break;
     }
 
-    // Actualizar el tiempo de inicio para el nuevo estado
+    // Actualizar tiempo de inicio para el nuevo estado
     pcb->state_init_time = current_time;
 
-    // Si el nuevo estado es BLOCKED, registrar también block_init_time
+    // Registrar tiempo de bloqueo si corresponde
     if (pcb->state == BLOCKED)
     {
         pcb->block_init_time = current_time;
     }
 }
 
-// Función para actualizar las métricas de estado al cambiar de estado
 void update_state_metrics(t_pcb *pcb)
 {
-    if (pcb == NULL)
+    if (!pcb)
         return;
+
     switch (pcb->state)
     {
-    // case NEW: // NEW se cuenta solo en create_pcb
     case READY:
         pcb->ME.ready_count++;
         break;
@@ -177,47 +190,18 @@ void update_state_metrics(t_pcb *pcb)
         pcb->ME.exit_count++;
         break;
     default:
-        break; // No contar NEW aquí de nuevo
+        break; // NEW ya se cuenta en create_pcb
     }
 }
 
-const char *process_state_to_string(t_process_state state)
-{
-    const char *states[] = {
-        "NEW",
-        "READY",
-        "EXEC",
-        "BLOCKED",
-        "SUSP_READY",
-        "SUSP_BLOCKED",
-        "EXIT"};
-
-    if (state >= NEW && state <= EXIT)
-    {
-        return states[state];
-    }
-    else
-    {
-        return "UNKNOWN_STATE";
-    }
-}
-
-
-
-// Función para imprimir las métricas de un PCB (formato según consigna)
-// Asegúrate de llamar a esta función DESPUÉS de que el proceso llegue a EXIT
-// y DESPUÉS de llamar a update_time_metrics por última vez.
 void print_pcb_metrics(t_pcb *pcb, t_log *logger)
 {
-    if (pcb == NULL)
+    if (!pcb)
         return;
 
-    // Asegurarse de que el tiempo en el último estado se haya calculado
-    // Esto es crucial si print_pcb_metrics se llama justo al llegar a EXIT
-    // Si se llama después de liberar recursos, el tiempo ya debería estar calculado.
+    // Asegurar que el tiempo en EXIT esté calculado
     if (pcb->state == EXIT && pcb->MT.exit_time == 0)
     {
-        // Calcular tiempo transcurrido desde que entró a EXIT hasta ahora
         struct timespec current_time;
         if (clock_gettime(CLOCK_MONOTONIC_RAW, &current_time) == 0)
         {
@@ -226,41 +210,54 @@ void print_pcb_metrics(t_pcb *pcb, t_log *logger)
         }
     }
 
-    // Convertir tiempos de ns a ms para el log si se prefiere
-    // uint64_t new_ms = pcb->MT.new_time / 1000000;
-
-    // TODO: Usar el logger de las commons en lugar de printf
-    log_info(logger, "## (%d) - Métricas de estado: NEW (%d) (%llu ms), READY (%d) (%llu ms), EXEC (%d) (%llu ms), BLOCKED (%d) (%llu ms), SUSP_READY (%d) (%llu ms), SUSP_BLOCKED (%d) (%llu ms), EXIT (%d) (%llu ms)",
+    log_info(logger,
+             "## (%d) - Métricas de estado: "
+             "NEW (%d) (%llu ms), "
+             "READY (%d) (%llu ms), "
+             "EXEC (%d) (%llu ms), "
+             "BLOCKED (%d) (%llu ms), "
+             "SUSP_READY (%d) (%llu ms), "
+             "SUSP_BLOCKED (%d) (%llu ms), "
+             "EXIT (%d) (%llu ms)",
              pcb->pid,
-             pcb->ME.new_count, (unsigned long long)pcb->MT.new_time / 1000000,
-             pcb->ME.ready_count, (unsigned long long)pcb->MT.ready_time / 1000000,
-             pcb->ME.exec_count, (unsigned long long)pcb->MT.exec_time / 1000000,
-             pcb->ME.blocked_count, (unsigned long long)pcb->MT.blocked_time / 1000000,
-             pcb->ME.susp_ready_count, (unsigned long long)pcb->MT.susp_ready_time / 1000000,
-             pcb->ME.susp_blocked_count, (unsigned long long)pcb->MT.susp_blocked_time / 1000000,
-             pcb->ME.exit_count, (unsigned long long)pcb->MT.exit_time / 1000000);
+             pcb->ME.new_count, (unsigned long long)(pcb->MT.new_time / 1000000),
+             pcb->ME.ready_count, (unsigned long long)(pcb->MT.ready_time / 1000000),
+             pcb->ME.exec_count, (unsigned long long)(pcb->MT.exec_time / 1000000),
+             pcb->ME.blocked_count, (unsigned long long)(pcb->MT.blocked_time / 1000000),
+             pcb->ME.susp_ready_count, (unsigned long long)(pcb->MT.susp_ready_time / 1000000),
+             pcb->ME.susp_blocked_count, (unsigned long long)(pcb->MT.susp_blocked_time / 1000000),
+             pcb->ME.exit_count, (unsigned long long)(pcb->MT.exit_time / 1000000));
 }
 
-// Función para calcular la próxima estimación de ráfaga (SJF/SRT)
-// Nota: 'alpha' debería venir de la configuración del Kernel
-// Nota: 'last_real_burst' debe ser actualizado por el planificador cuando
-//       un proceso sale de EXEC (en ns o ms, consistentemente).
+// =============================================================================
+// FUNCIONES UTILITARIAS
+// =============================================================================
+
+const char *process_state_to_string(t_process_state state)
+{
+    static const char *states[] = {
+        "NEW", "READY", "EXEC", "BLOCKED",
+        "SUSP_READY", "SUSP_BLOCKED", "EXIT"};
+
+    return (state >= NEW && state <= EXIT) ? states[state] : "UNKNOWN_STATE";
+}
 
 int calculate_next_burst(t_pcb *pcb, t_kernel_config *config)
 {
-    int alpha = atof(config->ALFA);
+    if (!pcb || !config)
+        return 0;
 
-    if (pcb == NULL)
-        return 0.0; // O manejar error
+    double alpha = atof(config->ALFA);
+
+    // Validar rango de alpha
     if (alpha < 0.0 || alpha > 1.0)
     {
-        // Loggear error o usar valor por defecto
-        alpha = 0.5; // Ejemplo de valor por defecto
+        alpha = 0.5; // Valor por defecto
     }
 
     // Fórmula SJF: Est(n+1) = alpha * R(n) + (1 - alpha) * Est(n)
-    pcb->estimated_burst = alpha * pcb->last_real_burst + (1.0 - alpha) * pcb->estimated_burst;
+    pcb->estimated_burst = alpha * pcb->last_real_burst +
+                           (1.0 - alpha) * pcb->estimated_burst;
+
     return pcb->estimated_burst;
 }
-
-// Funcion que le paso un PID y me devuelve el PCB asociado

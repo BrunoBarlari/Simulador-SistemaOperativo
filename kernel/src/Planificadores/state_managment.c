@@ -167,25 +167,25 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger)
         switch (new_state)
         {
         case NEW:
-            mutex_lock_new();
+            pthread_mutex_lock(&mutex_new);
             break;
         case READY:
-            mutex_lock_ready();
+            pthread_mutex_lock(&mutex_ready);
             break;
         case EXEC:
-            mutex_lock_exec();
+            pthread_mutex_lock(&mutex_exec);
             break;
         case BLOCKED:
-            mutex_lock_blocked();
+            pthread_mutex_lock(&mutex_blocked);
             break;
         case SUSP_READY:
-            mutex_lock_susp_ready();
+            pthread_mutex_lock(&mutex_susp_ready);
             break;
         case SUSP_BLOCKED:
-            mutex_lock_susp_blocked();
+            pthread_mutex_lock(&mutex_susp_blocked);
             break;
         case EXIT:
-            mutex_lock_exit();
+            pthread_mutex_lock(&mutex_exit);
             break;
         }
 
@@ -204,25 +204,25 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger)
         switch (new_state)
         {
         case NEW:
-            mutex_unlock_new();
+            pthread_mutex_unlock(&mutex_new);
             break;
         case READY:
-            mutex_unlock_ready();
+            pthread_mutex_unlock(&mutex_ready);
             break;
         case EXEC:
-            mutex_unlock_exec();
+            pthread_mutex_unlock(&mutex_exec);
             break;
         case BLOCKED:
-            mutex_unlock_blocked();
+            pthread_mutex_unlock(&mutex_blocked);
             break;
         case SUSP_READY:
-            mutex_unlock_susp_ready();
+            pthread_mutex_unlock(&mutex_susp_ready);
             break;
         case SUSP_BLOCKED:
-            mutex_unlock_susp_blocked();
+            pthread_mutex_unlock(&mutex_susp_blocked);
             break;
         case EXIT:
-            mutex_unlock_exit();
+            pthread_mutex_unlock(&mutex_exit);
             break;
         }
     }
