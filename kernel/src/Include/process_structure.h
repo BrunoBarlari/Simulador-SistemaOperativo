@@ -45,27 +45,27 @@ typedef struct
 // Estructura para el PCB (Process Control Block)
 typedef struct
 {
-    int pid;                // Identificador único del proceso (arranca en 0)
-    int pc;                 // Program Counter (arranca en 0)
+    uint32_t pid;                // Identificador único del proceso (arranca en 0)
+    uint32_t pc;                 // Program Counter (arranca en 0)
     t_process_state state;  // Estado actual del proceso
     t_state_metrics ME;     // Métricas de Estado
     t_time_metrics MT;      // Métricas de tiempo por estado
-    int size;               // Tamaño del proceso en memoria (solicitado al crear)
+    uint32_t size;               // Tamaño del proceso en memoria (solicitado al crear)
     char *pseudocode_file;  // Nombre del archivo de pseudocódigo a ejecutar
     uint32_t table_page_id; // ID de la tabla de páginas de primer nivel (asignado por Memoria)
 
     // Datos para algoritmos de planificación (SJF/SRT)
-    int estimated_burst;             // Estimación de la próxima ráfaga
-    int last_real_burst;             // Duración real de la última ráfaga ejecutada
+    uint32_t estimated_burst;             // Estimación de la próxima ráfaga
+    uint32_t last_real_burst;             // Duración real de la última ráfaga ejecutada
     struct timespec state_init_time; // Timestamp de cuándo entró al estado actual (para calcular MT)
 
     // Para Planificador de Mediano Plazo (Suspensión)
     pthread_t suspension_timer;  // ID del hilo timer para suspensión (si está en BLOCKED)
-    int suspension_timer_active; // Flag para indicar si el timer de suspensión está corriendo
+    uint32_t suspension_timer_active; // Flag para indicar si el timer de suspensión está corriendo
 
     // Para operaciones de I/O (si está en BLOCKED)
     char *io_device;                 // Nombre del dispositivo de I/O por el que está bloqueado
-    int io_time;                     // Tiempo restante o total de la operación de I/O
+    uint32_t io_time;                     // Tiempo restante o total de la operación de I/O
     struct timespec block_init_time; // Timestamp de cuándo entró a BLOCKED (para timer de suspensión)
 
 } t_pcb;

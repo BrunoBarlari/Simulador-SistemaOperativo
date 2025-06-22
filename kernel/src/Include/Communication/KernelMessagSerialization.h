@@ -25,6 +25,7 @@ typedef struct
 {
     uint32_t process_size;
     char *pseudocode;
+    uint32_t pid;
 } t_process_recv;
 
 // Function prototypes

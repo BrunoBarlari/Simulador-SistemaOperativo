@@ -45,6 +45,8 @@ typedef enum
     SYS_INIT_PROC = 20,
     SYS_EXIT = 21,
     SYS_DUMP_MEMORY = 22,
+    SYS_DUMP_MEMORY_OK=30,
+    SYS_DUMP_MEMORY_BAD=31,
     SYS_IO = 23,
 
     ASK_FOR_SPACE = 24,

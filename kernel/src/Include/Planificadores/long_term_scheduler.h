@@ -48,4 +48,9 @@ typedef struct
 
 void *long_term_scheduler_loop(void *args);
 
+void post_sem_memory_space();
+void wait_sem_memory_space();
+int set_global_memory_space(bool space_available);
+void post_sem_memory_free();
+
 #endif /* LONG_TERM_SCHEDULER_H_ */

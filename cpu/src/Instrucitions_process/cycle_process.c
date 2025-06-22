@@ -21,9 +21,9 @@ void * wait_interrupt(void* args)
         // Recibir el PID de la interrupción
         recv(process_context->socket_interrupt, &PID_received, sizeof(int), 0);
         //-------------- Codigo de prueba para simular la recepción de un PID --------------
-        sleep(10);
+        //sleep(10);
         // Simular la recepción de un PID
-        PID_received = process_context->PID;
+        //PID_received = process_context->PID;
         //-------------------------------------------------------------------------------
         sem_wait(&sem_process_pid);
         if (PID_received == process_context->PID)

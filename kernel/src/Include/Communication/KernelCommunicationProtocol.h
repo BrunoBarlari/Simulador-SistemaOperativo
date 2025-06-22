@@ -7,6 +7,7 @@
 #include <signal.h>
 #include "../../../../utils/src/utils/utils.h" // Include utils.h for the shared op_code_t enum
 #include "Include/Communication/KernelMessagSerialization.h"
+#include "Include/Planificadores/long_term_scheduler.h"
 
 #include <stdio.h>
 #include <stdlib.h>
