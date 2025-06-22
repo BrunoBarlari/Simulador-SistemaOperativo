@@ -1,73 +1,117 @@
 #ifndef PROCESS_STRUCTURE_H_
 #define PROCESS_STRUCTURE_H_
 
+// ========== System Includes ==========
 #include <stdint.h>
 #include <time.h>
-#include <commons/collections/list.h>
 #include <pthread.h> // Para pthread_t
 
-// Enumeración de estados posibles para un proceso (según diagrama de 7 estados)
+// ========== Commons Library ==========
+#include <commons/collections/list.h>
+
+// ========== Process State Definitions ==========
+
+/**
+ * @brief Process state enumeration following 7-state model
+ *
+ * Represents all possible states in the operating system's process lifecycle,
+ * implementing the classic 7-state process model with suspension capabilities.
+ *
+ * State Transitions:
+ * NEW → READY → EXEC → {BLOCKED, EXIT}
+ * BLOCKED → {READY, SUSP_BLOCKED}
+ * READY ↔ SUSP_READY
+ * BLOCKED ↔ SUSP_BLOCKED
+ */
 typedef enum
 {
-    NEW,
-    READY,
-    EXEC,
-    BLOCKED,
-    SUSP_READY,
-    SUSP_BLOCKED,
-    EXIT
+    NEW,          ///< Process created, waiting for admission to READY
+    READY,        ///< Process ready for CPU scheduling
+    EXEC,         ///< Process currently executing on CPU
+    BLOCKED,      ///< Process waiting for I/O or resource completion
+    SUSP_READY,   ///< Ready process suspended to secondary storage
+    SUSP_BLOCKED, ///< Blocked process suspended to secondary storage
+    EXIT          ///< Process terminated, awaiting cleanup
 } t_process_state;
 
-// Estructura para métricas de estado (ME)
+// ========== Process Metrics Structures ==========
+
+/**
+ * @brief State transition counters for process analytics
+ *
+ * Tracks the number of times a process has entered each state,
+ * useful for scheduling algorithm analysis and system performance metrics.
+ */
 typedef struct
 {
-    int new_count;
-    int ready_count;
-    int exec_count;
-    int blocked_count;
-    int susp_ready_count;
-    int susp_blocked_count;
-    int exit_count;
+    int new_count;          ///< Times process entered NEW state
+    int ready_count;        ///< Times process entered READY state
+    int exec_count;         ///< Times process entered EXEC state
+    int blocked_count;      ///< Times process entered BLOCKED state
+    int susp_ready_count;   ///< Times process entered SUSP_READY state
+    int susp_blocked_count; ///< Times process entered SUSP_BLOCKED state
+    int exit_count;         ///< Times process entered EXIT state
 } t_state_metrics;
 
-// Estructura para métricas de tiempo por estado (MT)
+/**
+ * @brief Cumulative time spent in each process state
+ *
+ * High-precision timing metrics for calculating response time,
+ * turnaround time, and other scheduling performance indicators.
+ * All times stored in nanoseconds for maximum precision.
+ */
 typedef struct
 {
-    uint64_t new_time;          // Tiempo acumulado en NEW
-    uint64_t ready_time;        // Tiempo acumulado en READY
-    uint64_t exec_time;         // Tiempo acumulado en EXEC
-    uint64_t blocked_time;      // Tiempo acumulado en BLOCKED
-    uint64_t susp_ready_time;   // Tiempo acumulado en SUSP_READY
-    uint64_t susp_blocked_time; // Tiempo acumulado en SUSP_BLOCKED
-    uint64_t exit_time;         // Tiempo acumulado en EXIT (puede ser 0)
+    uint64_t new_time;          ///< Cumulative time in NEW state (ns)
+    uint64_t ready_time;        ///< Cumulative time in READY state (ns)
+    uint64_t exec_time;         ///< Cumulative time in EXEC state (ns)
+    uint64_t blocked_time;      ///< Cumulative time in BLOCKED state (ns)
+    uint64_t susp_ready_time;   ///< Cumulative time in SUSP_READY state (ns)
+    uint64_t susp_blocked_time; ///< Cumulative time in SUSP_BLOCKED state (ns)
+    uint64_t exit_time;         ///< Cumulative time in EXIT state (ns, typically 0)
 } t_time_metrics;
 
-// Estructura para el PCB (Process Control Block)
+// ========== Process Control Block ==========
+
+/**
+ * @brief Process Control Block - Core process management structure
+ *
+ * Contains all information necessary for process management including
+ * identification, state, scheduling data, memory management, and I/O context.
+ *
+ * This structure is the fundamental unit of process management and is
+ * accessed by all three scheduler levels (LTS, STS, MTS).
+ */
 typedef struct
 {
-    uint32_t pid;                // Identificador único del proceso (arranca en 0)
-    uint32_t pc;                 // Program Counter (arranca en 0)
-    t_process_state state;  // Estado actual del proceso
-    t_state_metrics ME;     // Métricas de Estado
-    t_time_metrics MT;      // Métricas de tiempo por estado
-    uint32_t size;               // Tamaño del proceso en memoria (solicitado al crear)
-    char *pseudocode_file;  // Nombre del archivo de pseudocódigo a ejecutar
-    uint32_t table_page_id; // ID de la tabla de páginas de primer nivel (asignado por Memoria)
+    // ========== Process Identification ==========
+    uint32_t pid;          ///< Unique process identifier (starts at 0)
+    uint32_t pc;           ///< Program Counter (starts at 0)
+    t_process_state state; ///< Current process state
 
-    // Datos para algoritmos de planificación (SJF/SRT)
-    uint32_t estimated_burst;             // Estimación de la próxima ráfaga
-    uint32_t last_real_burst;             // Duración real de la última ráfaga ejecutada
-    struct timespec state_init_time; // Timestamp de cuándo entró al estado actual (para calcular MT)
+    // ========== Process Metrics ==========
+    t_state_metrics ME; ///< State transition counters
+    t_time_metrics MT;  ///< Cumulative state timing metrics
 
-    // Para Planificador de Mediano Plazo (Suspensión)
-    pthread_t suspension_timer;  // ID del hilo timer para suspensión (si está en BLOCKED)
-    uint32_t suspension_timer_active; // Flag para indicar si el timer de suspensión está corriendo
+    // ========== Memory Management ==========
+    uint32_t size;          ///< Process memory requirement (bytes)
+    char *pseudocode_file;  ///< Path to process pseudocode file
+    uint32_t table_page_id; ///< First-level page table ID (assigned by Memory)
 
-    // Para operaciones de I/O (si está en BLOCKED)
-    char *io_device;                 // Nombre del dispositivo de I/O por el que está bloqueado
-    uint32_t io_time;                     // Tiempo restante o total de la operación de I/O
-    struct timespec block_init_time; // Timestamp de cuándo entró a BLOCKED (para timer de suspensión)
+    // ========== Scheduling Algorithm Support ==========
+    uint32_t estimated_burst;        ///< Next burst time estimate (SJF/SRT)
+    uint32_t last_real_burst;        ///< Actual duration of last CPU burst
+    struct timespec state_init_time; ///< Timestamp of current state entry
+
+    // ========== Medium-Term Scheduler Context ==========
+    pthread_t suspension_timer;       ///< Suspension timer thread ID
+    uint32_t suspension_timer_active; ///< Suspension timer active flag
+
+    // ========== I/O Management Context ==========
+    char *io_device;                 ///< I/O device name (when BLOCKED)
+    uint32_t io_time;                ///< I/O operation duration/remaining time
+    struct timespec block_init_time; ///< Timestamp when entered BLOCKED state
 
 } t_pcb;
 
-#endif // KERNEL_STRUCTURE_H_
+#endif // PROCESS_STRUCTURE_H_

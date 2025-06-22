@@ -1,68 +1,5 @@
 #include "../Include/Communication/KernelCommunicationProtocol.h"
 
-static volatile sig_atomic_t exit_request_received = 0;
-
-// --- Manejador de Señales interno ---
-static void signal_handler(int signum)
-{
-  exit_request_received = 1;
-  write(STDOUT_FILENO, "\nSeñal recibida, iniciando cierre...\n", 35); // Ejemplo usando write (más seguro) NO USAR LOG
-}
-
-int setup_signal_handlers(t_log *logger)
-{
-  struct sigaction sa;
-
-  // Configurar la estructura sigaction
-  sa.sa_handler = signal_handler;
-  sa.sa_flags = 0;
-  sigemptyset(&sa.sa_mask);
-
-  // Registrar para SIGINT (Ctrl+C)
-  if (sigaction(SIGINT, &sa, NULL) == -1)
-  {
-    if (logger)
-    {
-      log_error(logger, "Error al registrar el manejador para SIGINT");
-    }
-    else
-    {
-      perror("Error sigaction(SIGINT)");
-    }
-    return -1;
-  }
-
-  // Registrar para SIGTERM (terminación estándar)
-  if (sigaction(SIGTERM, &sa, NULL) == -1)
-  {
-    if (logger)
-    {
-      log_error(logger, "Error al registrar el manejador para SIGTERM");
-    }
-    else
-    {
-      perror("Error sigaction(SIGTERM)");
-    }
-
-    return -1;
-  }
-
-  if (logger)
-  {
-    log_debug(logger, "Manejadores de señales SIGINT y SIGTERM registrados por el módulo signals.");
-  }
-
-  return 0;
-}
-
-void wait_for_exit_signal(void)
-{
-  while (!exit_request_received)
-  {
-    pause();
-  }
-}
-
 void process_kernel_connections(void *args)
 {
   int mem_socket = get_mem_socket();
@@ -139,15 +76,12 @@ void process_kernel_connections(void *args)
       break;
 
     case ANSWER_SPACE:
-      bool hay_espacio;
+      bool hay_espacio = false;
       recv(socket_conexion, &hay_espacio, sizeof(bool), 0);
+
       if (hay_espacio)
       {
         set_global_memory_space(true);
-      }
-      else
-      {
-        set_global_memory_space(false);
       }
 
       post_sem_memory_space();
@@ -175,9 +109,13 @@ void process_kernel_connections(void *args)
        t_pcb *process = get_first_process_from_io(io_nombre);
        // send(el proximo proceso al io)
      */
+
       trigger_sts_post();
-    case IO_FINISHED_BAD:
+      break;
+
+    case IO_FINISHED_WRONG:
       // paso el proceso que estaba aca a exit y si hay procesos encolados y no hay mas instancias disponibles los paso a exit tmb
+      break;
 
     case SYS_EXIT:
       // recibir el pid por parte de cpu, no hacer el pop

@@ -18,7 +18,7 @@
 
 static bool _initialize_logger(t_log **logger)
 {
-    *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_INFO);
+    *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_DEBUG);
     if (!*logger)
     {
         perror("Error al crear el logger del Kernel");
@@ -139,11 +139,18 @@ int main(int argc, char *argv[])
     int socket_mem = -1;
     int exit_code = EXIT_SUCCESS;
 
+
+
+    
     // Inicializar logger
     if (!_initialize_logger(&logger))
     {
         return EXIT_FAILURE;
     }
+    
+    log_debug(logger, "prueba log_level DEBUG");
+    log_info(logger, "Prueba log_level INFO");
+
 
     // Configurar manejadores de señales
     if (!_setup_signal_handling(logger))
