@@ -92,6 +92,7 @@ void * inst_io(char * dipositivo,int tiempo, t_log* logger)
 void * inst_init_proc(char* path, int tamaño, t_log* logger)
 {
     log_debug(logger, "Instrucción INIT_PROC recibida.");
+    
     return NULL;
 }
 

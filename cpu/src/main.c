@@ -27,38 +27,17 @@ static sem_t sem_process_interrupt_received;
 
 int main(int argc, char *argv[])
 {
-    t_log *logger = NULL;
-    t_cpu_config *config = NULL;
-    t_cpu_sockets sockets = {-1, -1, -1};
-    struct t_cycle_process *process_context = NULL;
-    int exit_code = EXIT_SUCCESS;
+    int socket_dispatch;
+    int socket_interrupt;
+    int socket_memoria;
+    int cpu_id = 1; // ID de la CPU, puede ser modificado según sea necesario
 
-    // Inicializar logger básico
-    if (!_initialize_basic_logger(&logger))
-    {
-        return EXIT_FAILURE;
-    }
+    // Creo el nombre del Log segun ID
+    char *log_name = malloc(20 * sizeof(char));
+    sprintf(log_name, "Cpu_%d.log", cpu_id);
+    // Crear el logger
 
-    // Cargar configuración
-    if (!_load_cpu_configuration(&config, logger))
-    {
-        exit_code = EXIT_FAILURE;
-        goto cleanup;
-    }
-
-    // Reinicializar logger con nivel de configuración
-    if (!_reinitialize_logger_with_config(&logger, config))
-    {
-        exit_code = EXIT_FAILURE;
-        goto cleanup;
-    }
-
-    // Establecer conexiones con otros módulos
-    if (!_establish_module_connections(&sockets, config, logger))
-    {
-        exit_code = EXIT_FAILURE;
-        goto cleanup;
-    }
+    t_log *logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
 
     // Realizar handshakes con otros módulos
     if (!_perform_module_handshakes(&sockets, logger))
@@ -150,9 +129,50 @@ static bool _establish_module_connections(t_cpu_sockets *sockets, t_cpu_config *
         return false;
     }
 
-    log_info(logger, "Conexiones establecidas correctamente con Kernel y Memoria");
-    return true;
-}
+    log_info(logger, "Conexiones establecidas con el Kernel");
+    log_info(logger, "Conexiones establecidas con el Kernel");
+    log_info(logger, "Conexiones establecidas con Memoria");
+    log_info(logger, "Configuración cargada exitosamente");
+
+    op_code_t hand_shake_dispatch = HANDSHAKEDISPATCH;
+    op_code_t hand_shake_interrupt = HANDSHAKEINTERRUPT;
+    op_code_t hand_shake_memoria = HANDSHAKEMEMORIA;
+
+    send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
+    send(socket_dispatch, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de dispatch e ID enviados");
+
+    // Handshake para interrupt
+    send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
+    send(socket_interrupt, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de interrupt e ID enviados");
+    send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
+    log_debug(logger, "HandShake a memoria enviado");
+
+    // Aquí va el resto del código de ejecución de la CPU
+    
+
+    // Creo la variable para el proceso
+    struct t_cycle_process * process_context;
+    
+    process_context = malloc(sizeof(struct t_cycle_process));
+
+    // Inicializo la estructura del proceso
+    process_context->socket_memoria = socket_memoria;
+    process_context->socket_dispatch = socket_dispatch;
+    process_context->socket_interrupt = socket_interrupt;
+    process_context->PID = -1;
+    process_context->PC = 0;
+    process_context->logger = logger;
+    process_context->interrupt_received = false;
+
+    // Inicializo los semáforos
+    sem_init(&sem_interrupt_attended, 0, 0);
+    sem_init(&sem_process_pid, 0, 1);
+    sem_init(&sem_process_interrupt_received, 0, 1);
+
+    // Creo hilo para esperar interrupciones
+    pthread_t interrupt_thread;
 
 static bool _perform_module_handshakes(t_cpu_sockets *sockets, t_log *logger)
 {
@@ -251,8 +271,49 @@ static void _execute_cpu_main_loop(struct t_cycle_process *process_context, t_lo
 
         // Ejecutar proceso mientras esté activo
         while (process_context->PID != -1)
-        {
-            _execute_instruction_cycle(process_context, logger);
+        {   
+            sleep(20);
+            log_debug(logger, "Corriendo el ciclo de ejecución...");
+            // Inicio Fetch
+            log_debug(logger, "Iniciando fetch...");
+            // Enviar PID y PC a la memoria
+            if(serialize_send_inst_request(process_context))
+            {
+                log_error(logger, "Error al serializar el proceso para la memoria");
+                break;
+            }
+            if(deserialize_mem_instruction(process_context))
+            {
+                log_error(logger, "Error al deserializar el proceso desde la memoria");
+                break;
+            }
+            process_context->PC++;
+            log_debug(logger, "Iniciando Decode");
+            log_debug(logger, "Iniciando Execute...");
+            
+            // Checkear si hay interrupción
+            log_debug(logger, "Iniciando CheckInterrupt...");
+            if(process_context->interrupt_received)
+            {
+                log_debug(logger, "Interrupción recibida. PID: %d", process_context->PID);
+                // Enviar PID y PC al kernel
+                send(socket_dispatch, &process_context->PID, sizeof(int), 0);
+                send(socket_dispatch, &process_context->PC, sizeof(int), 0);
+                log_debug(logger, "Enviando PID y PC al kernel");
+
+                sem_wait(&sem_process_interrupt_received);
+                process_context->interrupt_received = false;
+                sem_post(&sem_process_interrupt_received);
+
+                // Aviso al hilo de interrupciones que la interrupción ha sido atendida
+                sem_post(&sem_interrupt_attended);
+            }
+            else
+            {
+                log_debug(logger, "No hay interrupción");
+            }
+
+            log_debug(logger, "La ejecuion ha terminado. PID: %d, PC: %d", process_context->PID, process_context->PC);
         }
 
         break; // Salir del loop principal

@@ -53,26 +53,23 @@ typedef enum
     ANSWER_SPACE=25,
     SEND_PROCESS=26,
     MEMORY_ENDED_PROCESS=27,
-    IO_FINISHED_OK=28,
-    IO_FINISHED_BAD=29,
+
+    // CPU operations
+    INST_REQUEST = 30,
+
+    //Instruction operations
+    NOOP = 40,
+    READ = 41,
+    WRITE = 42,
+    GOTO = 43,
+    IO_INSTRUCTION = 44,
+    INIT_PROC = 45,
+    DUMP_MEMORY = 46,
+    EXIT_INSTRUCTION = 47
     
     // Add other operation codes here as needed
 
 } op_code_t;
-
-typedef enum
-{
-    // Instruction types
-    NOOP = 20,
-    READ = 21,
-    WRITE = 22,
-    GOTO = 23,
-    IO_INSTRUCTION = 24,
-    INIT_PROC = 25,
-    DUMP_MEMORY = 26,
-    EXIT_INSTRUCTION = 27,
-
-} instruction_t;
 
 typedef struct
 {
