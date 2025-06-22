@@ -17,8 +17,14 @@ int main(int argc, char *argv[])
     int socket_dispatch;
     int socket_interrupt;
     int socket_memoria;
+    int cpu_id = 1; // ID de la CPU, puede ser modificado según sea necesario
 
-    t_log *logger = log_create("Cpu.log", "CPU", 1, LOG_LEVEL_INFO);
+    // Creo el nombre del Log segun ID
+    char *log_name = malloc(20 * sizeof(char));
+    sprintf(log_name, "Cpu_%d.log", cpu_id);
+    // Crear el logger
+
+    t_log *logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
 
     // Cargar configuración desde archivo
     t_cpu_config *config = cargar_configuracion_cpu("src/configs.config", logger);
@@ -71,11 +77,15 @@ int main(int argc, char *argv[])
     op_code_t hand_shake_memoria = HANDSHAKEMEMORIA;
 
     send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
-    log_info(logger, "HandShake de dispatch enviado");
+    send(socket_dispatch, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de dispatch e ID enviados");
+
+    // Handshake para interrupt
     send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
-    log_info(logger, "HandShake de interrupt enviado");
+    send(socket_interrupt, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de interrupt e ID enviados");
     send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
-    log_info(logger, "HandShake a memoria enviado");
+    log_debug(logger, "HandShake a memoria enviado");
 
     // Aquí va el resto del código de ejecución de la CPU
     
@@ -128,12 +138,12 @@ int main(int argc, char *argv[])
             // Inicio Fetch
             log_debug(logger, "Iniciando fetch...");
             // Enviar PID y PC a la memoria
-            if(serialize_mem_process(process_context))
+            if(serialize_send_inst_request(process_context))
             {
                 log_error(logger, "Error al serializar el proceso para la memoria");
                 break;
             }
-            if(deserialize_mem_process(process_context))
+            if(deserialize_mem_instruction(process_context))
             {
                 log_error(logger, "Error al deserializar el proceso desde la memoria");
                 break;

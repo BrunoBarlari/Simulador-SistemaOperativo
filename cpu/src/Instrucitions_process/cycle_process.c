@@ -19,7 +19,7 @@ void * wait_interrupt(void* args)
         log_debug(process_context->logger, "Esperando interrupción...");
         
         // Recibir el PID de la interrupción
-        //recv(process_context->socket_interrupt, &PID_received, sizeof(int), 0);
+        recv(process_context->socket_interrupt, &PID_received, sizeof(int), 0);
         //-------------- Codigo de prueba para simular la recepción de un PID --------------
         sleep(10);
         // Simular la recepción de un PID
@@ -92,6 +92,7 @@ void * inst_io(char * dipositivo,int tiempo, t_log* logger)
 void * inst_init_proc(char* path, int tamaño, t_log* logger)
 {
     log_debug(logger, "Instrucción INIT_PROC recibida.");
+    
     return NULL;
 }
 
