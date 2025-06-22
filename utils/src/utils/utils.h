@@ -45,19 +45,22 @@ typedef enum
     SYS_INIT_PROC = 20,
     SYS_EXIT = 21,
     SYS_DUMP_MEMORY = 22,
-    SYS_DUMP_MEMORY_OK=30,
-    SYS_DUMP_MEMORY_BAD=31,
+    SYS_DUMP_MEMORY_OK = 30,
+    SYS_DUMP_MEMORY_BAD = 31,
     SYS_IO = 23,
 
     ASK_FOR_SPACE = 24,
-    ANSWER_SPACE=25,
-    SEND_PROCESS=26,
-    MEMORY_ENDED_PROCESS=27,
+    ANSWER_SPACE = 25,
+    SEND_PROCESS = 26,
+    MEMORY_ENDED_PROCESS = 27,
+
+    IO_FINISHED_OK = 28,
+    IO_FINISHED_WRONG = 29,
 
     // CPU operations
     INST_REQUEST = 30,
 
-    //Instruction operations
+    // Instruction operations
     NOOP = 40,
     READ = 41,
     WRITE = 42,
@@ -66,7 +69,7 @@ typedef enum
     INIT_PROC = 45,
     DUMP_MEMORY = 46,
     EXIT_INSTRUCTION = 47
-    
+
     // Add other operation codes here as needed
 
 } op_code_t;

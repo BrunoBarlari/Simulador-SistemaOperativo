@@ -20,6 +20,7 @@
 #include "Include/Communication/io_connections_list.h"
 #include "Include/kernel_structure.h"
 #include "Include/kernel_config.h"
+#include "Include/Communication/Kernel_keyboard_signal_handlers.h"
 
 int setup_signal_handlers(t_log *logger);
 void wait_for_exit_signal(void);

@@ -85,4 +85,14 @@ void trigger_sts_post(void);
 void trigger_process_ended_wait(void);
 void trigger_process_ended_post(void);
 
+// ================================================================================
+// FUNCIONES DE CONTROL DE ESPACIO DE MEMORIA
+// ================================================================================
+void post_sem_memory_space(void);
+void wait_sem_memory_space(void);
+void wait_sem_memory_free(void);
+void post_sem_memory_free(void);
+void set_global_memory_space(bool space_available);
+bool get_global_memory_space(void);
+
 #endif // STATE_MANAGEMENT_H
