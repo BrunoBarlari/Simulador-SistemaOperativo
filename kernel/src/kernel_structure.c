@@ -50,7 +50,7 @@ t_pcb *create_pcb(char *pseudocode_file, int size, t_kernel_config *config, t_lo
     // Asignar ID de tabla de páginas (será configurado por Memoria)
     new_pcb->table_page_id = UINT32_MAX;
 
-    log_info(logger, "## %i Se crea el proceso - Estado: NEW", new_pcb->pid);
+    log_debug(logger, "## %i Se crea el proceso - Estado: NEW", new_pcb->pid);
     add_to_new_queue(new_pcb, logger);
 
     return new_pcb;
@@ -61,7 +61,7 @@ void destroy_pcb(t_pcb *pcb, t_log *logger)
     if (!pcb)
         return;
 
-    log_info(logger, "## %i - Finaliza el proceso", pcb->pid);
+    log_debug(logger, "## %i - Finaliza el proceso", pcb->pid);
 
     free(pcb->pseudocode_file);
     free(pcb->io_device);
@@ -210,23 +210,23 @@ void print_pcb_metrics(t_pcb *pcb, t_log *logger)
         }
     }
 
-    log_info(logger,
-             "## (%d) - Métricas de estado: "
-             "NEW (%d) (%llu ms), "
-             "READY (%d) (%llu ms), "
-             "EXEC (%d) (%llu ms), "
-             "BLOCKED (%d) (%llu ms), "
-             "SUSP_READY (%d) (%llu ms), "
-             "SUSP_BLOCKED (%d) (%llu ms), "
-             "EXIT (%d) (%llu ms)",
-             pcb->pid,
-             pcb->ME.new_count, (unsigned long long)(pcb->MT.new_time / 1000000),
-             pcb->ME.ready_count, (unsigned long long)(pcb->MT.ready_time / 1000000),
-             pcb->ME.exec_count, (unsigned long long)(pcb->MT.exec_time / 1000000),
-             pcb->ME.blocked_count, (unsigned long long)(pcb->MT.blocked_time / 1000000),
-             pcb->ME.susp_ready_count, (unsigned long long)(pcb->MT.susp_ready_time / 1000000),
-             pcb->ME.susp_blocked_count, (unsigned long long)(pcb->MT.susp_blocked_time / 1000000),
-             pcb->ME.exit_count, (unsigned long long)(pcb->MT.exit_time / 1000000));
+    log_debug(logger,
+              "## (%d) - Métricas de estado: "
+              "NEW (%d) (%llu ms), "
+              "READY (%d) (%llu ms), "
+              "EXEC (%d) (%llu ms), "
+              "BLOCKED (%d) (%llu ms), "
+              "SUSP_READY (%d) (%llu ms), "
+              "SUSP_BLOCKED (%d) (%llu ms), "
+              "EXIT (%d) (%llu ms)",
+              pcb->pid,
+              pcb->ME.new_count, (unsigned long long)(pcb->MT.new_time / 1000000),
+              pcb->ME.ready_count, (unsigned long long)(pcb->MT.ready_time / 1000000),
+              pcb->ME.exec_count, (unsigned long long)(pcb->MT.exec_time / 1000000),
+              pcb->ME.blocked_count, (unsigned long long)(pcb->MT.blocked_time / 1000000),
+              pcb->ME.susp_ready_count, (unsigned long long)(pcb->MT.susp_ready_time / 1000000),
+              pcb->ME.susp_blocked_count, (unsigned long long)(pcb->MT.susp_blocked_time / 1000000),
+              pcb->ME.exit_count, (unsigned long long)(pcb->MT.exit_time / 1000000));
 }
 
 // =============================================================================

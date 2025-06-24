@@ -101,10 +101,10 @@ static int start_long_term_scheduler(t_log *logger)
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Presione Enter para iniciar la planificación de Largo Plazo...");
+    log_debug(logger, "Presione Enter para iniciar la planificación de Largo Plazo...");
     getchar();
     sem_post(&sem_lts_start_signal);
-    log_info(logger, "Señal enviada para iniciar el Planificador de Largo Plazo");
+    log_debug(logger, "Señal enviada para iniciar el Planificador de Largo Plazo");
 
     return EXIT_SUCCESS;
 }
@@ -169,7 +169,7 @@ static void wait_for_schedulers_completion(t_log *logger)
 int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config,
                            char *initial_pseudocode_file, int initial_process_size)
 {
-    log_info(logger, "Iniciando sistema de planificación del Kernel...");
+    log_debug(logger, "Iniciando sistema de planificación del Kernel...");
 
     // 1. Inicializar semáforos del kernel
     if (initialize_kernel_semaphores(logger) != EXIT_SUCCESS)
@@ -221,6 +221,6 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config,
     // 8. Liberar recursos al finalizar
     cleanup_kernel_resources(logger);
 
-    log_info(logger, "Sistema de planificación del Kernel finalizado exitosamente");
+    log_debug(logger, "Sistema de planificación del Kernel finalizado exitosamente");
     return EXIT_SUCCESS;
 }

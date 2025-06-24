@@ -69,7 +69,7 @@ static bool _connect_to_memory(int *socket_mem, t_kernel_config *config, t_log *
         return false;
     }
 
-    log_info(logger, "Conexión con Memoria establecida correctamente");
+    log_debug(logger, "Conexión con Memoria establecida correctamente");
     return true;
 }
 
@@ -83,7 +83,7 @@ static bool _start_kernel_servers(t_kernel_config *config, t_log *logger)
         return false;
     }
 
-    log_info(logger, "Servidores del Kernel iniciados correctamente");
+    log_debug(logger, "Servidores del Kernel iniciados correctamente");
     return true;
 }
 
@@ -96,7 +96,7 @@ static bool _start_kernel_scheduler(t_kernel_config *config, t_log *logger)
         return false;
     }
 
-    log_info(logger, "Planificador del Kernel iniciado correctamente");
+    log_debug(logger, "Planificador del Kernel iniciado correctamente");
     return true;
 }
 
@@ -121,7 +121,7 @@ static void _cleanup_resources(int socket_mem, t_kernel_config *config, t_log *l
     // Cerrar logger
     if (logger)
     {
-        log_info(logger, "Kernel terminado correctamente");
+        log_debug(logger, "Kernel terminado correctamente");
         log_destroy(logger);
     }
 
@@ -139,18 +139,14 @@ int main(int argc, char *argv[])
     int socket_mem = -1;
     int exit_code = EXIT_SUCCESS;
 
-
-
-    
     // Inicializar logger
     if (!_initialize_logger(&logger))
     {
         return EXIT_FAILURE;
     }
-    
-    log_debug(logger, "prueba log_level DEBUG");
-    log_info(logger, "Prueba log_level INFO");
 
+    log_debug(logger, "prueba log_level DEBUG");
+    log_debug(logger, "Prueba log_level INFO");
 
     // Configurar manejadores de señales
     if (!_setup_signal_handling(logger))
@@ -187,12 +183,12 @@ int main(int argc, char *argv[])
         // No es crítico, continuamos
     }
 
-    log_info(logger, "Kernel iniciado correctamente. Esperando señal de terminación...");
+    log_debug(logger, "Kernel iniciado correctamente. Esperando señal de terminación...");
 
     // Esperar señal de terminación
     wait_for_exit_signal();
 
-    log_info(logger, "Señal de terminación recibida. Iniciando cierre del Kernel...");
+    log_debug(logger, "Señal de terminación recibida. Iniciando cierre del Kernel...");
 
 cleanup:
     _cleanup_resources(socket_mem, config, logger);

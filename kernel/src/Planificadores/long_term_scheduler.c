@@ -6,7 +6,7 @@ static bool should_continue_scheduling(bool *kernel_running_flag, t_log *logger)
 {
     if (!(*kernel_running_flag))
     {
-        log_info(logger, "LTS: kernel_running_flag es false después de sem_wait. Finalizando.");
+        log_debug(logger, "LTS: kernel_running_flag es false después de sem_wait. Finalizando.");
         return false;
     }
     return true;
@@ -36,8 +36,8 @@ static void admit_process_to_ready(t_pcb *process, t_log *logger, const char *al
 
 static void handle_insufficient_memory(t_pcb *process, t_log *logger, const char *algorithm_name)
 {
-    log_info(logger, "LTS: %s (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
-             algorithm_name, process->pid);
+    log_debug(logger, "LTS: %s (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
+              algorithm_name, process->pid);
     wait_sem_memory_free();
 }
 
@@ -104,7 +104,7 @@ static bool handle_new_queue_admission(const char *admission_algorithm, t_log *l
     }
     else
     {
-        log_info(logger, "No hay elementos en NEW");
+        log_debug(logger, "No hay elementos en NEW");
         return false;
     }
 }
@@ -121,7 +121,7 @@ static bool handle_suspended_ready_queue(t_log *logger)
 
 static void handle_successful_admission(t_log *logger)
 {
-    log_info(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
+    log_debug(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
     trigger_lts_post();
 }
 
@@ -135,9 +135,9 @@ static void initialize_scheduler_context(lts_args_t *args, t_log **logger,
 
 static void wait_for_startup_signal(lts_args_t *args, t_log *logger)
 {
-    log_info(logger, "LTS: Hilo iniciado. Esperando señal (Enter) para comenzar la planificación...");
+    log_debug(logger, "LTS: Hilo iniciado. Esperando señal (Enter) para comenzar la planificación...");
     sem_wait(args->sem_lts_can_start);
-    log_info(logger, "LTS: Señal de inicio recibida. Iniciando planificación de Largo Plazo.");
+    log_debug(logger, "LTS: Señal de inicio recibida. Iniciando planificación de Largo Plazo.");
 }
 
 // ========== Main Scheduler Function ========== //
@@ -162,7 +162,7 @@ void *long_term_scheduler_loop(void *void_args)
             break;
         }
 
-        log_info(logger, "LTS: Activación recibida. Intentando admitir procesos desde NEW...");
+        log_debug(logger, "LTS: Activación recibida. Intentando admitir procesos desde NEW...");
 
         bool process_admitted_this_cycle = false;
 
@@ -180,6 +180,6 @@ void *long_term_scheduler_loop(void *void_args)
         }
     }
 
-    log_info(logger, "LTS: Hilo finalizando.");
+    log_debug(logger, "LTS: Hilo finalizando.");
     return NULL;
 }

@@ -59,7 +59,7 @@ t_memory_config *cargar_configuracion_memoria(const char *path, t_log *logger)
 
 #undef LOAD_CONFIG_STRING
 
-    log_info(logger, "Archivo de configuración cargado correctamente.");
+    log_debug(logger, "Archivo de configuración cargado correctamente.");
 
     // Destruir el objeto t_config ya que hemos duplicado los strings necesarios
     config_destroy(config_file);

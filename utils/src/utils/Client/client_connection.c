@@ -34,7 +34,7 @@ int create_socket_client(t_log *logger, char *ip, char *port, int *socket_client
     }
 
     freeaddrinfo(server_info);
-    log_info(logger, "Cliente conectado a %s:%s", ip, port);
+    log_debug(logger, "Cliente conectado a %s:%s", ip, port);
     return *socket_client != -1;
 }
 
