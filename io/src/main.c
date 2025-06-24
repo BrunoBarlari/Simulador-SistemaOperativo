@@ -19,7 +19,7 @@ int main(int argc, char *argv[])
     int socket_kernel;
     // char *path_config = argv[2];
 
-    t_log *logger_io = log_create("io.log", "IO_Module", 1, LOG_LEVEL_INFO);
+    t_log *logger_io = log_create("io.log", "IO_Module", 1, LOG_LEVEL_DEBUG);
 
     // Cargar configuración desde el archivo
     t_io_config *config_io = cargar_configuracion_io("src/configs.config", logger_io);

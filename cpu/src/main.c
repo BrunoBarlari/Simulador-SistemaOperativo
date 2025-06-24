@@ -37,7 +37,7 @@ int main(int argc, char *argv[])
     sprintf(log_name, "Cpu_%d.log", cpu_id);
     // Crear el logger
 
-    t_log *logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
+    t_log *logger = log_create(log_name, "CPU", 1, LOG_LEVEL_DEBUG);
 
     // Realizar handshakes con otros módulos
     if (!_perform_module_handshakes(&sockets, logger))
@@ -67,7 +67,7 @@ cleanup:
 
 static bool _initialize_basic_logger(t_log **logger)
 {
-    *logger = log_create("Cpu.log", "CPU", 1, LOG_LEVEL_INFO);
+    *logger = log_create("Cpu.log", "CPU", 1, LOG_LEVEL_DEBUG);
     if (!*logger)
     {
         perror("Error al crear el logger básico de la CPU");

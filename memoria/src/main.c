@@ -15,7 +15,7 @@ int main(int argc, char *argv[])
     int numInstructions;
     Instruction instructions[MAX_INSTRUCTIONS];
 
-    t_log *logger = log_create("Memory.log", "Memory", 1, LOG_LEVEL_INFO);
+    t_log *logger = log_create("Memory.log", "Memory", 1, LOG_LEVEL_DEBUG);
     if (logger == NULL)
     {
         perror("Error al crear el logger");
