@@ -52,7 +52,7 @@ int main(int argc, char *argv[])
 
     log_info(logger, "Servidor iniciado, esperando conexiones...");
 
-    while (handle_clients(logger, socket_servidor))
+    while (memory_handle_clients(logger, socket_servidor))
     {
         // Manejo de clientes
     }
