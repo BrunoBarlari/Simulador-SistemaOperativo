@@ -44,7 +44,7 @@ int create_socket_server(t_log *logger, char *ip, char *port)
     }
 
     listen(socket_servidor, SOMAXCONN);
-    log_info(logger, "Socket escuchando en %s:%s\n", ip, port);
+    log_debug(logger, "Socket escuchando en %s:%s\n", ip, port);
 
     return socket_servidor;
 }
@@ -59,7 +59,7 @@ int wait_clients(t_log *logger, int socket_servidor)
     }
     else
     {
-        log_info(logger, "Cliente conectado");
+        log_debug(logger, "Cliente conectado");
     }
     return socket_conexion;
 }
@@ -90,7 +90,7 @@ void process_connections(void *args)
     t_log *logger = conexion_args->logger;
     int socket_conexion = conexion_args->socket_conexion;
     free(conexion_args);
-    log_info(logger, "Entro al process");
+    log_debug(logger, "Entro al process");
 
     op_code_t op_code;
 
@@ -106,17 +106,16 @@ void process_connections(void *args)
         {
         case KERNEL_MODULE:
 
-            log_info(logger, "Kernel conectado");
+            log_debug(logger, "Kernel conectado");
 
             deserialize_message(socket_conexion, logger);
 
-
-            // log_info(logger, "Handshake de %s recibido", name);
+            // log_debug(logger, "Handshake de %s recibido", name);
             break;
 
         case HANDSHAKEMEMORIA:
-            
-            log_info(logger, "CPU conectado");
+
+            log_debug(logger, "CPU conectado");
             break;
 
         default:
@@ -125,6 +124,4 @@ void process_connections(void *args)
             break;
         }
     }
-
 }
-

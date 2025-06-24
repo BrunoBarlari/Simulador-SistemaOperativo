@@ -47,14 +47,14 @@ void process_kernel_connections(void *args)
 
     case SYS_INIT_PROC:
       t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-      log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid); // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
+      log_debug(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid); // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
       create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
       // no activamos el sts porque dice que no implica un cambio de estado y sigue ejecutando el proceso
       break;
 
     case SYS_DUMP_MEMORY:
       // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
-      // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
+      // log_debug(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
       // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
       // transition_state(process, BLOCKED, logger);
       // trigger_sts_post();
@@ -121,7 +121,7 @@ void process_kernel_connections(void *args)
       // recibir el pid por parte de cpu, no hacer el pop
       // t_pcb *process_recv = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
       // trigger_sts_post();
-      // log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
+      // log_debug(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
       // serialize_send_process(process_recv->pid, process_recv->pc, SEND_PROCESS, mem_socket);
       break;
 

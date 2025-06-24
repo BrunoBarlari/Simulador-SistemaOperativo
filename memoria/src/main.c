@@ -10,7 +10,6 @@
 
 int main(int argc, char *argv[])
 {
-  
 
     const char *instructionFile = argv[1];
     int numInstructions;
@@ -36,10 +35,10 @@ int main(int argc, char *argv[])
     log_destroy(logger);
     logger = log_create("Memory.log", "Memory", 1, log_level_from_string(config->LOG_LEVEL));
 
-    log_info(logger, "Configuración cargada exitosamente");
-    log_info(logger, "Puerto de escucha: %s", config->PUERTO_ESCUCHA);
-    log_info(logger, "Tamaño de memoria: %s bytes", config->TAM_MEMORIA);
-    log_info(logger, "Tamaño de página: %s bytes", config->TAM_PAGINA);
+    log_debug(logger, "Configuración cargada exitosamente");
+    log_debug(logger, "Puerto de escucha: %s", config->PUERTO_ESCUCHA);
+    log_debug(logger, "Tamaño de memoria: %s bytes", config->TAM_MEMORIA);
+    log_debug(logger, "Tamaño de página: %s bytes", config->TAM_PAGINA);
 
     int socket_servidor = create_socket_server(logger, "127.0.0.1", config->PUERTO_ESCUCHA);
     if (socket_servidor == -1)
@@ -50,20 +49,22 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Servidor iniciado, esperando conexiones...");
+    log_debug(logger, "Servidor iniciado, esperando conexiones...");
 
     while (handle_clients(logger, socket_servidor))
     {
         // Manejo de clientes
     }
 
-  // Verifica los argumentos de la línea de comandos
-    if (argc != 2) {
+    // Verifica los argumentos de la línea de comandos
+    if (argc != 2)
+    {
         fprintf(stderr, "Uso: %s <archivo_instrucciones>\n", argv[0]);
         return EXIT_FAILURE;
     }
     // Lee las instrucciones del archivo
-    if (readInstructionsFromFile(instructionFile, instructions, &numInstructions, logger) != 0) {
+    if (readInstructionsFromFile(instructionFile, instructions, &numInstructions, logger) != 0)
+    {
         log_error(logger, "Error al leer las instrucciones del archivo");
         log_destroy(logger);
         return EXIT_FAILURE;

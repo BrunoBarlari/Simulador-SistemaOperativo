@@ -30,7 +30,7 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    log_info(logger_io, "Configuración cargada. Conectando a Kernel en %s:%s", config_io->IP_KERNEL, config_io->PUERTO_KERNEL);
+    log_debug(logger_io, "Configuración cargada. Conectando a Kernel en %s:%s", config_io->IP_KERNEL, config_io->PUERTO_KERNEL);
 
     //  TODO: Implementar manejo de señales para cierre limpio
 
@@ -44,13 +44,13 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    log_info(logger_io, "Handshake enviado al Kernel con nombre: %s", nombre_io); // TODO: cambiar teclado por lo que le pase por terminal
+    log_debug(logger_io, "Handshake enviado al Kernel con nombre: %s", nombre_io); // TODO: cambiar teclado por lo que le pase por terminal
 
     // TODO: hacer un recv que se quede a la espera de lo enviado por el kernel
 
-    log_info(logger_io, "Esperando solicitudes del Kernel...");
+    log_debug(logger_io, "Esperando solicitudes del Kernel...");
 
-    //handle_kernel_messages(logger_io,&socket_kernel);
+    // handle_kernel_messages(logger_io,&socket_kernel);
     sleep(15);
 
     // Liberar recursos
@@ -62,7 +62,7 @@ int main(int argc, char *argv[])
 // Función para cerrar conexiones
 void close_connections(t_log *logger, int socket, t_config *config)
 {
-    log_info(logger, "Cerrando conexiones...");
+    log_debug(logger, "Cerrando conexiones...");
     close(socket);
     if (config != NULL)
     {

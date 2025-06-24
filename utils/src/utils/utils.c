@@ -17,7 +17,7 @@ char *get_config(char *path, char *value, t_log *logger)
 
 void close_connections(t_log *logger, int socket, t_config *config)
 {
-    log_info(logger, "Cerrando conexiones...");
+    log_debug(logger, "Cerrando conexiones...");
     close(socket);
     config_destroy(config);
     log_destroy(logger);
@@ -35,7 +35,7 @@ void *serialize_message(t_log *logger, void *mensaje, uint32_t data_size, op_cod
 
     memcpy(buffer->stream, mensaje, data_size);
 
-    // paquete 
+    // paquete
 
     t_paquete *paquete = malloc(sizeof(t_paquete));
 
@@ -80,13 +80,12 @@ void *deserialize_message(int socket_conection, t_log *logger)
     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
     recv(socket_conection, paquete->buffer->stream, paquete->buffer->stream_size, 0);
 
-    // mostrar el mensaje 
-    char* mensaje_recibido = malloc(paquete->buffer->stream_size + 1);
+    // mostrar el mensaje
+    char *mensaje_recibido = malloc(paquete->buffer->stream_size + 1);
     memcpy(mensaje_recibido, paquete->buffer->stream, paquete->buffer->stream_size);
-    mensaje_recibido[paquete->buffer->stream_size] = '\0'; 
+    mensaje_recibido[paquete->buffer->stream_size] = '\0';
 
-
-    log_info(logger, "Mensaje recibido: %s", mensaje_recibido);
+    log_debug(logger, "Mensaje recibido: %s", mensaje_recibido);
 
     free(mensaje_recibido);
 
