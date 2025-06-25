@@ -184,7 +184,7 @@ void process_kernel_connections(void *args)
       // t_pcb *process_recv = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
       // trigger_sts_post();
       // log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
-      // serialize_send_process(process_recv->pid, process_recv->pc, SEND_PROCESS, mem_socket);
+      // serialize_send_process(process_recv->pid, process_recv->pc, SYS_EXIT, mem_socket);
       break;
 
     case MEMORY_ENDED_PROCESS:

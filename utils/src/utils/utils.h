@@ -74,20 +74,6 @@ typedef enum
 
 } op_code_t;
 
-typedef enum
-{
-    // Instruction types
-    NOOP = 20,
-    READ = 21,
-    WRITE = 22,
-    GOTO = 23,
-    IO_INSTRUCTION = 24,
-    INIT_PROC = 25,
-    DUMP_MEMORY = 26,
-    EXIT_INSTRUCTION = 27,
-
-} instruction_t;
-
 typedef struct
 {
     uint32_t stream_size;

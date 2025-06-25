@@ -6,7 +6,7 @@
 
 #include "Include/memory_config.h"
 #include "Include/memory_instructions.h"
-#include "utils/Server/include/server_connection.h"
+#include "Include/Communication/memoryConnections.h"
 
 int main(int argc, char *argv[])
 {
@@ -52,7 +52,7 @@ int main(int argc, char *argv[])
 
     log_info(logger, "Servidor iniciado, esperando conexiones...");
 
-    while (handle_clients(logger, socket_servidor))
+    while (memory_handle_clients(logger, socket_servidor))
     {
         // Manejo de clientes
     }
