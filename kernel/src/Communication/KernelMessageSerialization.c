@@ -1,5 +1,6 @@
 // Aca se van a serializar los mensajes que va a enviar el Kernel
 #include "../Include/Communication/KernelMessagSerialization.h"
+#include <unistd.h>
 
 char *deserialize_send_IoName(int socket_conection)
 {
@@ -29,6 +30,9 @@ char *deserialize_send_IoName(int socket_conection)
 
 void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int socket_conexion)
 {
+    // Debug logging
+    printf("[DEBUG] Kernel enviando ASK_FOR_SPACE: op_code=%d (0x%x), process_size=%u\n", op_code, op_code, process_size);
+    
     t_buffer *buffer = malloc(sizeof(t_buffer));
 
     buffer->stream_size = sizeof(u_int32_t); // mensaje más su tamaño
@@ -53,12 +57,36 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
     memcpy(to_send + offset, &(paquete->buffer->stream_size), sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
-    memcpy(to_send + offset, paquete->buffer->stream, paquete->buffer->stream_size);
+    memcpy(to_send + offset, paquete->buffer->stream, buffer->stream_size);
+
+    // Debug: mostrar los primeros bytes que se envían
+    printf("[DEBUG] Kernel enviando bytes: ");
+    for (int i = 0; i < 16 && i < (buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t)); i++) {
+        printf("%02x ", ((unsigned char*)to_send)[i]);
+    }
+    printf("\n");
 
     if (send(socket_conexion, to_send, buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t), 0) == -1)
     {
+        printf("[DEBUG] Kernel error al enviar\n");
         return NULL;
     }
+
+    printf("[DEBUG] Kernel mensaje enviado exitosamente\n");
+    
+    // Verificar estado del socket
+    int error = 0;
+    socklen_t len = sizeof(error);
+    if (getsockopt(socket_conexion, SOL_SOCKET, SO_ERROR, &error, &len) == 0) {
+        printf("[DEBUG] Kernel socket status: %s\n", error == 0 ? "OK" : "ERROR");
+    } else {
+        printf("[DEBUG] Kernel error al verificar socket\n");
+    }
+    
+    // Pequeña pausa para asegurar transmisión
+    usleep(1000); // 1ms de pausa
+
+    printf("[DEBUG] Kernel esperando respuesta de memoria...\n");
 
     // free(nombre_io);
     free(to_send);

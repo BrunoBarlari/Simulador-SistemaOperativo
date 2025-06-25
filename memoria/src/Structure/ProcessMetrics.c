@@ -42,7 +42,7 @@ void read_process_metrics(const ProcessMetrics *metrics, t_log *logger)
 
     // Formato obligatorio según consigna:
     // "## PID: <PID> - Proceso Destruido - Métricas - Acc.T.Pág: <ATP>; Inst.Sol.: <Inst.Sol.>; SWAP: <SWAP>; Mem.Prin.: <Mem.Prin.>; Lec.Mem.: <Lec.Mem.>; Esc.Mem.: <Esc.Mem.>"
-    log_info(logger, "## PID: %u - Proceso Destruido - Métricas - Acc.T.Pag: %u; Inst.Sol.: %u; SWAP: %u; Mem.Prin.: %u; Lec.Mem.: %u; Esc.Mem.: %u",
+    log_info(logger, "## PID: %u - Proceso Destruido - Métricas - Acc.T.Pág: %u; Inst.Sol.: %u; SWAP: %u; Mem.Prin.: %u; Lec.Mem.: %u; Esc.Mem.: %u",
              metrics->pid,
              metrics->amount_page_table_accesses,
              metrics->amount_instructions_asked,
