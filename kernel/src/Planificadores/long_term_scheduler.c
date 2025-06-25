@@ -1,148 +1,207 @@
-#include "../Include/Planificadores/long_term_scheduler.h" // Cambiado de FIFO_LargoPlazo.h
+#include "../Include/Planificadores/long_term_scheduler.h"
 
-// Variables compartidas
-static bool global_memory_space_available;
-static sem_t sem_memory_space; // Semáforo para controlar el espacio de memoria disponible
-static sem_t sem_memory_free;  // Semáforo para controlar la liberación de memoria
+// ================================================================================
+// FUNCIONES AUXILIARES PRIVADAS
+// ================================================================================
+
+/**
+ * @brief Intenta admitir un proceso desde NEW usando algoritmo FIFO
+ * @param logger Logger para tracking de operaciones
+ * @return true si se admitió un proceso, false en caso contrario
+ */
+static bool try_admit_process_fifo_from_new(t_log *logger)
+{
+    t_pcb *process_to_check = peek_from_new_queue();
+    if (process_to_check == NULL)
+    {
+        return false;
+    }
+
+    log_debug(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i",
+              process_to_check->pid, process_to_check->size);
+
+    // Solicitar espacio en memoria
+    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+
+    // TODO: Implementar verificación real con memoria
+    bool memory_available = true; // get_global_memory_space();
+
+    if (memory_available)
+    {
+        t_pcb *process_to_admit = pop_from_new_queue();
+        log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d admitido. Moviendo a READY.",
+                  process_to_admit->pid);
+
+        transition_state(process_to_admit, READY, logger);
+        add_to_ready_queue(process_to_admit);
+
+        log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY.",
+                  process_to_admit->pid);
+        return true;
+    }
+    else
+    {
+        log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
+                 process_to_check->pid);
+        wait_sem_memory_free();
+        return false;
+    }
+}
+
+/**
+ * @brief Intenta admitir un proceso desde NEW usando algoritmo PMCP
+ * @param logger Logger para tracking de operaciones
+ * @return true si se admitió un proceso, false en caso contrario
+ */
+static bool try_admit_process_pmcp_from_new(t_log *logger)
+{
+    t_pcb *process_to_check = peek_smallest_process_from_new_queue();
+    if (process_to_check == NULL)
+    {
+        return false;
+    }
+
+    log_debug(logger, "LTS: PMCP (NEW) - Verificando proceso PID: %d con tamaño %i",
+              process_to_check->pid, process_to_check->size);
+
+    // Solicitar espacio en memoria
+    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+
+    // TODO: Implementar verificación real con memoria
+    bool memory_available = true; // get_global_memory_space();
+
+    if (memory_available)
+    {
+        t_pcb *process_to_admit = pop_smallest_process_from_new_queue();
+        log_info(logger, "LTS: PMCP (NEW) - Proceso PID: %d admitido. Moviendo a READY.",
+                 process_to_admit->pid);
+
+        transition_state(process_to_admit, READY, logger);
+        add_to_ready_queue(process_to_admit);
+
+        log_info(logger, "LTS: PMCP (NEW) - Proceso PID: %d movido a READY.",
+                 process_to_admit->pid);
+        return true;
+    }
+    else
+    {
+        log_info(logger, "LTS: PMCP (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
+                 process_to_check->pid);
+        wait_sem_memory_free();
+        return false;
+    }
+}
+
+/**
+ * @brief Procesa la cola NEW según el algoritmo configurado
+ * @param algoritmo_ingreso Algoritmo de admisión configurado
+ * @param logger Logger para tracking de operaciones
+ * @return true si se admitió un proceso, false en caso contrario
+ */
+static bool process_new_queue(const char *algoritmo_ingreso, t_log *logger)
+{
+    if (new_is_empty())
+    {
+        log_info(logger, "LTS: No hay elementos en NEW");
+        return false;
+    }
+
+    log_debug(logger, "LTS: Verificando cola NEW con algoritmo: %s.", algoritmo_ingreso);
+
+    if (strcmp(algoritmo_ingreso, "FIFO") == 0)
+    {
+        return try_admit_process_fifo_from_new(logger);
+    }
+    else if (strcmp(algoritmo_ingreso, "PMCP") == 0)
+    {
+        return try_admit_process_pmcp_from_new(logger);
+    }
+    else
+    {
+        log_error(logger, "LTS: Algoritmo de ingreso a READY desde NEW no reconocido: %s",
+                  algoritmo_ingreso);
+        return false;
+    }
+}
+
+/**
+ * @brief Procesa la cola SUSP_READY (pendiente de implementación)
+ * @param logger Logger para tracking de operaciones
+ * @return true si se procesó algo, false en caso contrario
+ */
+static bool process_suspended_ready_queue(t_log *logger)
+{
+    // TODO: Implementar lógica para SUSP_READY cuando esté disponible el MTS
+    log_debug(logger, "LTS: Cola SUSP_READY no vacía - procesamiento pendiente (MTS)");
+    return false;
+}
+
+/**
+ * @brief Realiza un ciclo de admisión de procesos
+ * @param config Configuración del kernel
+ * @param logger Logger para tracking de operaciones
+ * @return true si se admitió al menos un proceso, false en caso contrario
+ */
+static bool perform_admission_cycle(t_kernel_config *config, t_log *logger)
+{
+    bool admitted_process = false;
+
+    // Prioridad 1: Procesar SUSP_READY si no está vacía
+    if (!susp_ready_is_empty())
+    {
+        admitted_process = process_suspended_ready_queue(logger);
+    }
+    else
+    {
+        // Prioridad 2: Procesar NEW si no está vacía
+        admitted_process = process_new_queue(config->ALGORITMO_INGRESO_A_READY, logger);
+    }
+
+    return admitted_process;
+}
+
+// ================================================================================
+// FUNCIÓN PRINCIPAL DEL PLANIFICADOR DE LARGO PLAZO
+// ================================================================================
 
 void *long_term_scheduler_loop(void *void_args)
 {
-    lts_args_t *actual_args = (lts_args_t *)void_args;
-    t_log *logger = actual_args->logger;
-    t_kernel_config *config = actual_args->kernel_config;
-    char *algoritmo_ingreso_a_ready = config->ALGORITMO_INGRESO_A_READY; // Aunque ahora solo usaremos FIFO para NEW
+    lts_args_t *args = (lts_args_t *)void_args;
+    t_log *logger = args->logger;
+    t_kernel_config *config = args->kernel_config;
 
     log_info(logger, "LTS: Hilo iniciado. Esperando señal (Enter) para comenzar la planificación...");
-    sem_wait(actual_args->sem_lts_can_start); // Espera la señal del Enter
+
+    // Esperar señal de inicio
+    sem_wait(args->sem_lts_can_start);
     log_info(logger, "LTS: Señal de inicio recibida. Iniciando planificación de Largo Plazo.");
 
-    while (*(actual_args->kernel_running_flag))
+    // Bucle principal del planificador
+    while (*(args->kernel_running_flag))
     {
+        // Esperar activación del planificador
+        trigger_lts_wait();
 
-        trigger_lts_wait(); // Espera una señal para actuar
-
-        if (!(*(actual_args->kernel_running_flag)))
-        { // Doble chequeo por si el flag cambió mientras esperaba
+        // Verificar si el kernel sigue ejecutándose
+        if (!(*(args->kernel_running_flag)))
+        {
             log_info(logger, "LTS: kernel_running_flag es false después de sem_wait. Finalizando.");
             break;
         }
-        log_info(logger, "LTS: Activación recibida. Intentando admitir procesos desde NEW...");
 
-        bool admitted_a_process_this_activation = false;
+        log_info(logger, "LTS: Activación recibida. Intentando admitir procesos...");
 
-        bool is_susp_ready_empty = susp_ready_is_empty();
+        // Realizar ciclo de admisión
+        bool admitted_process = perform_admission_cycle(config, logger);
 
-        if (!is_susp_ready_empty)
+        // Si se admitió un proceso, reactivar el LTS para posible admisión adicional
+        if (admitted_process)
         {
-            // hace algo suponemos que ejecuta el mts
-        }
-        else
-        {
-
-            bool is_new_empty = new_is_empty();
-
-            if (!is_new_empty)
-            {
-                log_debug(logger, "LTS: Verificando cola NEW con algoritmo: %s.", algoritmo_ingreso_a_ready);
-
-                if (strcmp(algoritmo_ingreso_a_ready, "FIFO") == 0)
-                {
-                    t_pcb *process_to_check_new = peek_from_new_queue();
-
-                    log_debug(logger, "LTS: FIFO (NEW) - Verificando proceso PID: %d con tamaño %i", process_to_check_new->pid, process_to_check_new->size);
-
-                    serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, get_mem_socket());
-                    wait_sem_memory_space();
-
-                    // TODO: FIAJRNOS QUE ESTO ANDE BIEN CON MEMORIA
-
-                    if (global_memory_space_available)
-                    {
-                        t_pcb *process_to_ready_new = (t_pcb *)pop_from_new_queue();
-                        log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d admitido. Moviendo a READY.", process_to_ready_new->pid);
-
-                        transition_state(process_to_ready_new, READY, logger);
-                        add_to_ready_queue(process_to_ready_new);
-
-                        log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY y sem_ready_process_count incrementado.", process_to_ready_new->pid);
-                        admitted_a_process_this_activation = true;
-                    }
-                    else
-                    {
-                        log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.", process_to_check_new->pid);
-                        wait_sem_memory_free();
-                    }
-                }
-                else if (strcmp(algoritmo_ingreso_a_ready, "PMCP") == 0)
-                {
-                    log_debug(logger, "LTS: PMCP (NEW) - Algoritmo seleccionado. Lógica de admisión pendiente de implementación detallada.");
-
-                    t_pcb *process_to_check_new = peek_smallest_process_from_new_queue();
-
-                    serialize_ask_for_space(process_to_check_new->size, ASK_FOR_SPACE, get_mem_socket());
-                    wait_sem_memory_space();
-
-                    if (global_memory_space_available)
-                    {
-                        t_pcb *process_to_ready_new = (t_pcb *)pop_smallest_process_from_new_queue();
-
-                        log_info(logger, "LTS: PMCP (NEW) - Proceso PID: %d admitido. Moviendo a READY.", process_to_ready_new->pid);
-
-                        transition_state(process_to_ready_new, READY, logger);
-                        add_to_ready_queue(process_to_ready_new);
-
-                        log_info(logger, "LTS: PMCP (NEW) - Proceso PID: %d movido a READY y sem_ready_process_count incrementado.", process_to_ready_new->pid);
-                        admitted_a_process_this_activation = true;
-                    }
-                    else
-                    {
-                        log_info(logger, "LTS: PMCP (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.", process_to_check_new->pid);
-                        wait_sem_memory_free();
-                    }
-                }
-                else
-                {
-                    log_error(logger, "LTS: Algoritmo de ingreso a READY desde NEW no reconocido: %s", algoritmo_ingreso_a_ready);
-                }
-            }
-            else
-            {
-                log_info(logger, "No hay elementos en NEW");
-            }
-
-            if (admitted_a_process_this_activation)
-            {
-                log_info(logger, "LTS: Proceso admitido desde NEW. Re-activando LTS para posible admisión adicional.");
-                trigger_lts_post();
-            }
+            log_info(logger, "LTS: Proceso admitido. Re-activando LTS para posible admisión adicional.");
+            trigger_lts_post();
         }
     }
 
     log_info(logger, "LTS: Hilo finalizando.");
     return NULL;
-}
-
-void post_sem_memory_space()
-{
-    sem_post(&sem_memory_space);
-}
-
-void wait_sem_memory_space()
-{
-    sem_wait(&sem_memory_space);
-}
-
-void wait_sem_memory_free()
-{
-    sem_wait(&sem_memory_free);
-}
-
-void post_sem_memory_free()
-{
-    sem_post(&sem_memory_free);
-}
-
-int set_global_memory_space(bool space_available)
-{
-    global_memory_space_available = space_available;
 }
