@@ -35,16 +35,22 @@ void memory_process_connections(void *args)
             break;
 
         case ASK_FOR_SPACE:
-            //deserialize
+            // deserialize usa ANSWER_SPACE para responder
 
         case SYS_DUMP_MEMORY:
-        //usar SYS_DUMP_MEMORY_OK o SYS_DUMP_MEMORY_BAD para el send
+            // usar SYS_DUMP_MEMORY_OK o SYS_DUMP_MEMORY_BAD para el send
 
         case SYS_EXIT:
-        //usar MEMORY_ENDED_PROCESS para el send
+            // usar MEMORY_ENDED_PROCESS para el send
 
         case INIT_PROC:
-        //crear las metricas y agregarlo a la lista y enviar un ok como rpta
+            // crear las metricas y agregarlo a la lista llamar una funcion que lo agregue en memoria efectivamente y enviar un ok como rpta
+
+        case SUSP_PROCESS:
+            // liberar su espacio en memoria, escribiendo en SWAP solamente la información necesaria
+
+        case DES_SUSP_PROCESS:
+            // En caso de que se cuente con el tamaño necesario, el módulo memoria deberá leer el contenido del archivo SWAP correspondiente al proceso a des-suspender, escribirlo en los marcos asignados, liberar el espacio en SWAP, actualizar las estructuras administrativas necesarias y, por último, enviar como respuesta un mensaje de ‘OK’.
 
         default:
 
