@@ -90,3 +90,17 @@ y compilar el proyecto en la máquina remota.
 
 [so-commons-library]: https://github.com/sisoputnfrba/so-commons-library
 [so-deploy]: https://github.com/sisoputnfrba/so-deploy
+
+# Para contar solo archivos .c
+find . -name "*.c" | xargs wc -l | tail -1
+
+# Para contar solo archivos .h  
+find . -name "*.h" | xargs wc -l | tail -1
+
+# Para obtener estadísticas por módulo
+find ./kernel -name "*.c" -o -name "*.h" | xargs wc -l | tail -1
+find ./cpu -name "*.c" -o -name "*.h" | xargs wc -l | tail -1
+find ./memoria -name "*.c" -o -name "*.h" | xargs wc -l | tail -1
+find ./io -name "*.c" -o -name "*.h" | xargs wc -l | tail -1
+find ./utils -name "*.c" -o -name "*.h" | xargs wc -l | tail -1
+
