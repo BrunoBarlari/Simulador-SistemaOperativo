@@ -1,6 +1,6 @@
 #include "../Include/Communication/memoryCommunicationProtocol.h"
 
-static void memory_process_connections(void *args)
+void memory_process_connections(void *args)
 {
     t_conexion_args *conexion_args = (t_conexion_args *)args;
     t_log *logger = conexion_args->logger;
@@ -42,6 +42,9 @@ static void memory_process_connections(void *args)
 
         case SYS_EXIT:
         //usar MEMORY_ENDED_PROCESS para el send
+
+        case INIT_PROC:
+        //crear las metricas y agregarlo a la lista y enviar un ok como rpta
 
         default:
 

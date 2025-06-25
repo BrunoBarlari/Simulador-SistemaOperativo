@@ -26,6 +26,7 @@ void init_process_metrics(ProcessMetrics *metrics, uint32_t pid)
  * @param metrics Puntero a la estructura ProcessMetrics a leer
  * @param logger Logger para registrar las métricas
  */
+
 void read_process_metrics(const ProcessMetrics *metrics, t_log *logger)
 {
     if (metrics == NULL)
@@ -134,22 +135,5 @@ int update_metric(ProcessMetrics *metrics, const char *metric_name, uint32_t inc
     return 0;
 }
 
-/**
- * Registra las métricas de un proceso activo para debugging (formato simplificado)
- * @param metrics Puntero a la estructura ProcessMetrics
- * @param logger Logger para registrar el resumen
- */
-void log_metrics_summary(const ProcessMetrics *metrics, t_log *logger)
-{
-    if (metrics == NULL || logger == NULL)
-        return;
 
-    log_debug(logger, "## PID: %u - Métricas actuales - Acc.T.Pag: %u; Inst.Sol.: %u; SWAP: %u; Mem.Prin.: %u; Lec.Mem.: %u; Esc.Mem.: %u",
-              metrics->pid,
-              metrics->amount_page_table_accesses,
-              metrics->amount_instructions_asked,
-              metrics->amount_swaped,
-              metrics->amount_principal_memory_used,
-              metrics->amount_read,
-              metrics->amount_written);
-}
+

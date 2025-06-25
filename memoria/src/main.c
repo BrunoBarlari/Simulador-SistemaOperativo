@@ -6,7 +6,7 @@
 
 #include "Include/memory_config.h"
 #include "Include/memory_instructions.h"
-#include "utils/Server/include/server_connection.h"
+#include "Include/Communication/memoryConnections.h"
 
 int main(int argc, char *argv[])
 {

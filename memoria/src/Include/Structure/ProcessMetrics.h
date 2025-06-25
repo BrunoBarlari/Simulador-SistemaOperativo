@@ -25,6 +25,6 @@ void init_process_metrics(ProcessMetrics *metrics, uint32_t pid);
 void read_process_metrics(const ProcessMetrics *metrics, t_log *logger);
 int32_t get_metric_by_name(const ProcessMetrics *metrics, const char *metric_name);
 int update_metric(ProcessMetrics *metrics, const char *metric_name, uint32_t increment);
-void log_metrics_summary(const ProcessMetrics *metrics, t_log *logger);
+
 
 #endif // PROCESS_METRICS_H
