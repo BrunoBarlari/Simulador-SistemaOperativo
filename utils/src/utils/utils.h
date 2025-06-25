@@ -55,6 +55,7 @@ typedef enum
     MEMORY_ENDED_PROCESS=27,
     IO_FINISHED_OK=28,
     IO_FINISHED_BAD=29,
+    
 
 
     //Instruction operations
@@ -68,6 +69,8 @@ typedef enum
     EXIT_INSTRUCTION = 47,
     // CPU operations
     INST_REQUEST = 48,
+    SUSP_PROCESS=49,
+    DES_SUSP_PROCESS=50,
 
     
     // Add other operation codes here as needed
