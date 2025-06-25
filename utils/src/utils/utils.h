@@ -67,6 +67,7 @@ typedef enum
     INIT_PROC = 45,
     DUMP_MEMORY = 46,
     EXIT_INSTRUCTION = 47,
+
     // CPU operations
     INST_REQUEST = 48,
     SUSP_PROCESS=49,
