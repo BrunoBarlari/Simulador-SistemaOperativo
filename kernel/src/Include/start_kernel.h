@@ -21,6 +21,8 @@
 #include "Include/Planificadores/short_term_scheduler.h"
 #include "Include/Planificadores/medium_term_scheduler.h"
 #include "Include/state_managment.h"
+#include "Include/Communication/cpu_connections_list.h"
+#include "Include/Communication/io_connections_list.h"
 
 // ================================================================================
 // VARIABLES GLOBALES PARA CONTROL DE HILOS Y SINCRONIZACIÓN

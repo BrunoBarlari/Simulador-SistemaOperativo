@@ -54,6 +54,12 @@ static void initialize_kernel_data_structures(t_log *logger)
     log_debug(logger, "Colas de estado y mutexes inicializados");
 }
 
+static void initialize_lists(t_log *logger){
+    init_ios_connected_list();
+    init_cpus_connected_list();
+    log_debug(logger, "Listas de CPU e I/O inicializadas");
+}
+
 /**
  * @brief Libera todos los recursos del kernel al finalizar
  * @param logger Logger para tracking de la limpieza
@@ -268,6 +274,7 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config,
 
     // 2. Inicializar estructuras globales: colas de estado y mutexes
     initialize_kernel_data_structures(logger);
+    initialize_lists(logger);
 
     // 3. Crear procesos iniciales
     if (create_initial_processes(logger, kernel_config, initial_pseudocode_file, initial_process_size) != EXIT_SUCCESS)
