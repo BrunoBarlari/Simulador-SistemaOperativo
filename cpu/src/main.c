@@ -9,7 +9,7 @@
 #include "Include/Communication/CpuConnections.h"
 #include "Include/Communication/CpuMessageSerialization.h"
 #include "Include/Instrucitions_process/cycle_process.h"
-
+#include "Include/cpu_main.h"
 
 
 int main(int argc, char *argv[])
@@ -18,6 +18,9 @@ int main(int argc, char *argv[])
     int socket_interrupt;
     int socket_memoria;
     int cpu_id = 1;
+
+
+
 
     // Creo el nombre del Log segun ID
     char *log_name = malloc(20 * sizeof(char));

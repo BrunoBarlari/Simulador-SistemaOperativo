@@ -23,7 +23,7 @@ typedef struct
 void init_cpus_connected_list(void); // Added declaration
 void manage_cpu_dispatch_connection(int cpu_id, int socket_dispatch);
 void manage_cpu_interrupt_connection(int cpu_id, int socket_interrupt);
-CPUs_conectadas_t *find_free_cpu(void);
+CPUs_conectadas_t *find_free_cpu(t_log *logger);
 
 // Consider adding a function to remove/cleanup CPU connections if needed
 
