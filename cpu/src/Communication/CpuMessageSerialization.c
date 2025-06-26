@@ -2,7 +2,7 @@
 #include "Include/Instrucitions_process/cycle_process.h"
 
 
-int deserialize_process(struct t_cycle_process *process_context)
+int deserialize_process(t_cycle_process *process_context)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     paquete->buffer = malloc(sizeof(t_buffer_V2));
@@ -56,7 +56,7 @@ int deserialize_process(struct t_cycle_process *process_context)
     return EXIT_SUCCESS;
 }
 
-int serialize_send_inst_request(struct t_cycle_process *process_context)
+int serialize_send_inst_request(t_cycle_process *process_context)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete) return EXIT_FAILURE;
@@ -96,7 +96,7 @@ int serialize_send_inst_request(struct t_cycle_process *process_context)
     return EXIT_SUCCESS;
 }
 
-int deserialize_mem_instruction(struct t_cycle_process *process_context) {
+int deserialize_mem_instruction(t_cycle_process *process_context) {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete) return EXIT_FAILURE;
     paquete->buffer = malloc(sizeof(t_buffer_V2));

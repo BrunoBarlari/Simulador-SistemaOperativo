@@ -3,7 +3,7 @@
 
 #include "utils/utils.h"
 
-struct t_cycle_process
+typedef struct
 {
     uint32_t PID;
     uint32_t PC;
@@ -12,7 +12,8 @@ struct t_cycle_process
     uint32_t socket_interrupt;
     t_log *logger;
     bool interrupt_received;
-};
+} t_cycle_process;
+
 
 extern sem_t sem_process_pid;
 extern sem_t sem_process_interrupt_received;

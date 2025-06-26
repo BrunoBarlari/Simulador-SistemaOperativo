@@ -111,10 +111,11 @@ void manage_cpu_interrupt_connection(int cpu_id, int socket_interrupt)
     list_add(cpus_connected_list, new_cpu_entry);
 }
 
-CPUs_conectadas_t *find_free_cpu()
+CPUs_conectadas_t *find_free_cpu(t_log *logger)
 {
     if (cpus_connected_list == NULL || list_is_empty(cpus_connected_list))
     { // Ensure list is initialized and not empty
+        log_error(logger, "find_free_cpu: La lista de CPUs conectadas no está inicializada o está vacía.");
         return NULL;
     }
     for (int i = 0; i < list_size(cpus_connected_list); i++)
@@ -122,8 +123,10 @@ CPUs_conectadas_t *find_free_cpu()
         CPUs_conectadas_t *cpu_entry = list_get(cpus_connected_list, i);
         if (cpu_entry->process_in_charge == NULL)
         {
+            log_debug(logger, "find_free_cpu: CPU libre encontrada con ID: %d", cpu_entry->dispatch_id);
             return cpu_entry; // CPU libre encontrada
         }
     }
+    log_error(logger, "find_free_cpu: No se encontró una CPU libre.");
     return NULL; // No se encontró CPU libre
 }
