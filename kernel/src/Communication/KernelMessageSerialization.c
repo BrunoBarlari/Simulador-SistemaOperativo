@@ -100,11 +100,14 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
 void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int socket_conexion)
 {
     t_buffer *buffer = malloc(sizeof(t_buffer));
-    if (buffer == NULL) return NULL;
+    if (buffer == NULL)
+        return NULL;
 
     buffer->stream_size = sizeof(uint32_t) + sizeof(uint32_t);
+    buffer->offset = 0; // Inicializar offset aunque no lo usemos
     buffer->stream = malloc(buffer->stream_size);
-    if (buffer->stream == NULL) {
+    if (buffer->stream == NULL)
+    {
         free(buffer);
         return NULL;
     }
@@ -116,7 +119,8 @@ void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int s
     memcpy(buffer->stream + offset, &pc, sizeof(uint32_t));
 
     t_message *paquete = malloc(sizeof(t_message));
-    if (paquete == NULL) {
+    if (paquete == NULL)
+    {
         free(buffer->stream);
         free(buffer);
         return NULL;
@@ -126,7 +130,8 @@ void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int s
     paquete->buffer = buffer;
 
     void *to_send = malloc(buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t));
-    if (to_send == NULL) {
+    if (to_send == NULL)
+    {
         free(buffer->stream);
         free(buffer);
         free(paquete);
@@ -158,7 +163,7 @@ void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int s
     free(buffer);
     free(paquete);
 
-    return 0;
+    return (void *)1; // Retornar algo diferente a NULL para indicar éxito
 }
 
 bool deserialize_recv_ask_for_space(int socket_conection)
@@ -228,29 +233,69 @@ void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion)
 
 t_process_recv *deserialize_process_recv(int socket_conection)
 {
-    t_process_recv *process;
-    char *pseudocode_name;
+    t_process_recv *process = malloc(sizeof(t_process_recv));
+    if (process == NULL)
+        return NULL;
+
     uint32_t pseudocode_name_size;
     uint32_t process_size;
 
     t_message *paquete = malloc(sizeof(t_message));
-    paquete->buffer = malloc(sizeof(t_buffer));
+    if (paquete == NULL)
+    {
+        free(process);
+        return NULL;
+    }
 
-    // Después ya podemos recibir el buffer. Primero su tamaño seguido del contenido
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (paquete->buffer == NULL)
+    {
+        free(process);
+        free(paquete);
+        return NULL;
+    }
+
+    // Recibir el tamaño del buffer
     recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (paquete->buffer->stream == NULL)
+    {
+        free(process);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    // Recibir el contenido del buffer
     recv(socket_conection, paquete->buffer->stream, paquete->buffer->stream_size, 0);
 
     void *stream = paquete->buffer->stream;
-    memcpy(&(pseudocode_name_size), stream, sizeof(uint32_t));
+
+    // Leer tamaño del nombre del pseudocódigo
+    memcpy(&pseudocode_name_size, stream, sizeof(uint32_t));
     stream += sizeof(uint32_t);
-    pseudocode_name = malloc(pseudocode_name_size);
-    memcpy(&(pseudocode_name), stream, pseudocode_name_size);
+
+    // Asignar memoria para el pseudocódigo en el struct
+    process->pseudocode = malloc(pseudocode_name_size + 1); // +1 para null terminator
+    if (process->pseudocode == NULL)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        free(process);
+        return NULL;
+    }
+
+    // Copiar el nombre del pseudocódigo directamente al struct
+    memcpy(process->pseudocode, stream, pseudocode_name_size);
+    process->pseudocode[pseudocode_name_size] = '\0'; // Asegurar null terminator
     stream += pseudocode_name_size;
-    memcpy(&(process_size), stream, sizeof(uint32_t));
+
+    // Leer el tamaño del proceso
+    memcpy(&process_size, stream, sizeof(uint32_t));
 
     process->process_size = process_size;
-    memcpy(process->pseudocode, pseudocode_name, pseudocode_name_size);
+    process->pid = 0; // Inicializar pid (será asignado por el kernel)
 
     free(paquete->buffer->stream);
     free(paquete->buffer);

@@ -8,7 +8,7 @@ sem_t sem_interrupt_attended;
 void * wait_interrupt(void* args)
 {
     // Recibe el contexto del proceso
-    struct t_cycle_process* process_context = (struct t_cycle_process*) args;
+    t_cycle_process* process_context = (t_cycle_process*) args;
     int PID_received;
     log_debug(process_context->logger, "Iniciando hilo de interrupciones...");
     // Esperar interrupciones en el socket

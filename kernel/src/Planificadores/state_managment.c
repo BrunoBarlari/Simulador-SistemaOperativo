@@ -30,6 +30,11 @@ static sem_t sem_lts_trigger;
 static sem_t sem_sts_trigger;
 static sem_t process_ended;
 
+// Variable global para controlar el espacio de memoria disponible
+static bool global_memory_space_available;
+static sem_t sem_memory_space; // Semáforo para controlar el espacio de memoria disponible
+static sem_t sem_memory_free;  // Semáforo para controlar la liberación de memoria
+
 // Mutexes para sincronización de colas
 pthread_mutex_t mutex_new;
 pthread_mutex_t mutex_ready;
@@ -717,4 +722,38 @@ void trigger_process_ended_wait()
 void trigger_process_ended_post()
 {
     sem_post(&process_ended);
+}
+
+// ================================================================================
+// FUNCIONES DE CONTROl DE ESPACIO DE MEMORIA
+// ================================================================================
+
+void post_sem_memory_space()
+{
+    sem_post(&sem_memory_space);
+}
+
+void wait_sem_memory_space()
+{
+    sem_wait(&sem_memory_space);
+}
+
+void wait_sem_memory_free()
+{
+    sem_wait(&sem_memory_free);
+}
+
+void post_sem_memory_free()
+{
+    sem_post(&sem_memory_free);
+}
+
+void set_global_memory_space(bool space_available)
+{
+    global_memory_space_available = space_available;
+}
+
+bool get_global_memory_space()
+{
+    return global_memory_space_available;
 }
