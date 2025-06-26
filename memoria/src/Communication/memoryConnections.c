@@ -30,5 +30,7 @@ int memory_handle_clients(t_log *logger, int socket_servidor)
         pthread_detach(thread);
         return 1;
     }
+    
+    return 0;
 }
 

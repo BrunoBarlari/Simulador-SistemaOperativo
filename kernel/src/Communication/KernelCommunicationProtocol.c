@@ -139,18 +139,48 @@ void process_kernel_connections(void *args)
       break;
 
     case ANSWER_SPACE:
+      // Memoria envía: [op_code_t: ANSWER_SPACE] + [bool: answer]
+      // El op_code ya fue leído en el bucle principal, pero memoria lo envía de nuevo
+      // Necesitamos leer el op_code que memoria envía y luego el bool
+      op_code_t received_op_code;
       bool hay_espacio;
-      recv(socket_conexion, &hay_espacio, sizeof(bool), 0);
+      
+      printf("[DEBUG] Kernel procesando ANSWER_SPACE - Iniciando recepción\n");
+      
+      // Leer el op_code que memoria envía (debe ser ANSWER_SPACE)
+      if (recv(socket_conexion, &received_op_code, sizeof(op_code_t), 0) <= 0) {
+          log_error(logger, "Error al recibir op_code de respuesta de memoria");
+          printf("[DEBUG] Kernel error: no se pudo recibir op_code de memoria\n");
+          return;
+      }
+      
+      printf("[DEBUG] Kernel recibió op_code de memoria: %d (0x%x)\n", received_op_code, received_op_code);
+      
+      // Leer el bool de respuesta
+      if (recv(socket_conexion, &hay_espacio, sizeof(bool), 0) <= 0) {
+          log_error(logger, "Error al recibir respuesta bool de memoria");
+          printf("[DEBUG] Kernel error: no se pudo recibir bool de memoria\n");
+          return;
+      }
+      
+      // Log para verificación
+      printf("[DEBUG] Kernel recibiendo respuesta: op_code=%d, hay_espacio=%s\n", 
+             received_op_code, hay_espacio ? "true" : "false");
+      
       if (hay_espacio)
       {
         set_global_memory_space(true);
+        log_info(logger, "[KERNEL] Respuesta de memoria: OK - Espacio disponible");
       }
       else
       {
         set_global_memory_space(false);
+        log_info(logger, "[KERNEL] Respuesta de memoria: NO OK - Sin espacio disponible");
       }
 
       post_sem_memory_space();
+      printf("[DEBUG] Kernel procesamiento de ANSWER_SPACE completado\n");
+      break;
 
     case SYS_IO:
       // io_nombre = deserializar el mensaje para que nos de el nombre del io y el tiempo (y capaz nos pueden mandar el proceso en si)
