@@ -23,7 +23,8 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
     // Solicitar espacio en memoria
     serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
 
-    // TODO: Implementar verificación real con memoria
+    // Esperar respuesta de memoria
+    wait_sem_memory_free();
     bool memory_available = get_global_memory_space();
 
     if (memory_available)
@@ -43,7 +44,6 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
     {
         log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
                  process_to_check->pid);
-        //wait_sem_memory_free();
         return false;
     }
 }
@@ -68,10 +68,11 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
     serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
 
     // TODO: Implementar verificación real con memoria
-    //wait_sem_memory_free();
-    //bool memory_available = get_global_memory_space();
-    
-    bool memory_available = true; // Simulación de respuesta de memoria, reemplazar con lógica real
+    wait_sem_memory_free();
+    bool memory_available = get_global_memory_space();
+
+    // Simulación de respuesta de memoria, reemplazar con lógica real
+    // bool memory_available = true;
 
     if (memory_available)
     {

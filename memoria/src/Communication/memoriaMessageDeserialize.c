@@ -41,7 +41,9 @@ uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op
 
     // Liberar memoria reservada
     free(stream);
-
+    
+    stream = NULL;
+    log_info("El tamano del proceso es: %u", process_size);
     return process_size;
 }
 

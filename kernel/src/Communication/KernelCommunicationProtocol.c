@@ -72,12 +72,11 @@ static void handle_answer_space(int socket_conexion, t_log *logger)
 
   printf("[DEBUG] Kernel procesando ANSWER_SPACE - Iniciando recepción\n");
 
-  // is_space_available = deserialize_recv_ask_for_space(socket_conexion);
+  is_space_available = deserialize_recv_ask_for_space(socket_conexion);
+  log_info(logger, " espacio disponible %s", is_space_available ? "true" : "false");
 
-  is_space_available = true; // Simulación de respuesta de memoria, reemplazar con lógica real
+//  is_space_available = true; // Simulación de respuesta de memoria, reemplazar con lógica real
 
-  printf("[DEBUG] Kernel recibiendo respuesta: is_space_available=%s\n",
-         is_space_available ? "true" : "false");
 
   if (is_space_available)
   {
@@ -91,6 +90,8 @@ static void handle_answer_space(int socket_conexion, t_log *logger)
   }
 
   printf("[DEBUG] Kernel procesamiento de ANSWER_SPACE completado\n");
+
+  post_sem_memory_free();
 }
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
