@@ -53,6 +53,7 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
     {
         log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
                  process_to_check->pid);
+        wait_sem_memory_space();
         return false;
     }
 }
@@ -109,6 +110,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
     {
         log_info(logger, "LTS: PMCP (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
                  process_to_check->pid);
+        wait_sem_memory_space();
         return false;
     }
 }
@@ -219,7 +221,7 @@ void *long_term_scheduler_loop(void *void_args)
         if (admitted_process)
         {
             log_info(logger, "LTS: Proceso admitido. Re-activando LTS para posible admisión adicional.");
-            trigger_lts_post();
+            //trigger_lts_post();
         }
     }
 
