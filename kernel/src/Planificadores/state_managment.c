@@ -147,15 +147,88 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     sem_init(&sem_sts_trigger, 0, 0);
     sem_init(&process_ended, 0, 0);
 
+    // Inicializar semáforos de control de memoria
+    sem_init(&sem_memory_space, 0, 0);
+    sem_init(&sem_memory_free, 0, 0);
+
     log_debug(logger, "Semaforos y listas creados correctamente");
 }
 
 void destroy_state_queues_and_mutexes(t_log *logger)
 {
-    // Aquí se destruirían las estructuras de datos y mutexes
-    // La liberación de PCBs debe manejarse antes de llamar esta función
+    // Destruir semáforos de memoria
+    sem_destroy(&sem_memory_space);
+    sem_destroy(&sem_memory_free);
 
-    log_debug(logger, "Kernel finalizado correctamente");
+    // Destruir semáforos de control
+    sem_destroy(&sem_lts_trigger);
+    sem_destroy(&sem_sts_trigger);
+    sem_destroy(&process_ended);
+
+    // Destruir semáforos de conteo
+    sem_destroy(&sem_new_process_count);
+    sem_destroy(&sem_ready_process_count);
+    sem_destroy(&sem_exec_process_count);
+    sem_destroy(&sem_blocked_process_count);
+    sem_destroy(&sem_susp_ready_process_count);
+    sem_destroy(&sem_susp_blocked_process_count);
+    sem_destroy(&sem_exit_process_count);
+
+    // Destruir mutexes
+    pthread_mutex_destroy(&mutex_new);
+    pthread_mutex_destroy(&mutex_ready);
+    pthread_mutex_destroy(&mutex_exec);
+    pthread_mutex_destroy(&mutex_blocked);
+    pthread_mutex_destroy(&mutex_susp_ready);
+    pthread_mutex_destroy(&mutex_susp_blocked);
+    pthread_mutex_destroy(&mutex_exit);
+    pthread_mutex_destroy(&mutex_pcb_list);
+
+    // Destruir colas (liberando memoria)
+    if (NEW_queue)
+    {
+        queue_destroy(NEW_queue);
+        NEW_queue = NULL;
+    }
+    if (READY_queue)
+    {
+        queue_destroy(READY_queue);
+        READY_queue = NULL;
+    }
+    if (EXEC_queue)
+    {
+        queue_destroy(EXEC_queue);
+        EXEC_queue = NULL;
+    }
+    if (BLOCKED_queue)
+    {
+        queue_destroy(BLOCKED_queue);
+        BLOCKED_queue = NULL;
+    }
+    if (SUSP_READY_queue)
+    {
+        queue_destroy(SUSP_READY_queue);
+        SUSP_READY_queue = NULL;
+    }
+    if (SUSP_BLOCKED_queue)
+    {
+        queue_destroy(SUSP_BLOCKED_queue);
+        SUSP_BLOCKED_queue = NULL;
+    }
+    if (EXIT_queue)
+    {
+        queue_destroy(EXIT_queue);
+        EXIT_queue = NULL;
+    }
+
+    // Destruir lista de PCBs
+    if (pcbs_list)
+    {
+        list_destroy(pcbs_list);
+        pcbs_list = NULL;
+    }
+
+    log_debug(logger, "Estructuras de estado, semáforos y mutexes destruidos correctamente");
 }
 
 // ================================================================================
