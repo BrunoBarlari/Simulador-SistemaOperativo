@@ -66,33 +66,6 @@ static void handle_sys_dump_memory_bad(int socket_conexion, t_log *logger)
   // transition_state(process, EXIT, logger);
 }
 
-static void handle_answer_space(int socket_conexion, t_log *logger)
-{
-  bool is_space_available;
-
-  printf("[DEBUG] Kernel procesando ANSWER_SPACE - Iniciando recepción\n");
-
-  is_space_available = deserialize_recv_ask_for_space(socket_conexion);
-  log_info(logger, " espacio disponible %s", is_space_available ? "true" : "false");
-
-//  is_space_available = true; // Simulación de respuesta de memoria, reemplazar con lógica real
-
-
-  if (is_space_available)
-  {
-    set_global_memory_space(true);
-    log_info(logger, "[KERNEL] Respuesta de memoria: OK - Espacio disponible");
-  }
-  else
-  {
-    set_global_memory_space(false);
-    log_info(logger, "[KERNEL] Respuesta de memoria: NO OK - Sin espacio disponible");
-  }
-
-  printf("[DEBUG] Kernel procesamiento de ANSWER_SPACE completado\n");
-
-  post_sem_memory_free();
-}
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
 {
@@ -194,10 +167,6 @@ static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
 
   case SYS_DUMP_MEMORY_BAD:
     handle_sys_dump_memory_bad(socket_conexion, logger);
-    break;
-
-  case ANSWER_SPACE:
-    handle_answer_space(socket_conexion, logger);
     break;
 
   case SYS_IO:

@@ -23,8 +23,17 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
     // Solicitar espacio en memoria
     serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
 
+    if (deserialize_recv_ask_for_space(get_mem_socket()))
+    {
+        set_global_memory_space(true);
+    }
+    else
+    {
+        set_global_memory_space(false);
+    }
+
     // Esperar respuesta de memoria
-    wait_sem_memory_free();
+
     bool memory_available = get_global_memory_space();
 
     if (memory_available)
@@ -67,8 +76,17 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
     // Solicitar espacio en memoria
     serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
 
+    if (deserialize_recv_ask_for_space(get_mem_socket()))
+    {
+        set_global_memory_space(true);
+    }
+    else
+    {
+        set_global_memory_space(false);
+    }
+
     // TODO: Implementar verificación real con memoria
-    wait_sem_memory_free();
+   
     bool memory_available = get_global_memory_space();
 
     // Simulación de respuesta de memoria, reemplazar con lógica real
