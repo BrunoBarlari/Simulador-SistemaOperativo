@@ -46,7 +46,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
   // t_pcb *process = obtain_process_by_id(process_recv->pid);
   // transition_state(process, BLOCKED, logger);
-  // trigger_sts_post();
+  post_sem_memory_space();
 }
 
 static void handle_sys_dump_memory_ok(int socket_conexion, t_log *logger)
@@ -161,14 +161,6 @@ static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
     handle_sys_dump_memory(socket_conexion, logger);
     break;
 
-  case SYS_DUMP_MEMORY_OK:
-    handle_sys_dump_memory_ok(socket_conexion, logger);
-    break;
-
-  case SYS_DUMP_MEMORY_BAD:
-    handle_sys_dump_memory_bad(socket_conexion, logger);
-    break;
-
   case SYS_IO:
     handle_sys_io(socket_conexion, logger);
     break;
@@ -183,10 +175,6 @@ static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
 
   case SYS_EXIT:
     handle_sys_exit(socket_conexion, mem_socket, logger);
-    break;
-
-  case MEMORY_ENDED_PROCESS:
-    handle_memory_ended_process(socket_conexion, logger);
     break;
 
   default:

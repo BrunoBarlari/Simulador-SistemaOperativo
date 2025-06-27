@@ -124,6 +124,7 @@ void handle_ask_for_space(int socket_connection, t_log* logger) {
         }
     }
     
+    
     bool response = (available_frames >= required_frames);
     
     log_info(logger, "[MEMORIA] Procesando solicitud: page_size=%u, required_frames=%u, available_frames=%u", 
