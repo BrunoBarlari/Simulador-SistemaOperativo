@@ -1,233 +1,250 @@
 #include "../Include/Communication/KernelCommunicationProtocol.h"
+#include "../Include/Communication/KernelSignalHandler.h"
 
-static volatile sig_atomic_t exit_request_received = 0;
+// ================================================================================
+// FUNCIONES AUXILIARES PARA MANEJO DE HANDSHAKES
+// ================================================================================
 
-// --- Manejador de Señales interno ---
-static void signal_handler(int signum)
+static void handle_io_handshake(int socket_conexion, t_log *logger)
 {
-  exit_request_received = 1;
-  write(STDOUT_FILENO, "\nSeñal recibida, iniciando cierre...\n", 35); // Ejemplo usando write (más seguro) NO USAR LOG
+  char *name = deserialize_send_IoName(socket_conexion);
+  log_debug(logger, "Handshake de %s recibido", name);
+  add_io_device(&name, socket_conexion);
 }
 
-int setup_signal_handlers(t_log *logger)
+static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
 {
-  struct sigaction sa;
-
-  // Configurar la estructura sigaction
-  sa.sa_handler = signal_handler;
-  sa.sa_flags = 0;
-  sigemptyset(&sa.sa_mask);
-
-  // Registrar para SIGINT (Ctrl+C)
-  if (sigaction(SIGINT, &sa, NULL) == -1)
-  {
-    if (logger)
-    {
-      log_error(logger, "Error al registrar el manejador para SIGINT");
-    }
-    else
-    {
-      perror("Error sigaction(SIGINT)");
-    }
-    return -1;
-  }
-
-  // Registrar para SIGTERM (terminación estándar)
-  if (sigaction(SIGTERM, &sa, NULL) == -1)
-  {
-    if (logger)
-    {
-      log_error(logger, "Error al registrar el manejador para SIGTERM");
-    }
-    else
-    {
-      perror("Error sigaction(SIGTERM)");
-    }
-
-    return -1;
-  }
-
-  if (logger)
-  {
-    log_debug(logger, "Manejadores de señales SIGINT y SIGTERM registrados por el módulo signals.");
-  }
-
-  return 0;
+  int cpu_id_dispatch;
+  recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
+  log_debug(logger, "Dispatch conectado");
+  manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
 }
 
-void wait_for_exit_signal(void)
+static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
 {
-  while (!exit_request_received)
+  int cpu_id_interrupt;
+  recv(socket_conexion, &cpu_id_interrupt, sizeof(uint32_t), 0);
+  log_debug(logger, "Interrupt conectado");
+  manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
+}
+
+// ================================================================================
+// FUNCIONES AUXILIARES PARA MANEJO DE SYSCALLS
+// ================================================================================
+
+static void handle_sys_init_proc(int socket_conexion, t_kernel_config *config, t_log *logger)
+{
+  t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
+  log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid);
+  create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
+}
+
+static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
+{
+  // TODO: Implementar cuando se defina la estructura process_recv
+  // t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
+  // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
+  // t_pcb *process = obtain_process_by_id(process_recv->pid);
+  // transition_state(process, BLOCKED, logger);
+  // trigger_sts_post();
+}
+
+static void handle_sys_dump_memory_ok(int socket_conexion, t_log *logger)
+{
+  // TODO: Implementar cuando se defina la estructura
+  // t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
+  // t_pcb *process = obtain_process_by_id(process_recv->pid);
+  // transition_state(process, READY, logger);
+  // trigger_sts_post();
+}
+
+static void handle_sys_dump_memory_bad(int socket_conexion, t_log *logger)
+{
+  // TODO: Implementar cuando se defina la estructura
+  // t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
+  // t_pcb *process = obtain_process_by_id(process_recv->pid);
+  // transition_state(process, EXIT, logger);
+}
+
+static void handle_answer_space(int socket_conexion, t_log *logger)
+{
+  bool is_space_available;
+
+  printf("[DEBUG] Kernel procesando ANSWER_SPACE - Iniciando recepción\n");
+
+  // is_space_available = deserialize_recv_ask_for_space(socket_conexion);
+
+  is_space_available = true; // Simulación de respuesta de memoria, reemplazar con lógica real
+
+  printf("[DEBUG] Kernel recibiendo respuesta: is_space_available=%s\n",
+         is_space_available ? "true" : "false");
+
+  if (is_space_available)
   {
-    pause();
+    set_global_memory_space(true);
+    log_info(logger, "[KERNEL] Respuesta de memoria: OK - Espacio disponible");
+  }
+  else
+  {
+    set_global_memory_space(false);
+    log_info(logger, "[KERNEL] Respuesta de memoria: NO OK - Sin espacio disponible");
+  }
+
+  printf("[DEBUG] Kernel procesamiento de ANSWER_SPACE completado\n");
+}
+
+static void handle_sys_io(int socket_conexion, t_log *logger)
+{
+  // TODO: Implementar lógica de IO
+  // char *io_nombre = deserialize_io_request(socket_conexion);
+  // if (is_io_device_connected(io_nombre))
+  // {
+  //     // Enviar PID y tiempo al dispositivo IO
+  //     // transition_state(process, BLOCKED, logger);
+  // }
+  // else
+  // {
+  //     // transition_state(process, EXIT, logger);
+  // }
+  trigger_sts_post();
+}
+
+static void handle_io_finished_ok(int socket_conexion, t_log *logger)
+{
+  // TODO: Implementar cuando se definan las estructuras
+  // char *io_nombre = deserialize_io_response(socket_conexion);
+  // remove_first_process_from_io(io_nombre);
+  // if (io_has_waiting_processes(io_nombre))
+  // {
+  //     t_pcb *next_process = get_first_process_from_io(io_nombre);
+  //     // Enviar próximo proceso al IO
+  // }
+  trigger_sts_post();
+}
+
+static void handle_io_finished_bad(int socket_conexion, t_log *logger)
+{
+  // TODO: Implementar manejo de errores de IO
+  // Transicionar procesos afectados a EXIT
+}
+
+static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
+{
+  // TODO: Implementar cuando se defina la estructura
+  // t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
+  // log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
+  // serialize_send_process(process_recv->pid, process_recv->pc, SYS_EXIT, mem_socket);
+  // trigger_sts_post();
+}
+
+static void handle_memory_ended_process(int socket_conexion, t_log *logger)
+{
+  // TODO: Implementar cuando se definen las estructuras
+  // t_pcb *process_to_destroy = deserialize_ended_process(socket_conexion);
+  // destroy_pcb(process_to_destroy, logger);
+  // print_pcb_metrics(process_to_destroy, logger);
+  // post_sem_memory_free();
+}
+
+// ================================================================================
+// FUNCIÓN PRINCIPAL DE PROCESAMIENTO DE CONEXIONES
+// ================================================================================
+
+static bool receive_op_code(int socket_conexion, op_code_t *op_code, t_log *logger)
+{
+  if (recv(socket_conexion, op_code, sizeof(op_code_t), 0) == 0)
+  {
+    log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
+    return false;
+  }
+  return true;
+}
+
+static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
+                                      t_kernel_config *config, t_log *logger)
+{
+  int mem_socket = get_mem_socket();
+
+  switch (op_code)
+  {
+  case HANDSHAKEIO:
+    handle_io_handshake(socket_conexion, logger);
+    break;
+
+  case HANDSHAKEDISPATCH:
+    handle_cpu_dispatch_handshake(socket_conexion, logger);
+    break;
+
+  case HANDSHAKEINTERRUPT:
+    handle_cpu_interrupt_handshake(socket_conexion, logger);
+    break;
+
+  case SYS_INIT_PROC:
+    handle_sys_init_proc(socket_conexion, config, logger);
+    break;
+
+  case SYS_DUMP_MEMORY:
+    handle_sys_dump_memory(socket_conexion, logger);
+    break;
+
+  case SYS_DUMP_MEMORY_OK:
+    handle_sys_dump_memory_ok(socket_conexion, logger);
+    break;
+
+  case SYS_DUMP_MEMORY_BAD:
+    handle_sys_dump_memory_bad(socket_conexion, logger);
+    break;
+
+  case ANSWER_SPACE:
+    handle_answer_space(socket_conexion, logger);
+    break;
+
+  case SYS_IO:
+    handle_sys_io(socket_conexion, logger);
+    break;
+
+  case IO_FINISHED_OK:
+    handle_io_finished_ok(socket_conexion, logger);
+    break;
+
+  case IO_FINISHED_BAD:
+    handle_io_finished_bad(socket_conexion, logger);
+    break;
+
+  case SYS_EXIT:
+    handle_sys_exit(socket_conexion, mem_socket, logger);
+    break;
+
+  case MEMORY_ENDED_PROCESS:
+    handle_memory_ended_process(socket_conexion, logger);
+    break;
+
+  default:
+    log_error(logger, "Error: op_code no reconocido (%d)", op_code);
+    break;
   }
 }
 
 void process_kernel_connections(void *args)
 {
-  int mem_socket = get_mem_socket();
-  int socket_cpu_dispatch = get_cpu_dispatch_socket();
-  int socket_cpu_interrupt = get_cpu_interrupt_socket();
-  int socket_io = get_io_socket();
-  t_kernel_config *config;
-
   t_conexion_args *conexion_args = (t_conexion_args *)args;
   t_log *logger = conexion_args->logger;
   int socket_conexion = conexion_args->socket_conexion;
+  t_kernel_config *config = NULL; // TODO: Obtener config de args si es necesario
+
   free(conexion_args);
 
   op_code_t op_code;
 
-  while (socket_conexion != -1)
+  while (socket_conexion != -1 && !is_exit_requested())
   {
-    if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
+    if (!receive_op_code(socket_conexion, &op_code, logger))
     {
-      log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
-      return;
+      break;
     }
 
-    switch (op_code)
-    {
-    case HANDSHAKEIO:
-      char *name = deserialize_send_IoName(socket_conexion);
-      log_debug(logger, "Handshake de %s recibido", name);
-      add_io_device(&name, socket_conexion);
-      break;
-
-    case HANDSHAKEDISPATCH:
-      int cpu_id_dispatch; // TODO: CHECKEAR ESTO
-      recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
-      log_debug(logger, "Dispatch conectado");
-      manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
-      break;
-
-    case HANDSHAKEINTERRUPT:
-      int cpu_id_interrupt;
-      recv(socket_conexion, &cpu_id_interrupt, sizeof(uint32_t), 0);
-      log_debug(logger, "Interrupt conectado");
-      manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
-      break;
-
-    case SYS_INIT_PROC:
-      t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-      log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid); // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
-      create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
-      // no activamos el sts porque dice que no implica un cambio de estado y sigue ejecutando el proceso
-      break;
-
-    case SYS_DUMP_MEMORY:
-      // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
-      // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
-      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
-      // transition_state(process, BLOCKED, logger);
-      // trigger_sts_post();
-      // wait hasta que memoria nos responda
-
-      break;
-
-    case SYS_DUMP_MEMORY_OK:
-      // pedirle a memoria que nos mande el pid del proceso que solicitó la syscall
-      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
-      // transition_state(process, READY, logger);
-      // trigger_sts_post();
-      break;
-
-    case SYS_DUMP_MEMORY_BAD:
-      // pedirle a memoria que nos mande el pid del proceso que solicitó la syscall
-      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
-      // transition_state(process, EXIT, logger);
-      break;
-
-    case ANSWER_SPACE:
-      // Memoria envía: [op_code_t: ANSWER_SPACE] + [bool: answer]
-      // El op_code ya fue leído en el bucle principal, pero memoria lo envía de nuevo
-      // Necesitamos leer el op_code que memoria envía y luego el bool
-      op_code_t received_op_code;
-      bool hay_espacio;
-      
-      printf("[DEBUG] Kernel procesando ANSWER_SPACE - Iniciando recepción\n");
-      
-      // Leer el op_code que memoria envía (debe ser ANSWER_SPACE)
-      if (recv(socket_conexion, &received_op_code, sizeof(op_code_t), 0) <= 0) {
-          log_error(logger, "Error al recibir op_code de respuesta de memoria");
-          printf("[DEBUG] Kernel error: no se pudo recibir op_code de memoria\n");
-          return;
-      }
-      
-      printf("[DEBUG] Kernel recibió op_code de memoria: %d (0x%x)\n", received_op_code, received_op_code);
-      
-      // Leer el bool de respuesta
-      if (recv(socket_conexion, &hay_espacio, sizeof(bool), 0) <= 0) {
-          log_error(logger, "Error al recibir respuesta bool de memoria");
-          printf("[DEBUG] Kernel error: no se pudo recibir bool de memoria\n");
-          return;
-      }
-      
-      // Log para verificación
-      printf("[DEBUG] Kernel recibiendo respuesta: op_code=%d, hay_espacio=%s\n", 
-             received_op_code, hay_espacio ? "true" : "false");
-      
-      if (hay_espacio)
-      {
-        set_global_memory_space(true);
-        log_info(logger, "[KERNEL] Respuesta de memoria: OK - Espacio disponible");
-      }
-      else
-      {
-        set_global_memory_space(false);
-        log_info(logger, "[KERNEL] Respuesta de memoria: NO OK - Sin espacio disponible");
-      }
-
-      post_sem_memory_space();
-      printf("[DEBUG] Kernel procesamiento de ANSWER_SPACE completado\n");
-      break;
-
-    case SYS_IO:
-      // io_nombre = deserializar el mensaje para que nos de el nombre del io y el tiempo (y capaz nos pueden mandar el proceso en si)
-
-      /*     if (is_io_device_connected(io_nombre))
-            {
-              // le mando a ese IO el PID y el tiempo
-              transicionar al estado blocked;
-            }
-            else
-            {
-               transicionar al estado exit;
-            }
-      */
-      // se bloquea el proceso
-      trigger_sts_post();
-
-    case IO_FINISHED_OK:
-      // recibir el nombre de dicha IO
-      /* remove_first_process_from_io(io_nombre);
-       io_has_waiting_processes(io_nombre);
-       t_pcb *process = get_first_process_from_io(io_nombre);
-       // send(el proximo proceso al io)
-     */
-      trigger_sts_post();
-    case IO_FINISHED_BAD:
-      // paso el proceso que estaba aca a exit y si hay procesos encolados y no hay mas instancias disponibles los paso a exit tmb
-
-    case SYS_EXIT:
-      // recibir el pid por parte de cpu, no hacer el pop
-      // t_pcb *process_recv = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
-      // trigger_sts_post();
-      // log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
-      // serialize_send_process(process_recv->pid, process_recv->pc, SYS_EXIT, mem_socket);
-      break;
-
-    case MEMORY_ENDED_PROCESS:
-      // que memoria nos devuelva el pcb que tenemos que destruir
-      // destroy_pcb(process_to_destroy, logger);
-      // print_pcb_metrics(process_to_destroy, logger);
-      // // trigger_lts_post(); creo que no hace falta
-      // post_sem_memory_free();
-      break;
-
-    default:
-      log_error(logger, "Error: op_code no reconocido");
-      break;
-    }
+    process_message_by_opcode(op_code, socket_conexion, config, logger);
   }
+
+  log_debug(logger, "Finalizando procesamiento de conexiones");
 }
