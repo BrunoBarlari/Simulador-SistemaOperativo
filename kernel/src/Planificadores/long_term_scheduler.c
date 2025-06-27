@@ -86,7 +86,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
     }
 
     // TODO: Implementar verificación real con memoria
-   
+
     bool memory_available = get_global_memory_space();
 
     // Simulación de respuesta de memoria, reemplazar con lógica real

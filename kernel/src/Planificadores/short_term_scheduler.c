@@ -20,10 +20,11 @@ static void execute_process_fifo(t_log *logger)
     transition_state(process_to_execute, EXEC, logger);
     // TODO: semaforo que espera a que se libere alguna cpu en caso de que estén todas ocupadas (ver bien cuando va [proceso bloqueado o terminado])
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
-    log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+    log_debug(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
 
     serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch); // No hay ninguna cpu conectada por lo que le pasa un NULL y tira exception
-    log_debug(logger, "El proceso ID: %d está volvió de cpu y hago algo", process_to_execute->pid);
+    log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+   
 }
 
 /**
