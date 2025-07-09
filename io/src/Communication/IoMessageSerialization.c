@@ -2,6 +2,7 @@
 #include <string.h>
 #include <sys/socket.h>
 
+
 void *serialize_send_IoName(t_log *logger, char *nombre_io, op_code_t op_code, int socket_conexion)
 {
     t_buffer *buffer = malloc(sizeof(t_buffer));
@@ -88,6 +89,71 @@ char *buffer_read_string(t_buffer *buffer, uint32_t *length)
     return name;
 }
 
+io_received_t *deserialize_io_time(int socket_conexion)
+{
+    io_received_t *io_time = malloc(sizeof(io_received_t));
+    if (io_time == NULL)
+        return NULL;
+
+    t_IoMessage *paquete = malloc(sizeof(t_IoMessage));
+    if (paquete == NULL)
+    {
+        free(io_time);
+        return NULL;
+    }
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (paquete->buffer == NULL)
+    {
+        free(io_time);
+        free(paquete);
+        return NULL;
+    }
+
+    // Recibir el tamaño del buffer
+    if (recv(socket_conexion, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) <= 0)
+    {
+        free(io_time);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (paquete->buffer->stream == NULL)
+    {
+        free(io_time);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    // Recibir el contenido del buffer
+    if (recv(socket_conexion, paquete->buffer->stream, paquete->buffer->stream_size, 0) <= 0)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        free(io_time);
+        return NULL;
+    }
+
+    void *stream = paquete->buffer->stream;
+
+    // Deserializar time (primer parámetro)
+    memcpy(&(io_time->time), stream, sizeof(uint32_t));
+    stream += sizeof(uint32_t);
+
+    // Deserializar pid (segundo parámetro)
+    memcpy(&(io_time->process->pid), stream, sizeof(uint32_t));
+
+    // Liberar memoria del paquete
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return io_time;
+}
 
 
 

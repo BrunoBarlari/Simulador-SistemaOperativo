@@ -90,7 +90,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
       if (socket != -1)
       {
         change_process_executing_by_socket(io_nombre, socket, process);
-        serialize_io_time(time, IO_MODULE, socket);
+        serialize_io_time(time,process->pid ,IO_MODULE, socket);
       }
       else
       {
@@ -114,7 +114,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     process_io_t *next_process = get_first_process_from_io(io_nombre); 
     change_process_executing_by_socket(io_nombre, socket_conexion, next_process->pcb);
     remove_first_process_from_io(io_nombre);
-    serialize_io_time(next_process->time, IO_MODULE, socket_conexion);
+    serialize_io_time(next_process->time,next_process->pcb->pid, IO_MODULE, socket_conexion);
   }
   else
   {

@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <signal.h>
 #include "../../../../utils/src/utils/utils.h" // Include utils.h for the shared op_code_t enum
-#include "Include/process_structure.h"
+#include "../process_structure.h"
 #include <commons/collections/list.h> // Changed from queue.h to list.h
 
 typedef struct

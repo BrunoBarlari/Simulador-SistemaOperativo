@@ -46,6 +46,14 @@ void add_io_device(char *nombre, int socket)
     new_io_device->process_in_charge = NULL;
 
     list_add(ios_connected_list, new_io_device);
+
+    if (io_has_waiting_processes(nombre))
+    {
+    process_io_t *next_process = get_first_process_from_io(nombre); 
+    change_process_executing_by_socket(nombre, socket, next_process->pcb);
+    remove_first_process_from_io(nombre);
+    serialize_io_time(next_process->time,next_process->pcb->pid, IO_MODULE, socket);
+    }
 }
 
 // Remove first element from processes list

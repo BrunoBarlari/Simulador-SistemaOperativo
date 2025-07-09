@@ -8,7 +8,7 @@ char *deserialize_send_IoName(int socket_conection)
     uint32_t name_size;
 
     t_message *paquete = malloc(sizeof(t_message));
-    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer = malloc(sizeof(t_buffer1));
 
     // Después ya podemos recibir el buffer. Primero su tamaño seguido del contenido
     recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
@@ -33,7 +33,7 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
     // Debug logging
     printf("[DEBUG] Kernel enviando ASK_FOR_SPACE: op_code=%d (0x%x), process_size=%u\n", op_code, op_code, process_size);
 
-    t_buffer *buffer = malloc(sizeof(t_buffer));
+    t_buffer1 *buffer = malloc(sizeof(t_buffer1));
 
     buffer->stream_size = sizeof(u_int32_t); // mensaje más su tamaño
     buffer->offset = 0;
@@ -103,7 +103,7 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
 
 void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int socket_conexion)
 {
-    t_buffer *buffer = malloc(sizeof(t_buffer));
+    t_buffer1 *buffer = malloc(sizeof(t_buffer1));
     if (buffer == NULL)
         return NULL;
 
@@ -174,7 +174,7 @@ bool deserialize_recv_ask_for_space(int socket_conection)
 {
     bool answer;
     t_message *paquete = malloc(sizeof(t_message));
-    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer = malloc(sizeof(t_buffer1));
 
     // Después ya podemos recibir el buffer. Primero su tamaño seguido del contenido
     recv(socket_conection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
@@ -191,15 +191,18 @@ bool deserialize_recv_ask_for_space(int socket_conection)
     return answer;
 }
 
-void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion)
+void *serialize_io_time(uint32_t time, uint32_t pid, op_code_t op_code, int socket_conexion)
 {
-    t_buffer *buffer = malloc(sizeof(t_buffer));
+    t_buffer1 *buffer = malloc(sizeof(t_buffer1));
 
-    buffer->stream_size = sizeof(u_int32_t); // mensaje más su tamaño
+    buffer->stream_size = sizeof(uint32_t) + sizeof(uint32_t); // time + pid
     buffer->offset = 0;
     buffer->stream = malloc(buffer->stream_size);
 
-    memcpy(buffer->stream + buffer->offset, &time, sizeof(u_int32_t));
+    uint32_t offset = 0;
+    memcpy(buffer->stream + offset, &time, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(buffer->stream + offset, &pid, sizeof(uint32_t));
 
     // Empaquetar el buffer en un paquete
 
@@ -209,7 +212,7 @@ void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion)
     paquete->buffer = buffer;
 
     void *to_send = malloc(buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t));
-    uint32_t offset = 0;
+    offset = 0;
 
     memcpy(to_send + offset, &(paquete->op_code), sizeof(op_code_t));
     offset += sizeof(op_code_t);
@@ -217,7 +220,7 @@ void *serialize_io_time(uint32_t time, op_code_t op_code, int socket_conexion)
     memcpy(to_send + offset, &(paquete->buffer->stream_size), sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
-    memcpy(to_send + offset, paquete->buffer->stream, paquete->buffer->stream_size);
+    memcpy(to_send + offset, paquete->buffer->stream, buffer->stream_size);
 
     if (send(socket_conexion, to_send, buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t), 0) == -1)
     {
@@ -251,7 +254,7 @@ t_process_recv *deserialize_process_recv(int socket_conection)
         return NULL;
     }
 
-    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer = malloc(sizeof(t_buffer1));
     if (paquete->buffer == NULL)
     {
         free(process);
@@ -324,7 +327,7 @@ io_received_t *deserialize_io_request(socket_conexion)
         return NULL;
     }
 
-    paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer = malloc(sizeof(t_buffer1));
     if (paquete->buffer == NULL)
     {
         free(io);
@@ -387,4 +390,68 @@ io_received_t *deserialize_io_request(socket_conexion)
     return io;
 }
 
+// io_received_t *deserialize_io_time(int socket_conexion)
+// {
+//     io_received_t *io_time = malloc(sizeof(io_received_t));
+//     if (io_time == NULL)
+//         return NULL;
 
+//     t_message *paquete = malloc(sizeof(t_message));
+//     if (paquete == NULL)
+//     {
+//         free(io_time);
+//         return NULL;
+//     }
+
+//     paquete->buffer = malloc(sizeof(t_buffer1));
+//     if (paquete->buffer == NULL)
+//     {
+//         free(io_time);
+//         free(paquete);
+//         return NULL;
+//     }
+
+//     // Recibir el tamaño del buffer
+//     if (recv(socket_conexion, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) <= 0)
+//     {
+//         free(io_time);
+//         free(paquete->buffer);
+//         free(paquete);
+//         return NULL;
+//     }
+
+//     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+//     if (paquete->buffer->stream == NULL)
+//     {
+//         free(io_time);
+//         free(paquete->buffer);
+//         free(paquete);
+//         return NULL;
+//     }
+
+//     // Recibir el contenido del buffer
+//     if (recv(socket_conexion, paquete->buffer->stream, paquete->buffer->stream_size, 0) <= 0)
+//     {
+//         free(paquete->buffer->stream);
+//         free(paquete->buffer);
+//         free(paquete);
+//         free(io_time);
+//         return NULL;
+//     }
+
+//     void *stream = paquete->buffer->stream;
+
+//     // Deserializar time (primer parámetro)
+//     memcpy(&(io_time->time), stream, sizeof(uint32_t));
+//     stream += sizeof(uint32_t);
+
+//     // Deserializar pid (segundo parámetro)
+//     memcpy(&(io_time->process->pid), stream, sizeof(uint32_t));
+
+//     // Liberar memoria del paquete
+//     free(paquete->buffer->stream);
+//     free(paquete->buffer);
+//     free(paquete);
+
+//     return io_time;
+// }
