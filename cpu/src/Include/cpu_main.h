@@ -14,7 +14,17 @@ typedef struct
     bool interrupt_received;
 } t_cycle_process;
 
+typedef struct
+{
+    uint32_t page_size;          // Tamaño de página
+    uint32_t entries_per_table;  // Cantidad de entradas por tabla
+    uint32_t levels_of_tables;   // Cantidad de niveles de tablas
+} t_mem_params;
 
+// Declaro t_mem_params como variable global
+extern t_mem_params *mem_params;
+
+// Semáforos para sincronización
 extern sem_t sem_process_pid;
 extern sem_t sem_process_interrupt_received;
 extern sem_t sem_interrupt_attended;

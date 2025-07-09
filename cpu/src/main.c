@@ -11,16 +11,15 @@
 #include "Include/Instrucitions_process/cycle_process.h"
 #include "Include/cpu_main.h"
 
+t_mem_params *mem_params;
+
 
 int main(int argc, char *argv[])
 {
     int socket_dispatch;
     int socket_interrupt;
     int socket_memoria;
-    int cpu_id = 1;
-
-
-
+    int cpu_id = 1; // ID de la CPU, se puede modificar según sea necesario
 
     // Creo el nombre del Log segun ID
     char *log_name = malloc(20 * sizeof(char));
@@ -81,20 +80,6 @@ int main(int argc, char *argv[])
     op_code_t hand_shake_interrupt = HANDSHAKEINTERRUPT;
     op_code_t hand_shake_memoria = HANDSHAKEMEMORIA;
 
-    send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
-    send(socket_dispatch, &cpu_id, sizeof(uint32_t), 0);
-    log_debug(logger, "HandShake de dispatch e ID enviados");
-
-    // Handshake para interrupt
-    send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
-    send(socket_interrupt, &cpu_id, sizeof(uint32_t), 0);
-    log_debug(logger, "HandShake de interrupt e ID enviados");
-    send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
-    log_debug(logger, "HandShake a memoria enviado");
-
-    // Aquí va el resto del código de ejecución de la CPU
-    
-
     // Creo la variable para el proceso
     t_cycle_process * process_context;
     
@@ -108,6 +93,30 @@ int main(int argc, char *argv[])
     process_context->PC = 0;
     process_context->logger = logger;
     process_context->interrupt_received = false;
+
+
+    send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
+    send(socket_dispatch, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de dispatch e ID enviados");
+
+    // Handshake para interrupt
+    send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
+    send(socket_interrupt, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de interrupt e ID enviados");
+
+
+    // Handshake para memoria
+    mem_params = malloc(sizeof(t_mem_params));
+    send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
+    if(deserialize_mem_params(process_context, mem_params) != EXIT_SUCCESS)
+    {
+        log_error(logger, "Error al deserializar los parámetros de memoria");
+        free(mem_params);
+        destruir_configuracion_cpu(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+    log_debug(logger, "HandShake a memoria enviado");
 
     // Inicializo los semáforos
     sem_init(&sem_interrupt_attended, 0, 0);
