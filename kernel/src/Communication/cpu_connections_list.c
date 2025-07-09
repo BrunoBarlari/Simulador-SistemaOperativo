@@ -15,6 +15,17 @@ void init_cpus_connected_list()
     }
 }
 
+void liberar_process_in_charge_por_socket_dispatch(int socket_dispatch) {
+    if (cpus_connected_list == NULL) return;
+    for (int i = 0; i < list_size(cpus_connected_list); i++) {
+        CPUs_conectadas_t *cpu_entry = list_get(cpus_connected_list, i);
+        if (cpu_entry->socket_dispatch == socket_dispatch) {
+            cpu_entry->process_in_charge = NULL;
+            return;
+        }
+    }
+}
+
 void manage_cpu_dispatch_connection(int cpu_id, int socket_dispatch)
 {
     if (cpus_connected_list == NULL)
@@ -61,6 +72,7 @@ void manage_cpu_dispatch_connection(int cpu_id, int socket_dispatch)
     new_cpu_entry->process_in_charge = NULL;
 
     list_add(cpus_connected_list, new_cpu_entry);
+    post_free_cpus();
 }
 
 void manage_cpu_interrupt_connection(int cpu_id, int socket_interrupt)

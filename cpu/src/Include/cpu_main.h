@@ -12,6 +12,7 @@ typedef struct
     uint32_t socket_interrupt;
     t_log *logger;
     bool interrupt_received;
+    bool exit;
 } t_cycle_process;
 
 typedef struct
@@ -25,8 +26,8 @@ typedef struct
 extern t_mem_params *mem_params;
 
 // Declaro variables TLB como variables globales
-extern tlb_algoritmo_t tlb_algorithm;
-extern int tlb_max_entries;
+// extern tlb_algoritmo_t tlb_algorithm;
+// extern int tlb_max_entries;
 
 // Semáforos para sincronización
 extern sem_t sem_process_pid;

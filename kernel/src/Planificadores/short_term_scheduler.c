@@ -10,6 +10,9 @@
  */
 static void execute_process_fifo(t_log *logger)
 {
+    log_info(logger, "STS: WAITING FOR SEMAPHORE");
+    wait_free_cpus();
+    log_info(logger, "STS: YA ESPERO FOR SEMAPHORE");
     t_pcb *process_to_execute = pop_from_ready_queue();
     if (process_to_execute == NULL)
     {
@@ -18,12 +21,11 @@ static void execute_process_fifo(t_log *logger)
     }
 
     transition_state(process_to_execute, EXEC, logger);
-    // TODO: semaforo que espera a que se libere alguna cpu en caso de que estén todas ocupadas (ver bien cuando va [proceso bloqueado o terminado])
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
-    log_debug(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
+    log_info(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
 
     serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch); // No hay ninguna cpu conectada por lo que le pasa un NULL y tira exception
-    log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+    log_info(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
    
 }
 
@@ -33,6 +35,7 @@ static void execute_process_fifo(t_log *logger)
  */
 static void execute_process_sjf(t_log *logger)
 {
+    wait_free_cpus();
     t_pcb *process_to_execute = pop_smallest_process_from_ready_queue(); //TODO: cambiar esta funcion a que devuelva la de menor rafaga en el kernel structure al final
     if (process_to_execute == NULL)
     {
@@ -41,7 +44,6 @@ static void execute_process_sjf(t_log *logger)
     }
 
     transition_state(process_to_execute, EXEC, logger);
-    // TODO: semaforo que espera a que se libere alguna cpu en caso de que estén todas ocupadas (ver bien cuando va [proceso bloqueado o terminado])
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
     log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
 

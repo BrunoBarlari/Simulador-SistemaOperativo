@@ -92,8 +92,9 @@ static int create_initial_processes(t_log *logger, t_kernel_config *kernel_confi
 {
     // Crear procesos iniciales con diferentes prioridades
     t_pcb *initial_process = create_pcb(initial_pseudocode_file, 2, kernel_config, logger);  // PID 0
-    t_pcb *initial_process1 = create_pcb(initial_pseudocode_file, 1, kernel_config, logger); // PID 1
-    t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, 3, kernel_config, logger); // PID 2
+    t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, 4, kernel_config, logger);  // PID 0
+    t_pcb *initial_process3 = create_pcb(initial_pseudocode_file, 5, kernel_config, logger);  // PID 0
+    
 
     if (initial_process == NULL)
     {

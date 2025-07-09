@@ -35,6 +35,8 @@ static bool global_memory_space_available;
 static sem_t sem_memory_space; // Semáforo para controlar el espacio de memoria disponible
 static sem_t sem_memory_free;  // Semáforo para controlar la liberación de memoria
 
+static sem_t free_cpus; 
+
 // Mutexes para sincronización de colas
 pthread_mutex_t mutex_new;
 pthread_mutex_t mutex_ready;
@@ -150,6 +152,7 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     // Inicializar semáforos de control de memoria
     sem_init(&sem_memory_space, 0, 0);
     sem_init(&sem_memory_free, 0, 0);
+    sem_init(&free_cpus,0,0);
 
     log_debug(logger, "Semaforos y listas creados correctamente");
 }
@@ -159,6 +162,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
     // Destruir semáforos de memoria
     sem_destroy(&sem_memory_space);
     sem_destroy(&sem_memory_free);
+    sem_destroy(&free_cpus);
 
     // Destruir semáforos de control
     sem_destroy(&sem_lts_trigger);
@@ -814,6 +818,18 @@ void wait_sem_memory_space()
 void wait_sem_memory_free()
 {
     sem_wait(&sem_memory_free);
+}
+
+//free_cpus
+
+void wait_free_cpus()
+{
+    sem_wait(&free_cpus);
+}
+
+void post_free_cpus()
+{
+    sem_post(&free_cpus);
 }
 
 void post_sem_memory_free()
