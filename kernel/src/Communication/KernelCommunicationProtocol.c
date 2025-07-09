@@ -8,7 +8,7 @@
 static void handle_io_handshake(int socket_conexion, t_log *logger)
 {
   char *name = deserialize_send_IoName(socket_conexion);
-  log_debug(logger, "Handshake de %s recibido", name);
+  log_info(logger, "Handshake de %s recibido", name);
   add_io_device(&name, socket_conexion);
 }
 
@@ -16,7 +16,7 @@ static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
 {
   int cpu_id_dispatch;
   recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
-  log_debug(logger, "Dispatch conectado");
+  log_info(logger, "Dispatch conectado");
   manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
 }
 
@@ -24,7 +24,7 @@ static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
 {
   int cpu_id_interrupt;
   recv(socket_conexion, &cpu_id_interrupt, sizeof(uint32_t), 0);
-  log_debug(logger, "Interrupt conectado");
+  log_info(logger, "Interrupt conectado");
   manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
 }
 
@@ -66,40 +66,61 @@ static void handle_sys_dump_memory_bad(int socket_conexion, t_log *logger)
   // transition_state(process, EXIT, logger);
 }
 
-
 static void handle_sys_io(int socket_conexion, t_log *logger)
 {
-  // TODO: Implementar lógica de IO
-  // char *io_nombre = deserialize_io_request(socket_conexion);
-  // if (is_io_device_connected(io_nombre))
-  // {
-  //     // Enviar PID y tiempo al dispositivo IO
-  //     // transition_state(process, BLOCKED, logger);
-  // }
-  // else
-  // {
-  //     // transition_state(process, EXIT, logger);
-  // }
+
+  io_received_t *io = deserialize_io_request(socket_conexion);
+  
+  char *io_nombre = io->nombre;
+  uint32_t time = io->time;
+  t_pcb *process = io->process;
+
+  if (is_io_device_connected(io_nombre))
+  {
+    transition_state(process, BLOCKED, logger);
+
+    if (io_has_process_executing(io_nombre))
+    {
+      add_pcb_to_io_wait_queue(io_nombre, process,time);
+    }
+
+    else
+    {
+      int socket = get_socket_by_io(io_nombre); 
+      if (socket != -1)
+      {
+        change_process_executing_by_socket(io_nombre, socket, process);
+        serialize_io_time(time,process->pid ,IO_MODULE, socket);
+      }
+      else
+      {
+        log_error("handle_sys_io: Socket no encontrado para el dispositivo IO: %s", io_nombre);
+      }
+    }
+  }
+  else
+  {
+    transition_state(process, EXIT, logger);
+  }
   trigger_sts_post();
 }
 
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 {
-  // TODO: Implementar cuando se definan las estructuras
-  // char *io_nombre = deserialize_io_response(socket_conexion);
-  // remove_first_process_from_io(io_nombre);
-  // if (io_has_waiting_processes(io_nombre))
-  // {
-  //     t_pcb *next_process = get_first_process_from_io(io_nombre);
-  //     // Enviar próximo proceso al IO
-  // }
-  trigger_sts_post();
-}
+  char *io_nombre = deserialize_send_IoName(socket_conexion);
 
-static void handle_io_finished_bad(int socket_conexion, t_log *logger)
-{
-  // TODO: Implementar manejo de errores de IO
-  // Transicionar procesos afectados a EXIT
+  if (io_has_waiting_processes(io_nombre))
+  {
+    process_io_t *next_process = get_first_process_from_io(io_nombre); 
+    change_process_executing_by_socket(io_nombre, socket_conexion, next_process->pcb);
+    remove_first_process_from_io(io_nombre);
+    serialize_io_time(next_process->time,next_process->pcb->pid, IO_MODULE, socket_conexion);
+  }
+  else
+  {
+    change_process_executing_by_socket(io_nombre, socket_conexion, NULL);
+  }
+  trigger_sts_post();
 }
 
 static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
@@ -167,10 +188,6 @@ static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
 
   case IO_FINISHED_OK:
     handle_io_finished_ok(socket_conexion, logger);
-    break;
-
-  case IO_FINISHED_BAD:
-    handle_io_finished_bad(socket_conexion, logger);
     break;
 
   case SYS_EXIT:

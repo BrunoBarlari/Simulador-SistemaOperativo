@@ -261,3 +261,5 @@ int calculate_next_burst(t_pcb *pcb, t_kernel_config *config)
 
     return pcb->estimated_burst;
 }
+
+//TODO: calculate remaining burst con el cpu init time y el estimated burst y despues con eso desalojo al que más le queda de todas las cpus
