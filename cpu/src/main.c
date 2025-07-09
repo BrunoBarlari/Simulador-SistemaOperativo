@@ -12,7 +12,8 @@
 #include "Include/cpu_main.h"
 
 t_mem_params *mem_params;
-
+tlb_algoritmo_t tlb_algorithm;
+int tlb_max_entries;
 
 int main(int argc, char *argv[])
 {
@@ -28,6 +29,7 @@ int main(int argc, char *argv[])
 
     t_log *logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
 
+    
     int test_mode_kernel = 1; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
 
     // Cargar configuración desde archivo

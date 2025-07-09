@@ -24,6 +24,10 @@ typedef struct
 // Declaro t_mem_params como variable global
 extern t_mem_params *mem_params;
 
+// Declaro variables TLB como variables globales
+extern tlb_algoritmo_t tlb_algorithm;
+extern int tlb_max_entries;
+
 // Semáforos para sincronización
 extern sem_t sem_process_pid;
 extern sem_t sem_process_interrupt_received;
