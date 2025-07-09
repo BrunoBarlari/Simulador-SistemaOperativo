@@ -33,7 +33,7 @@ static void execute_process_fifo(t_log *logger)
  */
 static void execute_process_sjf(t_log *logger)
 {
-    t_pcb *process_to_execute = pop_smallest_process_from_ready_queue();
+    t_pcb *process_to_execute = pop_smallest_process_from_ready_queue(); //TODO: cambiar esta funcion a que devuelva la de menor rafaga en el kernel structure al final
     if (process_to_execute == NULL)
     {
         log_debug(logger, "STS: No hay procesos disponibles en READY para SJF");
@@ -56,6 +56,7 @@ static void execute_process_sjf(t_log *logger)
 static void execute_process_srt(t_log *logger)
 {
     // Implementación pendiente para SRT
+    //TODO: cambiar esta funcion a que devuelva la de menor rafaga de entre todos los procesos de todas las cpus
     log_debug(logger, "STS: Algoritmo SRT no implementado aún");
 }
 

@@ -63,6 +63,8 @@ typedef struct
     pthread_t suspension_timer;  // ID del hilo timer para suspensión (si está en BLOCKED)
     uint32_t suspension_timer_active; // Flag para indicar si el timer de suspensión está corriendo
 
+    struct timespec cpu_init_time; // TODO: con esto vamos a usar el sjf
+
     // Para operaciones de I/O (si está en BLOCKED)
     char *io_device;                 // Nombre del dispositivo de I/O por el que está bloqueado
     uint32_t io_time;                     // Tiempo restante o total de la operación de I/O

@@ -46,6 +46,16 @@ void add_io_device(char *nombre, int socket)
     new_io_device->process_in_charge = NULL;
 
     list_add(ios_connected_list, new_io_device);
+
+    
+
+    if (io_has_waiting_processes(nombre))
+    {
+    process_io_t *next_process = get_first_process_from_io(nombre); 
+    change_process_executing_by_socket(nombre, socket, next_process->pcb);
+    remove_first_process_from_io(nombre);
+    serialize_io_time(next_process->time,next_process->pcb->pid, IO_MODULE, socket);
+    }
 }
 
 // Remove first element from processes list
@@ -63,7 +73,7 @@ void remove_first_process_from_io(char *io_nombre)
         {
             if (io_device->processes_waiting_io != NULL && !list_is_empty(io_device->processes_waiting_io))
             {
-                t_pcb *pcb = list_remove(io_device->processes_waiting_io, 0);
+                process_io_t *pcb = list_remove(io_device->processes_waiting_io, 0);
                 free(pcb); // Liberar el PCB si ya no se necesita
             }
             return; // Se removio el primer proceso de la lista de espera del dispositivo IO
@@ -71,7 +81,7 @@ void remove_first_process_from_io(char *io_nombre)
     }
 }
 
-t_pcb *get_first_process_from_io(char *io_nombre)
+process_io_t *get_first_process_from_io(char *io_nombre)
 {
     if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
     {
@@ -85,7 +95,7 @@ t_pcb *get_first_process_from_io(char *io_nombre)
         {
             if (io_device->processes_waiting_io != NULL && !list_is_empty(io_device->processes_waiting_io))
             {
-                return (t_pcb *)list_get(io_device->processes_waiting_io, 0); // Retorna el primer PCB de la lista
+                return (process_io_t *)list_get(io_device->processes_waiting_io, 0); // Retorna el primer PCB de la lista
             }
             return NULL; // No hay procesos esperando en este dispositivo IO
         }
@@ -114,8 +124,14 @@ bool is_io_device_connected(char *nombre)
 
 // Agrega un PCB a la lista de espera del primer dispositivo IO encontrado con el nombre dado.
 // Retorna true si el PCB fue agregado, false si el dispositivo IO no se encontro.
-bool add_pcb_to_io_wait_queue(char *io_nombre, t_pcb *pcb)
+bool add_pcb_to_io_wait_queue(char *io_nombre, t_pcb *pcb, uint32_t time)
 {
+
+    process_io_t *process = malloc(sizeof(process_io_t));
+
+    process->pcb = pcb;
+    process->time = time;
+
     if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
     {
         return false;
@@ -128,7 +144,7 @@ bool add_pcb_to_io_wait_queue(char *io_nombre, t_pcb *pcb)
         {
             if (io_device->processes_waiting_io != NULL)
             {
-                list_add(io_device->processes_waiting_io, pcb);
+                list_add(io_device->processes_waiting_io, process);
                 return true;
             }
             return false; // La lista de espera del dispositivo no esta inicializada (no deberia pasar si se usa add_io_device)
@@ -137,12 +153,70 @@ bool add_pcb_to_io_wait_queue(char *io_nombre, t_pcb *pcb)
     return false; // Dispositivo IO no encontrado
 }
 
-// Verifica si algun dispositivo IO con el nombre dado tiene procesos esperando en su lista.
+// Verifica si todos los dispositivos IO con el nombre dado tienen procesos ejecutándose
+bool io_has_process_executing(char *io_nombre)
+{
+    if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
+    {
+        return false; // No hay dispositivos IO conectados
+    }
+
+    bool found_any_device = false;
+
+    // Iterar por todos los dispositivos IO conectados
+    for (int i = 0; i < list_size(ios_connected_list); i++)
+    {
+        IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
+
+        // Solo considerar dispositivos con el nombre especificado
+        if (strcmp(io_device->nombre, io_nombre) == 0)
+        {
+            found_any_device = true;
+
+            // Si algún dispositivo IO con este nombre no tiene procesos esperando O no tiene proceso en ejecución, retornar false
+            if (io_device->processes_waiting_io == NULL ||
+                list_is_empty(io_device->processes_waiting_io) ||
+                io_device->process_in_charge == NULL)
+            {
+                return false;
+            }
+        }
+    }
+
+    // Si no se encontró ningún dispositivo con ese nombre, retornar false
+    if (!found_any_device)
+    {
+        return false;
+    }
+
+    return true; // Todos los dispositivos IO con ese nombre tienen procesos ejecutándose
+}
+
+int get_socket_by_io(char *io_nombre)
+{
+    if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
+    {
+        return -1; // No hay dispositivos IO conectados
+    }
+
+    for (int i = 0; i < list_size(ios_connected_list); i++)
+    {
+        IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
+        if (strcmp(io_device->nombre, io_nombre) == 0 && io_device->process_in_charge == NULL)
+        {
+            return io_device->socket; // Retorna el socket del dispositivo IO disponible
+        }
+    }
+    return -1; // Dispositivo IO no encontrado o todos están ocupados
+}
+
+// TODO:  Nota: Faltarian funciones para remover dispositivos IO y para liberar la memoria
+
 bool io_has_waiting_processes(char *io_nombre)
 {
     if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
     {
-        return false;
+        return false; // No hay dispositivos IO conectados
     }
 
     for (int i = 0; i < list_size(ios_connected_list); i++)
@@ -152,12 +226,28 @@ bool io_has_waiting_processes(char *io_nombre)
         {
             if (io_device->processes_waiting_io != NULL && !list_is_empty(io_device->processes_waiting_io))
             {
-                return true;
+                return true; // Hay procesos esperando en este dispositivo IO
             }
+            return false; // El dispositivo existe pero no tiene procesos esperando
         }
     }
-    return false; // Ningun dispositivo IO con ese nombre tiene procesos esperando, o no se encontro el dispositivo.
+    return false; // Dispositivo IO no encontrado
 }
 
-// TODO:  Nota: Faltarian funciones para remover dispositivos IO y para liberar la memoria
-//  de la lista global y todos sus elementos (incluyendo los nombres duplicados y las listas internas).
+void change_process_executing_by_socket(char *io_nombre, int socket, t_pcb *process)
+{
+    if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
+    {
+        return; // No hay dispositivos IO conectados
+    }
+
+    for (int i = 0; i < list_size(ios_connected_list); i++)
+    {
+        IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
+        if (strcmp(io_device->nombre, io_nombre) == 0 && io_device->socket == socket)
+        {
+            io_device->process_in_charge = process; // Cambia el proceso en ejecución del dispositivo IO
+            return;
+        }
+    }
+}

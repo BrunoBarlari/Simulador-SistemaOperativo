@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <commons/log.h>
 #include "../../../utils/src/utils/utils.h" // Fixed include path for the shared op_code_t enum
+#include "../../kernel/src/Include/Communication/io_connections_list.h"
 
 typedef struct
 {
@@ -25,5 +26,6 @@ t_buffer *buffer_create(uint32_t size);
 void buffer_destroy(t_buffer *buffer);
 void buffer_add_string(t_buffer *buffer, uint32_t length, char *string);
 char *buffer_read_string(t_buffer *buffer, uint32_t *length);
+io_received_t *deserialize_io_time(int socket_conexion); 
 
 #endif // IO_MESSAGE_SERIALIZATION_H

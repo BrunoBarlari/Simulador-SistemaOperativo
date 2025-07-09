@@ -9,6 +9,7 @@
 #include "Include/IoCommunicationProtocol.h"
 #include "Include/IoConnections.h"
 #include "Include/io_config.h"
+#include "../../kernel/src/Include/Communication/KernelMessagSerialization.h"
 
 // Function prototype for close_connections since it's not in utils.h
 void close_connections(t_log *logger, int socket, t_config *config);
@@ -50,8 +51,19 @@ int main(int argc, char *argv[])
 
     log_info(logger_io, "Esperando solicitudes del Kernel...");
 
-    //handle_kernel_messages(logger_io,&socket_kernel);
-    sleep(15);
+    uint32_t time;
+
+    while (1)
+    {
+        io_received_t *recv = deserialize_io_time(socket_kernel);
+
+        log_info(logger_io, "Inicio de IO: “## PID: %d - Inicio de IO - Tiempo:%d”", recv->process->pid, recv->time);
+        usleep(recv->time);
+        log_info(logger_io, "Finalización de IO: “## PID: %d - Fin de IO”", recv->process->pid);
+        serialize_send_IoName(logger_io, nombre_io, IO_FINISHED_OK, socket_kernel);
+    }
+
+    // handle_kernel_messages(logger_io,&socket_kernel);
 
     // Liberar recursos
     close_connections(logger_io, socket_kernel, NULL);
