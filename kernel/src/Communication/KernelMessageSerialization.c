@@ -32,7 +32,7 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
 {
     // Debug logging
     printf("[DEBUG] Kernel enviando ASK_FOR_SPACE: op_code=%d (0x%x), process_size=%u\n", op_code, op_code, process_size);
-    
+
     t_buffer *buffer = malloc(sizeof(t_buffer));
 
     buffer->stream_size = sizeof(u_int32_t); // mensaje más su tamaño
@@ -61,8 +61,9 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
 
     // Debug: mostrar los primeros bytes que se envían
     printf("[DEBUG] Kernel enviando bytes: ");
-    for (int i = 0; i < 16 && i < (buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t)); i++) {
-        printf("%02x ", ((unsigned char*)to_send)[i]);
+    for (int i = 0; i < 16 && i < (buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t)); i++)
+    {
+        printf("%02x ", ((unsigned char *)to_send)[i]);
     }
     printf("\n");
 
@@ -73,16 +74,19 @@ void *serialize_ask_for_space(uint32_t process_size, op_code_t op_code, int sock
     }
 
     printf("[DEBUG] Kernel mensaje enviado exitosamente\n");
-    
+
     // Verificar estado del socket
     int error = 0;
     socklen_t len = sizeof(error);
-    if (getsockopt(socket_conexion, SOL_SOCKET, SO_ERROR, &error, &len) == 0) {
+    if (getsockopt(socket_conexion, SOL_SOCKET, SO_ERROR, &error, &len) == 0)
+    {
         printf("[DEBUG] Kernel socket status: %s\n", error == 0 ? "OK" : "ERROR");
-    } else {
+    }
+    else
+    {
         printf("[DEBUG] Kernel error al verificar socket\n");
     }
-    
+
     // Pequeña pausa para asegurar transmisión
     usleep(1000); // 1ms de pausa
 
@@ -303,3 +307,84 @@ t_process_recv *deserialize_process_recv(int socket_conection)
 
     return process;
 }
+
+io_received_t *deserialize_io_request(socket_conexion)
+{
+    io_received_t *io = malloc(sizeof(io_received_t));
+    if (io == NULL)
+        return NULL;
+
+    uint32_t io_name_size;
+    uint32_t time_size;
+
+    t_message *paquete = malloc(sizeof(t_message));
+    if (paquete == NULL)
+    {
+        free(io);
+        return NULL;
+    }
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (paquete->buffer == NULL)
+    {
+        free(io);
+        free(paquete);
+        return NULL;
+    }
+
+    // Recibir el tamaño del buffer
+    recv(socket_conexion, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (paquete->buffer->stream == NULL)
+    {
+        free(io);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    // Recibir el contenido del buffer
+    recv(socket_conexion, paquete->buffer->stream, paquete->buffer->stream_size, 0);
+
+    void *stream = paquete->buffer->stream;
+
+    memcpy(io->process, stream, sizeof(uint32_t));
+    stream += sizeof(uint32_t);
+
+    // Leer tamaño del nombre del IO
+    memcpy(&io_name_size, stream, sizeof(uint32_t));
+    stream += sizeof(uint32_t);
+
+    // Asignar memoria para el nombre del IO en el struct
+    io->nombre = malloc(io_name_size + 1); // +1 para null terminator
+    if (io->nombre == NULL)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        free(io);
+        return NULL;
+    }
+
+    // Copiar el nombre del IO directamente al struct
+    memcpy(io->nombre, stream, io_name_size);
+    io->nombre[io_name_size] = '\0'; // Asegurar null terminator
+    stream += io_name_size;
+
+    // Leer el tiempo de la operación de I/O
+    memcpy(&time_size, stream, sizeof(uint32_t));
+
+    io->time = time_size;
+
+    // Leer el proceso asociado (si es necesario)
+
+    // Aquí podrías agregar lógica para leer un proceso si es parte del mensaje
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return io;
+}
+
+
