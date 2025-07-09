@@ -171,6 +171,9 @@ void wait_sem_memory_free(void);                    ///< Wait for memory to beco
 void post_sem_memory_free(void);                    ///< Signal memory has been freed
 void set_global_memory_space(bool space_available); ///< Update memory status
 bool get_global_memory_space(void);                 ///< Query current memory availability
+
+void wait_free_cpus(void);
+void post_free_cpus(void);
 /**@}*/
 
 #endif // STATE_MANAGEMENT_H

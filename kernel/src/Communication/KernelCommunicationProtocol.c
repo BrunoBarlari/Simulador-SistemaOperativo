@@ -18,6 +18,7 @@ static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
   recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
   log_info(logger, "Dispatch conectado");
   manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
+  post_free_cpus();
 }
 
 static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
@@ -46,7 +47,9 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
   // t_pcb *process = obtain_process_by_id(process_recv->pid);
   // transition_state(process, BLOCKED, logger);
-  post_sem_memory_space();
+  //post_sem_memory_space();
+  post_free_cpus();
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
 }
 
 static void handle_sys_dump_memory_ok(int socket_conexion, t_log *logger)
@@ -103,6 +106,8 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
     transition_state(process, EXIT, logger);
   }
   trigger_sts_post();
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  post_free_cpus();
 }
 
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
@@ -125,11 +130,14 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 
 static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
 {
-  // TODO: Implementar cuando se defina la estructura
-  // t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-  // log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
+  
+  uint32_t pid;
+  recv(socket_conexion,&pid,sizeof(uint32_t),0);
+  log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
   // serialize_send_process(process_recv->pid, process_recv->pc, SYS_EXIT, mem_socket);
-  // trigger_sts_post();
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  trigger_sts_post();
+  post_free_cpus();
 }
 
 static void handle_memory_ended_process(int socket_conexion, t_log *logger)
@@ -149,7 +157,8 @@ static bool receive_op_code(int socket_conexion, op_code_t *op_code, t_log *logg
 {
   if (recv(socket_conexion, op_code, sizeof(op_code_t), 0) == 0)
   {
-    log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
+    log_error(logger, "Error al recibir el mensaje del cliente, desconectando en el socket %d...",socket_conexion);
+    //meter un if y checkear si el socket que se desconectó es de una io y si no queda otra instancia de esa io liberar todos los proceso y si no mandarle los proceso a la siguiente instancia
     return false;
   }
   return true;

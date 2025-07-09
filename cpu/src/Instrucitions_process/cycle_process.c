@@ -119,6 +119,7 @@ void * inst_exit(t_cycle_process *process_context)
         return NULL;
     }
     log_debug(process_context->logger, "Instrucción de salida enviada correctamente");
+    process_context->exit = true; // Marcar el proceso como terminado
     return NULL;
 }
 
