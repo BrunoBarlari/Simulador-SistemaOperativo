@@ -47,6 +47,8 @@ void add_io_device(char *nombre, int socket)
 
     list_add(ios_connected_list, new_io_device);
 
+    
+
     if (io_has_waiting_processes(nombre))
     {
     process_io_t *next_process = get_first_process_from_io(nombre); 

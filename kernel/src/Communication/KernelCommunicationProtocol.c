@@ -8,7 +8,7 @@
 static void handle_io_handshake(int socket_conexion, t_log *logger)
 {
   char *name = deserialize_send_IoName(socket_conexion);
-  log_debug(logger, "Handshake de %s recibido", name);
+  log_info(logger, "Handshake de %s recibido", name);
   add_io_device(&name, socket_conexion);
 }
 
@@ -16,7 +16,7 @@ static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
 {
   int cpu_id_dispatch;
   recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
-  log_debug(logger, "Dispatch conectado");
+  log_info(logger, "Dispatch conectado");
   manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
 }
 
@@ -24,7 +24,7 @@ static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
 {
   int cpu_id_interrupt;
   recv(socket_conexion, &cpu_id_interrupt, sizeof(uint32_t), 0);
-  log_debug(logger, "Interrupt conectado");
+  log_info(logger, "Interrupt conectado");
   manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
 }
 
