@@ -846,3 +846,8 @@ bool get_global_memory_space()
 {
     return global_memory_space_available;
 }
+
+
+// void log_sem(t_log logger){
+
+// }

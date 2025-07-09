@@ -18,6 +18,7 @@ static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
   recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
   log_info(logger, "Dispatch conectado");
   manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
+  post_free_cpus();
 }
 
 static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
@@ -156,7 +157,7 @@ static bool receive_op_code(int socket_conexion, op_code_t *op_code, t_log *logg
 {
   if (recv(socket_conexion, op_code, sizeof(op_code_t), 0) == 0)
   {
-    log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
+    log_error(logger, "Error al recibir el mensaje del cliente, desconectando en el socket %d...",socket_conexion);
     //meter un if y checkear si el socket que se desconectó es de una io y si no queda otra instancia de esa io liberar todos los proceso y si no mandarle los proceso a la siguiente instancia
     return false;
   }

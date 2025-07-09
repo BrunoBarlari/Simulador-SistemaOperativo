@@ -150,7 +150,7 @@ int main(int argc, char *argv[])
             break;
         }
      
-        while (process_context->exit != false)
+        while (process_context->exit == false)
         {   
             sleep(10);
             log_debug(logger, "Corriendo el ciclo de ejecución...");
