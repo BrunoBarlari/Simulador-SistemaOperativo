@@ -276,8 +276,8 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger)
 
         // Cambiar el estado
         pcb->state = new_state;
-        log_debug(logger, "PID: %i - Estado Anterior: %s - Estado Actual: %s",
-                  pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
+        log_info(logger, "Cambio de Estado: “## (%i) Pasa del estado %s al estado %s”",
+                  pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state)); 
 
         // Actualizar contadores de estado DESPUÉS de cambiar el estado
         update_state_metrics(pcb);
