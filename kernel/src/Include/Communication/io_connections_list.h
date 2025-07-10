@@ -28,6 +28,16 @@ typedef struct
 
 typedef struct
 {
+    char *nombre;  // Name of the IO device
+    uint32_t time; // Time for the IO operation
+    uint32_t *pid; //TODO: cambiar por pid y buscar en una lista ese proceso
+
+} io_pre_received_t;
+
+
+
+typedef struct
+{
     t_pcb *pcb;    // Pointer to the PCB of the process waiting for IO
     uint32_t time; // Time requested for the IO operation
 } process_io_t;
