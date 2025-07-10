@@ -14,6 +14,7 @@
 
 // ========== Local Kernel Includes ==========
 #include "../Include/process_structure.h"
+#include "../Include/kernel_structure.h"
 
 // ========== Queue Management Lifecycle ==========
 

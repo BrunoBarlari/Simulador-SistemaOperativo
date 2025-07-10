@@ -52,6 +52,7 @@ t_pcb *create_pcb(char *pseudocode_file, int size, t_kernel_config *config, t_lo
 
     log_info(logger, "## %i Se crea el proceso - Estado: NEW", new_pcb->pid);
     add_to_new_queue(new_pcb, logger);
+    add_to_pcb_list(new_pcb);
 
     return new_pcb;
 }

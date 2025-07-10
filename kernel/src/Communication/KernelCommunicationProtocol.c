@@ -47,7 +47,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
   // t_pcb *process = obtain_process_by_id(process_recv->pid);
   // transition_state(process, BLOCKED, logger);
-  //post_sem_memory_space();
+  // post_sem_memory_space();
   post_free_cpus();
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
 }
@@ -73,7 +73,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 {
 
   io_received_t *io = deserialize_io_request(socket_conexion);
-  
+
   char *io_nombre = io->nombre;
   uint32_t time = io->time;
   t_pcb *process = io->process;
@@ -81,19 +81,20 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   if (is_io_device_connected(io_nombre))
   {
     transition_state(process, BLOCKED, logger);
+    log_info("Motivo de Bloqueo: '## (%d) - Bloqueado por IO: %s'", process->pid, io_nombre);
 
     if (io_has_process_executing(io_nombre))
     {
-      add_pcb_to_io_wait_queue(io_nombre, process,time);
+      add_pcb_to_io_wait_queue(io_nombre, process, time);
     }
 
     else
     {
-      int socket = get_socket_by_io(io_nombre); 
+      int socket = get_socket_by_io(io_nombre);
       if (socket != -1)
       {
         change_process_executing_by_socket(io_nombre, socket, process);
-        serialize_io_time(time,process->pid ,IO_MODULE, socket);
+        serialize_io_time(time, process->pid, IO_MODULE, socket);
       }
       else
       {
@@ -113,13 +114,14 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 {
   char *io_nombre = deserialize_send_IoName(socket_conexion);
+  //recibir el proceso que terminó para pasarlo a ready o susp ready
 
   if (io_has_waiting_processes(io_nombre))
   {
-    process_io_t *next_process = get_first_process_from_io(io_nombre); 
+    process_io_t *next_process = get_first_process_from_io(io_nombre);
     change_process_executing_by_socket(io_nombre, socket_conexion, next_process->pcb);
     remove_first_process_from_io(io_nombre);
-    serialize_io_time(next_process->time,next_process->pcb->pid, IO_MODULE, socket_conexion);
+    serialize_io_time(next_process->time, next_process->pcb->pid, IO_MODULE, socket_conexion);
   }
   else
   {
@@ -130,9 +132,9 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 
 static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
 {
-  
+
   uint32_t pid;
-  recv(socket_conexion,&pid,sizeof(uint32_t),0);
+  recv(socket_conexion, &pid, sizeof(uint32_t), 0);
   log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
   // serialize_send_process(process_recv->pid, process_recv->pc, SYS_EXIT, mem_socket);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
@@ -157,11 +159,43 @@ static bool receive_op_code(int socket_conexion, op_code_t *op_code, t_log *logg
 {
   if (recv(socket_conexion, op_code, sizeof(op_code_t), 0) == 0)
   {
-    log_error(logger, "Error al recibir el mensaje del cliente, desconectando en el socket %d...",socket_conexion);
-    //meter un if y checkear si el socket que se desconectó es de una io y si no queda otra instancia de esa io liberar todos los proceso y si no mandarle los proceso a la siguiente instancia
+    log_error(logger, "Error al recibir el mensaje del cliente, desconectando en el socket %d...", socket_conexion);
+    // meter un if y checkear si el socket que se desconectó es de una io y si no queda otra instancia de esa io liberar todos los proceso y si no mandarle los proceso a la siguiente instancia
+
+    handle_io_disconnection(socket_conexion);
+
     return false;
   }
   return true;
+}
+
+int handle_io_disconnection(int socket_conexion)
+{
+  if (is_io_disconnected(socket_conexion))
+  {
+    char *io_nombre = get_io_name_by_socket(socket_conexion);
+
+    if (get_amount_of_ios_connected(io_nombre) == 1 && get_amount_of_ios_connected(io_nombre) > 0)
+    {
+      remove_process_and_io(socket_conexion);
+      return 0;
+    }
+
+    // Case for more than 1 io
+    if (check_if_process_waiting_list_is_null(socket_conexion) == 1 && check_process_in_charge_is_null(socket_conexion) == 1)
+    {
+      remove_process_and_io(socket_conexion);
+    }
+    else if (check_if_process_waiting_list_is_null(socket_conexion) == 1 && check_process_in_charge_is_null(socket_conexion) == 0)
+    {
+      remove_process_and_io(socket_conexion);
+    }
+    else
+    {
+      transfer_waiting_processes_to_next_io(socket_conexion);
+      remove_process_and_io(socket_conexion);
+    }
+  }
 }
 
 static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
