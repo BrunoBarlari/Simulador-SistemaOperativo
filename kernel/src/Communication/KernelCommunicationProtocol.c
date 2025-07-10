@@ -9,7 +9,7 @@ static void handle_io_handshake(int socket_conexion, t_log *logger)
 {
   char *name = deserialize_send_IoName(socket_conexion);
   log_info(logger, "Handshake de %s recibido", name);
-  add_io_device(name, socket_conexion);
+  add_io_device(&name, socket_conexion);
 }
 
 static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
@@ -72,13 +72,11 @@ static void handle_sys_dump_memory_bad(int socket_conexion, t_log *logger)
 static void handle_sys_io(int socket_conexion, t_log *logger)
 {
 
-  io_pre_received_t *io = deserialize_io_request(socket_conexion);
+  io_received_t *io = deserialize_io_request(socket_conexion);
 
   char *io_nombre = io->nombre;
   uint32_t time = io->time;
-  t_pcb *process = find_process_by_pid(io->pid);;
-
-  log_info(logger,"RECIBO el PID %d EL PUTO IO %s esperando un tiempo de %i",process->pid,io_nombre,time);
+  t_pcb *process = io->process;
 
   if (is_io_device_connected(io_nombre))
   {
@@ -115,8 +113,8 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 {
-  char *io_nombre = deserialize_io_request(socket_conexion); //cambiar esta funcion para que me mande/reciba el nombre y el pid
-  //TODO: buscar el proceso segund el pid terminó para pasarlo a ready o susp ready
+  char *io_nombre = deserialize_send_IoName(socket_conexion);
+  //recibir el proceso que terminó para pasarlo a ready o susp ready
 
   if (io_has_waiting_processes(io_nombre))
   {

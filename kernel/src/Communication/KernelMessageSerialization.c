@@ -313,15 +313,14 @@ t_process_recv *deserialize_process_recv(int socket_conection)
     return process;
 }
 
-io_pre_received_t *deserialize_io_request(socket_conexion)
+io_received_t *deserialize_io_request(socket_conexion)
 {
-    io_pre_received_t *io = malloc(sizeof(io_pre_received_t));
+    io_received_t *io = malloc(sizeof(io_received_t));
     if (io == NULL)
         return NULL;
 
     uint32_t io_name_size;
     uint32_t time_size;
-    uint32_t pid;
 
     t_message *paquete = malloc(sizeof(t_message));
     if (paquete == NULL)
@@ -354,9 +353,7 @@ io_pre_received_t *deserialize_io_request(socket_conexion)
 
     void *stream = paquete->buffer->stream;
 
-   
-    memcpy(&pid, stream, sizeof(uint32_t));
-    io->pid = pid;
+    memcpy(io->process, stream, sizeof(uint32_t));
     stream += sizeof(uint32_t);
 
     // Leer tamaño del nombre del IO

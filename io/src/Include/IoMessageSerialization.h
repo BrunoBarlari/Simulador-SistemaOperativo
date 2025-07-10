@@ -26,7 +26,6 @@ t_buffer *buffer_create(uint32_t size);
 void buffer_destroy(t_buffer *buffer);
 void buffer_add_string(t_buffer *buffer, uint32_t length, char *string);
 char *buffer_read_string(t_buffer *buffer, uint32_t *length);
-io_pre_received_t *deserialize_io_time(int socket_conexion); 
-int serialize_ended(uint32_t pid, char *device, uint32_t time,int socket_conexion);
+io_received_t *deserialize_io_time(int socket_conexion); 
 
 #endif // IO_MESSAGE_SERIALIZATION_H
