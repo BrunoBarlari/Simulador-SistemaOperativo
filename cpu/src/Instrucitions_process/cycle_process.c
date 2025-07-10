@@ -59,89 +59,67 @@ void * wait_interrupt(void* args)
     return NULL;
 }
 
-void * inst_noop(t_log* logger)
+void * inst_noop(t_cycle_process *process_context)
 {
-    log_debug(logger, "Instrucción NOOP recibida.");
+    log_info(process_context->logger, "## PID: %d - Ejecutando: NOOP", process_context->PID);
     return NULL;
 }
 
-void * inst_write(int direccion,char* datos, t_log* logger)
+void * inst_write(int direccion,char* datos, t_cycle_process *process_context)
 {
-    log_debug(logger, "Instrucción WRITE recibida.");
+    log_info(process_context->logger, "## PID: %d - Ejecutando: WRITE - %d %s", process_context->PID, direccion, datos);
     return NULL;
 }
 
-void * inst_read(int direccion,int tamaño ,t_log* logger)
+void * inst_read(int direccion,int tamaño ,t_cycle_process *process_context)
 {
-    log_debug(logger, "Instrucción READ recibida.");
+    log_info(process_context->logger, "## PID: %d - Ejecutando: READ - %d %d", process_context->PID, direccion, tamaño);
     return NULL;
 }
 
-void * inst_goto(int jump, t_log* logger)
+void * inst_goto(int jump, t_cycle_process* process_context)
 {
-    log_debug(logger, "Instrucción GOTO recibida.");
-    return NULL;
-}
-
-void * inst_io(char * dipositivo,int tiempo, t_log* logger)
-{
-    log_debug(logger, "Instrucción IO recibida.");
-    return NULL;
-}
-
-void * inst_init_proc(char* path, int tamaño, t_log* logger)
-{
-    log_debug(logger, "Instrucción INIT_PROC recibida.");
+    process_context->PC = jump;
     
+    log_info(process_context->logger, "## PID: %d - Ejecutando: GOTO - %d", process_context->PID, jump);
+
     return NULL;
 }
 
-void * inst_dump_memory(t_log* logger)
+void * inst_io(char * dipositivo,int tiempo, t_cycle_process *process_context)
 {
-    log_debug(logger, "Instrucción DUMP_MEMORY recibida.");
+    log_info(process_context->logger, "## PID: %d - Ejecutando: IO - %s %d", process_context->PID, dipositivo, tiempo);
+    serialize_io_instruction(process_context, dipositivo, tiempo);
     return NULL;
 }
 
-void * inst_exit(t_log* logger)
+void * inst_init_proc(char* path, int tamaño, t_cycle_process *process_context)
 {
-    log_debug(logger, "Instrucción EXIT recibida.");
+    log_info(process_context->logger, "## PID: %d - Ejecutando: INIT_PROC - %s %d", process_context->PID, path, tamaño);
+    serialize_init_proc(process_context->socket_memoria, path, tamaño, process_context->logger); 
     return NULL;
 }
 
+void * inst_dump_memory(t_cycle_process *process_context)
+{
+    log_info(process_context->logger, "## PID: %d - Ejecutando: DUMP_MEMORY", process_context->PID);
+    if (send_dump_memory(process_context) != EXIT_SUCCESS) {
+        log_error(process_context->logger, "Error al enviar el dump de memoria");
+        return NULL;
+    }
+    log_debug(process_context->logger, "Dump de memoria enviado correctamente");
+    return NULL;
+}
 
-// void* execute(instruccion, t_log* logger){
-    
-//     switch (instruccion)
-//     {
-//     case NOOP:
-//         break;
+void * inst_exit(t_cycle_process *process_context)
+{
+    log_info(process_context->logger, "## PID: %d - Ejecutando: EXIT", process_context->PID);
+    if(send_exit(process_context) != EXIT_SUCCESS) {
+        log_error(process_context->logger, "Error al enviar la instrucción de salida");
+        return NULL;
+    }
+    log_debug(process_context->logger, "Instrucción de salida enviada correctamente");
+    process_context->exit = true; // Marcar el proceso como terminado
+    return NULL;
+}
 
-//     case WRITE:    
-//         break;
-    
-//     case READ:
-//         break;
-
-//     case GOTO:    
-//         break;
-
-//     case IO:
-//         break;
-
-//     case INIT_PROC:
-//         break; 
-        
-//     case DUMP_MEMORY:
-//         break;
-
-//     case EXIT:                    
-//         break;
-
-//     default:
-
-//         log_error(logger, "Error: instruccion no reconocida");
-//         break;
-//     }
-
-
-// }

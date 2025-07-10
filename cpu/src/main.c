@@ -11,16 +11,16 @@
 #include "Include/Instrucitions_process/cycle_process.h"
 #include "Include/cpu_main.h"
 
+t_mem_params *mem_params;
+// tlb_algoritmo_t tlb_algorithm;
+int tlb_max_entries;
 
 int main(int argc, char *argv[])
 {
     int socket_dispatch;
     int socket_interrupt;
     int socket_memoria;
-    int cpu_id = 1;
-
-
-
+    int cpu_id = 1; // ID de la CPU, se puede modificar según sea necesario
 
     // Creo el nombre del Log segun ID
     char *log_name = malloc(20 * sizeof(char));
@@ -28,6 +28,7 @@ int main(int argc, char *argv[])
     // Crear el logger
 
     t_log *logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
+
 
     int test_mode_kernel = 1; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
 
@@ -81,20 +82,6 @@ int main(int argc, char *argv[])
     op_code_t hand_shake_interrupt = HANDSHAKEINTERRUPT;
     op_code_t hand_shake_memoria = HANDSHAKEMEMORIA;
 
-    send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
-    send(socket_dispatch, &cpu_id, sizeof(uint32_t), 0);
-    log_debug(logger, "HandShake de dispatch e ID enviados");
-
-    // Handshake para interrupt
-    send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
-    send(socket_interrupt, &cpu_id, sizeof(uint32_t), 0);
-    log_debug(logger, "HandShake de interrupt e ID enviados");
-    send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
-    log_debug(logger, "HandShake a memoria enviado");
-
-    // Aquí va el resto del código de ejecución de la CPU
-    
-
     // Creo la variable para el proceso
     t_cycle_process * process_context;
     
@@ -108,6 +95,31 @@ int main(int argc, char *argv[])
     process_context->PC = 0;
     process_context->logger = logger;
     process_context->interrupt_received = false;
+    process_context->exit = false; // Inicializo la variable de salida
+
+
+    send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
+    send(socket_dispatch, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de dispatch e ID enviados");
+
+    // Handshake para interrupt
+    send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
+    send(socket_interrupt, &cpu_id, sizeof(uint32_t), 0);
+    log_debug(logger, "HandShake de interrupt e ID enviados");
+
+
+    // Handshake para memoria
+    mem_params = malloc(sizeof(t_mem_params));
+    send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
+    // if(deserialize_mem_params(process_context, mem_params) != EXIT_SUCCESS)
+    // {
+    //     log_error(logger, "Error al deserializar los parámetros de memoria");
+    //     free(mem_params);
+    //     destruir_configuracion_cpu(config);
+    //     log_destroy(logger);
+    //     return EXIT_FAILURE;
+    // }
+    log_debug(logger, "HandShake a memoria enviado");
 
     // Inicializo los semáforos
     sem_init(&sem_interrupt_attended, 0, 0);
@@ -138,26 +150,36 @@ int main(int argc, char *argv[])
             break;
         }
      
-        while (process_context->PID != -1)
+        while (process_context->exit == false)
         {   
-            sleep(20);
+            sleep(10);
             log_debug(logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
             log_debug(logger, "Iniciando fetch...");
             // Enviar PID y PC a la memoria
-            if(serialize_send_inst_request(process_context))
+            log_debug(logger, "Iniciando Decode");
+            if (test_mode_kernel !=1)
             {
-                log_error(logger, "Error al serializar el proceso para la memoria");
-                break;
+                if(serialize_send_inst_request(process_context))
+                {
+                    log_error(logger, "Error al serializar el proceso para la memoria");
+                    break;
+                }
+                if(deserialize_mem_instruction(process_context))
+                {
+                    log_error(logger, "Error al deserializar el proceso desde la memoria");
+                    break;
+                }
             }
-            if(deserialize_mem_instruction(process_context))
+            else
             {
-                log_error(logger, "Error al deserializar el proceso desde la memoria");
-                break;
+                log_debug(process_context->logger, "Modo de prueba simular intrucciones");
+                log_debug(logger, "Iniciando Execute...");
+                inst_exit(process_context);
             }
             process_context->PC++;
-            log_debug(logger, "Iniciando Decode");
-            log_debug(logger, "Iniciando Execute...");
+            
+            
             
             // Checkear si hay interrupción
             log_debug(logger, "Iniciando CheckInterrupt...");
@@ -181,7 +203,11 @@ int main(int argc, char *argv[])
                 log_debug(logger, "No hay interrupción");
             }
 
-            log_debug(logger, "La ejecuion ha terminado. PID: %d, PC: %d", process_context->PID, process_context->PC);
+            if (process_context->exit != false)
+            {
+                log_debug(logger, "El proceso ha terminado. PID: %d, PC: %d", process_context->PID, process_context->PC);
+                break;
+            }
         }
         free(process_context);
         process_context = NULL;

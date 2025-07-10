@@ -151,6 +151,8 @@ void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int s
 
     memcpy(to_send + offset, buffer->stream, buffer->stream_size);
 
+    
+
     if (send(socket_conexion, to_send, buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t), 0) == -1)
     {
         // liberar memoria antes de salir

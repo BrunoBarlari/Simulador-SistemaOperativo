@@ -72,8 +72,8 @@ typedef enum
     INST_REQUEST = 48,
     SUSP_PROCESS=49,
     DES_SUSP_PROCESS=50,
+    MEM_PARAMETERS=51
 
-    
     // Add other operation codes here as needed
 
 } op_code_t;

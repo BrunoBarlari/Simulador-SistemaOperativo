@@ -9,6 +9,7 @@
 #include "Include/process_structure.h"
 // #include <commons/collections/queue.h> // No longer needed
 #include <commons/collections/list.h> // Added for t_list
+#include "Include/state_managment.h" // Include for semaphores and state management functions
 
 typedef struct
 {
