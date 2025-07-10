@@ -1,5 +1,6 @@
 #include "Include/Communication/CpuMessageSerialization.h"
 #include "Include/Instrucitions_process/cycle_process.h"
+#include "Include/cpu_main.h"
 
 
 int deserialize_process(t_cycle_process *process_context)
@@ -43,8 +44,11 @@ int deserialize_process(t_cycle_process *process_context)
         return EXIT_FAILURE;
     }
 
-    // Deserializar PID y PC
+    // Deserializar PID y PC 
+    sem_wait(&sem_execute_process);
+    sem_wait(&sem_process_pid);
     memcpy(&(process_context->PID), paquete->buffer->stream, sizeof(uint32_t));
+    sem_post(&sem_process_pid);
     memcpy(&(process_context->PC), paquete->buffer->stream + sizeof(uint32_t), sizeof(uint32_t));
 
     log_debug(process_context->logger, "PID recibido: %d - PC recibido: %d", process_context->PID, process_context->PC);

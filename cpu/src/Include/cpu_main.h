@@ -33,6 +33,8 @@ extern t_mem_params *mem_params;
 extern sem_t sem_process_pid;
 extern sem_t sem_process_interrupt_received;
 extern sem_t sem_interrupt_attended;
+extern sem_t sem_execute_process;
+extern sem_t sem_process_recieved;
 
 #endif
 // CPU_MAIN_H
