@@ -11,6 +11,12 @@
 #include "Include/Instrucitions_process/cycle_process.h"
 #include "Include/cpu_main.h"
 
+sem_t sem_process_pid;
+sem_t sem_process_interrupt_received;
+sem_t sem_interrupt_attended;
+sem_t sem_execute_process;
+sem_t sem_process_recieved;
+
 t_mem_params *mem_params;
 // tlb_algoritmo_t tlb_algorithm;
 int tlb_max_entries;
@@ -125,10 +131,25 @@ int main(int argc, char *argv[])
     sem_init(&sem_interrupt_attended, 0, 0);
     sem_init(&sem_process_pid, 0, 1);
     sem_init(&sem_process_interrupt_received, 0, 1);
+    sem_init(&sem_execute_process, 0, 1);
+    sem_init(&sem_process_recieved, 0, 0);
+
+    // Creo hilo para recibir procesos
+    pthread_t process_thread;
+    // Lanzo el hilo de recepción de procesos
+    if (pthread_create(&process_thread, NULL, wait_process, (void*)process_context) != 0)
+    {
+        log_error(logger, "Error al crear el hilo de recepción de procesos.");
+        destruir_configuracion_cpu(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
 
     // Creo hilo para esperar interrupciones
     pthread_t interrupt_thread;
 
+    
     // Lanzo el hilo de interrupciones
     if (pthread_create(&interrupt_thread, NULL, wait_interrupt, (void*)process_context) != 0) {
         log_error(logger, "Error al crear el hilo de interrupciones.");
@@ -136,20 +157,14 @@ int main(int argc, char *argv[])
         log_destroy(logger);
         return EXIT_FAILURE;
     }
+
+    //
     
 
     while (true)
     {
-        log_debug(logger, "Esperando proceso...");
-        // Recibir el proceso desde el kernel
 
-        // Esperar a recibir un proceso del kernel
-        if(deserialize_process(process_context))
-        {
-            log_error(logger, "Error al recibir el proceso desde el kernel");
-            break;
-        }
-     
+        sem_wait(&sem_process_recieved);
         while (process_context->exit == false)
         {   
             sleep(10);
@@ -165,6 +180,7 @@ int main(int argc, char *argv[])
                     log_error(logger, "Error al serializar el proceso para la memoria");
                     break;
                 }
+                process_context->PC++;
                 if(deserialize_mem_instruction(process_context))
                 {
                     log_error(logger, "Error al deserializar el proceso desde la memoria");
@@ -173,11 +189,12 @@ int main(int argc, char *argv[])
             }
             else
             {
+                process_context->PC++;
                 log_debug(process_context->logger, "Modo de prueba simular intrucciones");
                 log_debug(logger, "Iniciando Execute...");
                 inst_exit(process_context);
             }
-            process_context->PC++;
+            
             
             
             
@@ -206,12 +223,11 @@ int main(int argc, char *argv[])
             if (process_context->exit != false)
             {
                 log_debug(logger, "El proceso ha terminado. PID: %d, PC: %d", process_context->PID, process_context->PC);
+                sem_post(&sem_execute_process);
                 break;
             }
         }
-        free(process_context);
-        process_context = NULL;
-        break;        
+        
     }
     
 
@@ -219,6 +235,7 @@ int main(int argc, char *argv[])
     // Liberar recursos
     destruir_configuracion_cpu(config);
     log_destroy(logger);
+    free(process_context);
 
     return EXIT_SUCCESS;
 

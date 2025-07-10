@@ -1,8 +1,7 @@
 #include "Include/Instrucitions_process/cycle_process.h"
+#include "Include/Communication/CpuMessageSerialization.h"
+#include "Include/cpu_main.h"
 
-sem_t sem_process_pid;
-sem_t sem_process_interrupt_received;
-sem_t sem_interrupt_attended;
 
 
 void * wait_interrupt(void* args)
@@ -58,6 +57,40 @@ void * wait_interrupt(void* args)
     process_context->socket_interrupt = -1;
     return NULL;
 }
+
+void * wait_process(void* args)
+{
+    // Recibe el contexto del proceso
+    t_cycle_process* process_context = (t_cycle_process*) args;
+    log_debug(process_context->logger, "Iniciando hilo de recepción de procesos...");
+    
+    // Esperar procesos en el socket
+    while (process_context->socket_dispatch)
+    {
+        
+        // Esperar a recibir un proceso del kernel
+        log_debug(process_context->logger, "Esperando proceso...");
+        
+        // Esperar a recibir un proceso del kernel
+
+        if(deserialize_process(process_context))
+        {
+            log_error(process_context->logger, "Error al recibir el proceso desde el kernel");
+            break;
+        }
+        sem_post(&sem_process_recieved);
+        
+    }
+    
+    log_debug(process_context->logger, "Conexion perdida con el socket de dispatch");
+    // Cerrar el socket de dispatch
+    close(process_context->socket_dispatch);
+    process_context->socket_dispatch = -1;
+    return NULL;
+}
+
+
+
 
 void * inst_noop(t_cycle_process *process_context)
 {
