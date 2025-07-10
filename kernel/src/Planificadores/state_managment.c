@@ -239,7 +239,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
 // FUNCIONES DE TRANSICIÓN DE ESTADO
 // ================================================================================
 
-void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger)
+void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger) //TODO: importante cambiarlo de la lista vieja y agregarlo a la lista del nuevo
 {
     if (pcb != NULL && pcb->state != new_state)
     {
@@ -319,6 +319,22 @@ void add_to_pcb_list(t_pcb *pcb)
     pthread_mutex_lock(&mutex_pcb_list);
     list_add(pcbs_list, pcb);
     pthread_mutex_unlock(&mutex_pcb_list);
+}
+
+t_pcb* find_process_by_pid(uint32_t pid) {
+    t_pcb* found_pcb = NULL;
+
+    pthread_mutex_lock(&mutex_pcb_list);
+    for (int i = 0; i < list_size(pcbs_list); i++) {
+        t_pcb* pcb = (t_pcb*)list_get(pcbs_list, i);
+        if (pcb != NULL && pcb->pid == pid) {
+            found_pcb = pcb;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_pcb_list);
+
+    return found_pcb;
 }
 
 // ================================================================================

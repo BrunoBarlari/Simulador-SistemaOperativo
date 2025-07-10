@@ -64,6 +64,52 @@ void buffer_destroy(t_buffer *buffer)
     free(buffer);
 }
 
+int serialize_ended(uint32_t pid, char *device, uint32_t time, int socket_conexion)
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete) return EXIT_FAILURE;
+    paquete->op_code = IO_FINISHED_OK;
+    paquete->buffer = malloc(sizeof(t_buffer_V2));
+    if (!paquete->buffer) { free(paquete); return EXIT_FAILURE; }
+
+    uint32_t device_size = strlen(device) + 1; // +1 para el terminador nulo
+    paquete->buffer->stream_size = sizeof(uint32_t) + device_size + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream) { free(paquete->buffer); free(paquete); return EXIT_FAILURE; }
+
+    // Serializar: [pid][device_size][device][time]
+    uint32_t offset = 0;
+    memcpy(paquete->buffer->stream + offset, &(pid), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, &device_size, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, device, device_size);
+    offset += device_size;
+    memcpy(paquete->buffer->stream + offset, &time, sizeof(uint32_t));
+
+    // Enviar op_code
+    if (send(socket_conexion, &(paquete->op_code), sizeof(op_code_t), 0) == -1) {
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+    // Enviar tamaño del stream
+    if (send(socket_conexion, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1) {
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+    // Enviar stream
+    if (send(socket_conexion, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1) {
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return EXIT_SUCCESS;
+}
+
 void buffer_add_string(t_buffer *buffer, uint32_t length, char *string)
 {
     memcpy(buffer->stream + buffer->offset, &length, sizeof(uint32_t)); // +1 for null
@@ -89,9 +135,9 @@ char *buffer_read_string(t_buffer *buffer, uint32_t *length)
     return name;
 }
 
-io_received_t *deserialize_io_time(int socket_conexion)
+io_pre_received_t *deserialize_io_time(int socket_conexion)
 {
-    io_received_t *io_time = malloc(sizeof(io_received_t));
+    io_pre_received_t *io_time = malloc(sizeof(io_pre_received_t));
     if (io_time == NULL)
         return NULL;
 
@@ -145,7 +191,7 @@ io_received_t *deserialize_io_time(int socket_conexion)
     stream += sizeof(uint32_t);
 
     // Deserializar pid (segundo parámetro)
-    memcpy(&(io_time->process->pid), stream, sizeof(uint32_t));
+    memcpy(&(io_time->pid), stream, sizeof(uint32_t));
 
     // Liberar memoria del paquete
     free(paquete->buffer->stream);
