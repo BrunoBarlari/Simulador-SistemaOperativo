@@ -27,7 +27,6 @@ void manage_cpu_interrupt_connection(int cpu_id, int socket_interrupt);
 CPUs_conectadas_t *find_free_cpu(t_log *logger);
 void liberar_process_in_charge_por_socket_dispatch(int socket_dispatch);
 
-
 // Consider adding a function to remove/cleanup CPU connections if needed
 
 #endif /* CPU_CONNECTIONS_LIST_H_ */
