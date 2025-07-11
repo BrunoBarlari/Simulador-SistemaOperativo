@@ -18,6 +18,7 @@ void handle_desuspend_process(int socket_connection, t_log* logger);
 void handle_instruction_request(int socket_connection, t_log* logger);
 void handle_read_memory(int socket_connection, t_log* logger);
 void handle_write_memory(int socket_connection, t_log* logger);
+void handle_mmu_translation(int socket_conexion, t_log* logger);
 
 // Funciones auxiliares para enviar respuestas
 void send_dump_response(int socket_connection, bool success, t_log* logger);
@@ -28,5 +29,6 @@ void send_desuspend_response(int socket_connection, bool success, t_log* logger)
 void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger);
 void send_read_response(int socket_connection, uint8_t value, bool success, t_log* logger);
 void send_write_response(int socket_connection, bool success, t_log* logger);
+void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* logger);
 
 #endif /* MEMORYCOMMUNICATIONPROTOCOL_H_ */

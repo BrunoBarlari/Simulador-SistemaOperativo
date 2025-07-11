@@ -154,8 +154,6 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    //
-
     while (true)
     {
 
@@ -189,7 +187,6 @@ int main(int argc, char *argv[])
                 log_debug(logger, "Iniciando Execute...");
                 inst_io("TECLADO", 5000, process_context);
             }
-
             // Checkear si hay interrupción
             log_debug(logger, "Iniciando CheckInterrupt...");
             if (process_context->interrupt_received)
@@ -220,7 +217,6 @@ int main(int argc, char *argv[])
             }
         }
     }
-
     // Liberar recursos
     destruir_configuracion_cpu(config);
     log_destroy(logger);
