@@ -87,6 +87,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
     if (io_has_process_executing(io_nombre))
     {
+      printf("ESTOY AGREGANDO EL PROCESO A WAIT QUEUE POR UN IO");
       add_pcb_to_io_wait_queue(io_nombre, process, time);
     }
 
@@ -115,19 +116,19 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 {
-  char *io_nombre = deserialize_io_request(socket_conexion); //cambiar esta funcion para que me mande/reciba el nombre y el pid
+  io_pre_received_t *io = deserialize_io_request(socket_conexion); //cambiar esta funcion para que me mande/reciba el nombre y el pid
   //TODO: buscar el proceso segund el pid terminó para pasarlo a ready o susp ready
 
-  if (io_has_waiting_processes(io_nombre))
+  if (io_has_waiting_processes(io->nombre))
   {
-    process_io_t *next_process = get_first_process_from_io(io_nombre);
-    change_process_executing_by_socket(io_nombre, socket_conexion, next_process->pcb);
-    remove_first_process_from_io(io_nombre);
+    process_io_t *next_process = get_first_process_from_io(io->nombre);
+    change_process_executing_by_socket(io->nombre, socket_conexion, next_process->pcb);
+    remove_first_process_from_io(io->nombre);
     serialize_io_time(next_process->time, next_process->pcb->pid, IO_MODULE, socket_conexion);
   }
   else
   {
-    change_process_executing_by_socket(io_nombre, socket_conexion, NULL);
+    change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
   }
   trigger_sts_post();
 }
