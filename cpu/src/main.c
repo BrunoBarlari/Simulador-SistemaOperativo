@@ -136,7 +136,6 @@ int main(int argc, char *argv[])
         log_destroy(logger);
         return EXIT_FAILURE;
     }
-    
 
     while (true)
     {
@@ -179,8 +178,6 @@ int main(int argc, char *argv[])
             }
             process_context->PC++;
             
-            
-            
             // Checkear si hay interrupción
             log_debug(logger, "Iniciando CheckInterrupt...");
             if(process_context->interrupt_received)
@@ -214,8 +211,6 @@ int main(int argc, char *argv[])
         break;        
     }
     
-
-
     // Liberar recursos
     destruir_configuracion_cpu(config);
     log_destroy(logger);

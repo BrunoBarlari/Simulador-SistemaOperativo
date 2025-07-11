@@ -6,6 +6,7 @@
 #include <sys/socket.h>
 #include "Include/memory_config.h"
 #include "../../utils/src/utils/utils.h"
+#include "Include/memoriaMessageDeserialize.h"
 
 // Deserializa la petición del kernel solicitando espacio
 uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op_code) {
@@ -59,4 +60,29 @@ void serialize_answer_space(bool answer, int socket_connection) {
     // Log para verificación
     printf("[DEBUG] Memoria enviando respuesta: op_code=%d, answer=%s\n", 
            op_code, answer ? "true" : "false");
+}
+
+t_mmu_request* deserialize_mmu_request(int socket, t_log* logger) {
+    t_mmu_request* req = malloc(sizeof(t_mmu_request));
+
+    // Leer pid y niveles
+    if(recv(socket, &req->pid, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Error al recibir PID de la solicitud de MMU");
+        free(req);
+        return NULL;
+    }
+    
+    if(recv(socket, &req->levels, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Error al recibir niveles de la solicitud de MMU");
+        free(req);
+        return NULL;
+    }
+
+    req->entries = malloc(sizeof(uint32_t) * req->levels);
+    for (uint32_t i = 0; i < req->levels; i++) {
+        recv(socket, &req->entries[i], sizeof(uint32_t), 0);
+    }
+
+    log_info(logger, "Deserializado request de traducción - PID: %u - Niveles: %u", req->pid, req->levels);
+    return req;
 }
