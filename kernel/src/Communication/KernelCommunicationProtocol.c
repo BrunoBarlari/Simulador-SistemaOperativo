@@ -71,12 +71,20 @@ static void handle_sys_dump_memory_bad(int socket_conexion, t_log *logger)
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
 {
-
+  struct timespec actual;
   io_pre_received_t *io = deserialize_io_request(socket_conexion);
+  clock_gettime(CLOCK_MONOTONIC, &actual);
 
   char *io_nombre = io->nombre;
   uint32_t time = io->time;
   t_pcb *process = find_process_by_pid(io->pid);
+
+  process->last_real_burst = resta_timespec_ns_u32(&process->cpu_init_time,&actual);
+
+  printf("LA RAFAGA DEL PROCESO ERA DE %i",process->estimated_burst);
+  calculate_next_burst(process); 
+  printf("LA RAFAGA DEL PROCESO AHORA ES DE %i",process->estimated_burst);
+  
 
   log_info(logger,"RECIBO el PID %d EL PUTO IO %s esperando un tiempo de %i",process->pid,io_nombre,time);
 

@@ -128,6 +128,7 @@ t_pcb *peek_smallest_process_from_new_queue(void);
 t_pcb *peek_smallest_process_from_ready_queue(void);
 t_pcb *pop_smallest_process_from_new_queue(void);
 t_pcb *pop_smallest_process_from_ready_queue(void);
+t_pcb *pop_smallest_process_from_susp_ready_queue(void);
 /**@}*/
 
 // ========== Queue State Verification ==========
@@ -178,6 +179,8 @@ bool get_global_memory_space(void);                 ///< Query current memory av
 
 void wait_free_cpus(void);
 void post_free_cpus(void);
+
+uint32_t resta_timespec_ns_u32(struct timespec *start, struct timespec *end);
 /**@}*/
 
 #endif // STATE_MANAGEMENT_H

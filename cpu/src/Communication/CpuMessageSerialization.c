@@ -270,7 +270,7 @@ int serialize_io_instruction(t_cycle_process *process_context, char *device, uin
     if (!paquete->buffer) { free(paquete); return EXIT_FAILURE; }
 
     uint32_t device_size = strlen(device) + 1; // +1 para el terminador nulo
-    paquete->buffer->stream_size = sizeof(uint32_t) + device_size + sizeof(uint32_t);
+    paquete->buffer->stream_size = sizeof(uint32_t) + sizeof(uint32_t) + device_size + sizeof(uint32_t);
     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
     if (!paquete->buffer->stream) { free(paquete->buffer); free(paquete); return EXIT_FAILURE; }
 

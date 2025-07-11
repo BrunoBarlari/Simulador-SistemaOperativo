@@ -52,6 +52,7 @@ t_pcb *create_pcb(char *pseudocode_file, int size, t_kernel_config *config, t_lo
 
     log_info(logger, "## %i Se crea el proceso - Estado: NEW", new_pcb->pid);
     add_to_new_queue(new_pcb, logger);
+
     add_to_pcb_list(new_pcb);
 
     return new_pcb;
@@ -243,12 +244,10 @@ const char *process_state_to_string(t_process_state state)
     return (state >= NEW && state <= EXIT) ? states[state] : "UNKNOWN_STATE";
 }
 
-int calculate_next_burst(t_pcb *pcb, t_kernel_config *config)
+int calculate_next_burst(t_pcb *pcb)
 {
-    if (!pcb || !config)
+    if (!pcb)
         return 0;
-
-    double alpha = atof(config->ALFA);
 
     // Validar rango de alpha
     if (alpha < 0.0 || alpha > 1.0)

@@ -756,6 +756,95 @@ t_pcb *pop_smallest_process_from_ready_queue()
     return smaller_pcb;
 }
 
+uint32_t resta_timespec_ns_u32(struct timespec *start, struct timespec *end) {
+    time_t sec_diff = end->tv_sec - start->tv_sec;
+    long nsec_diff = end->tv_nsec - start->tv_nsec;
+
+    if (nsec_diff < 0) {
+        sec_diff -= 1;
+        nsec_diff += 1000000000;
+    }
+
+    uint64_t total_ns = (uint64_t)sec_diff * 1000000000ULL + (uint64_t)nsec_diff;
+
+    // ⚠️ Truncar a uint32_t (posible pérdida de precisión si > 4.29s)
+    return (uint32_t)total_ns;
+}
+
+
+t_pcb *pop_smallest_cpu_time_from_ready_queue(){
+
+ t_pcb *smaller_pcb = NULL;
+int smaller_pcb_index = -1;
+
+    pthread_mutex_lock(&mutex_ready);
+    if (!queue_is_empty(READY_queue))
+    {
+        t_list *ready_list = READY_queue->elements;
+        if (!list_is_empty(ready_list))
+        {
+            smaller_pcb_index = 0;
+            t_pcb *current_smallest = (t_pcb *)list_get(ready_list, 0);
+
+            for (int i = 1; i < list_size(ready_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
+                if (current_pcb->estimated_burst < current_smallest->estimated_burst)
+                {
+                    current_smallest = current_pcb;
+                    smaller_pcb_index = i;
+                }
+            }
+            smaller_pcb = list_remove(ready_list, smaller_pcb_index);
+        }
+    }
+    pthread_mutex_unlock(&mutex_ready);
+
+    if (smaller_pcb != NULL)
+    {
+        sem_wait(&sem_ready_process_count);
+    }
+
+    return smaller_pcb;
+
+} 
+
+t_pcb *pop_smallest_process_from_susp_ready_queue()
+{
+    t_pcb *smaller_pcb = NULL;
+    int smaller_pcb_index = -1;
+
+    pthread_mutex_lock(&mutex_susp_ready);
+    if (!queue_is_empty(SUSP_READY_queue))
+    {
+        t_list *susp_ready_list = SUSP_READY_queue->elements;
+        if (!list_is_empty(susp_ready_list))
+        {
+            smaller_pcb_index = 0;
+            t_pcb *current_smallest = (t_pcb *)list_get(susp_ready_list, 0);
+
+            for (int i = 1; i < list_size(susp_ready_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(susp_ready_list, i);
+                if (current_pcb->size < current_smallest->size)
+                {
+                    current_smallest = current_pcb;
+                    smaller_pcb_index = i;
+                }
+            }
+            smaller_pcb = list_remove(susp_ready_list, smaller_pcb_index);
+        }
+    }
+    pthread_mutex_unlock(&mutex_susp_ready);
+
+    if (smaller_pcb != NULL)
+    {
+        sem_wait(&sem_susp_ready_process_count);
+    }
+
+    return smaller_pcb;
+}
+
 // ================================================================================
 // FUNCIONES DE VERIFICACIÓN DE ESTADO VACÍO - ORDENADAS POR ESTADO
 // ================================================================================
