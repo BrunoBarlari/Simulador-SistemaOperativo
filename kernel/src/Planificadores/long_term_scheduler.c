@@ -199,21 +199,6 @@ static bool process_suspended_ready_queue(const char* algoritmo,t_log *logger)
 
 
 
-    // Esperar respuesta de memoria
-
-    
-        
-
-
-
-
-
-
-
-
-
-
-
 
     else if(strcmp(algoritmo,"PMCP")==0){
 
@@ -240,7 +225,7 @@ static bool process_suspended_ready_queue(const char* algoritmo,t_log *logger)
     bool memory_available = get_global_memory_space();
 
     if(memory_available){
-        t_pcb *process_to_admit = peek_smallest_process_from_susp_ready_queue();
+        t_pcb *process_to_admit = peek_smallest_process_from_susp_ready_queue(); //TODO: esto deberia ser un pop
         log_debug(logger, "LTS: PCMP (SUSP-READY) - Proceso PID: %d admitido. Moviendo a READY.",process_to_admit->pid);
 
         transition_state(process_to_admit, READY, logger);
@@ -251,7 +236,7 @@ static bool process_suspended_ready_queue(const char* algoritmo,t_log *logger)
     }
     else
     {
-        log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
+        log_info(logger, "LTS: PMCP (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
                  process_to_check->pid);
         wait_sem_memory_space();
         return false;

@@ -111,6 +111,8 @@ t_pcb *peek_from_new_queue(void);
 t_pcb *peek_from_ready_queue(void);
 t_pcb *peek_from_exec_queue(void);
 t_pcb *peek_from_blocked_queue(void);
+t_pcb *peek_from_susp_ready_queue(void);
+t_pcb *peek_smallest_process_from_susp_ready_queue(void);
 /**@}*/
 
 // ========== Priority-Based Selection Operations ==========
