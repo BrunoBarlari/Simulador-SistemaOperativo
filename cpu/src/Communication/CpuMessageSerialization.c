@@ -261,7 +261,7 @@ int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
     return EXIT_SUCCESS;
 }
 
-int serialize_io_instruction(t_cycle_process *process_context, char *device, int time)
+int serialize_io_instruction(t_cycle_process *process_context, char *device, uint32_t time)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete) return EXIT_FAILURE;

@@ -87,7 +87,6 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
     if (io_has_process_executing(io_nombre))
     {
-      printf("ESTOY AGREGANDO EL PROCESO A WAIT QUEUE POR UN IO");
       add_pcb_to_io_wait_queue(io_nombre, process, time);
     }
 

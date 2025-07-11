@@ -11,7 +11,7 @@ int deserialize_mem_instruction(t_cycle_process *process_context);
 
 int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger);
 
-int serialize_io_instruction(t_cycle_process *process_context, char *device, int time);
+int serialize_io_instruction(t_cycle_process *process_context, char *device, uint32_t time);
 
 int send_dump_memory(t_cycle_process *process_context);
 

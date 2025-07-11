@@ -21,6 +21,7 @@ static void execute_process_fifo(t_log *logger)
     }
 
     transition_state(process_to_execute, EXEC, logger);
+    add_to_exec_queue(process_to_execute);
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
     log_info(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
 
@@ -58,6 +59,7 @@ static void execute_process_sjf(t_log *logger)
 static void execute_process_srt(t_log *logger)
 {
     // Implementación pendiente para SRT
+    //semaforo que se active cada vez que llega un proceso a ready/suspready
     //TODO: cambiar esta funcion a que devuelva la de menor rafaga de entre todos los procesos de todas las cpus
     log_debug(logger, "STS: Algoritmo SRT no implementado aún");
 }

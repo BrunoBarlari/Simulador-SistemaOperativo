@@ -560,6 +560,20 @@ t_pcb *peek_from_ready_queue()
     return pcb;
 }
 
+t_pcb *peek_from_susp_ready_queue()
+{
+    t_pcb *pcb = NULL;
+
+    pthread_mutex_lock(&mutex_susp_ready);
+    if (!queue_is_empty(SUSP_READY_queue))
+    {
+        pcb = queue_peek(SUSP_READY_queue);
+    }
+    pthread_mutex_unlock(&mutex_susp_ready);
+
+    return pcb;
+}
+
 t_pcb *peek_from_exec_queue()
 {
     t_pcb *pcb = NULL;
@@ -614,6 +628,32 @@ t_pcb *peek_smallest_process_from_new_queue()
         }
     }
     pthread_mutex_unlock(&mutex_new);
+
+    return smaller_pcb;
+}
+
+t_pcb *peek_smallest_process_from_susp_ready_queue()
+{
+    t_pcb *smaller_pcb = NULL;
+
+    pthread_mutex_lock(&mutex_susp_ready);
+    if (!queue_is_empty(SUSP_READY_queue))
+    {
+        t_list *susp_ready_list = SUSP_READY_queue->elements;
+        if (!list_is_empty(susp_ready_list))
+        {
+            smaller_pcb = (t_pcb *)list_get(susp_ready_list, 0);
+            for (int i = 1; i < list_size(susp_ready_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(susp_ready_list, i);
+                if (current_pcb->size < smaller_pcb->size)
+                {
+                    smaller_pcb = current_pcb;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&mutex_susp_ready);
 
     return smaller_pcb;
 }
