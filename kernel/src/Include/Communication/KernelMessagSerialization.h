@@ -7,6 +7,7 @@
 #include <sys/socket.h>
 #include "../../utils/src/utils/utils.h"
 #include "io_connections_list.h"
+#include "../state_managment.h"
 
 // Define message structure types
 typedef struct
@@ -37,6 +38,6 @@ char *deserialize_send_IoName(int socket_conection);
 void *serialize_io_time(uint32_t time, uint32_t pid, op_code_t op_code, int socket_conexion);
 //io_received_t *deserialize_io_time(int socket_conexion);
 t_process_recv *deserialize_process_recv(int socket_conection);
-io_received_t *deserialize_io_request(int socket_conexion);
+io_pre_received_t *deserialize_io_request(int socket_conexion);
 
 #endif /* KERNEL_MESSAGE_SERIALIZATION_H_ */

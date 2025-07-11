@@ -14,6 +14,7 @@
 
 // ========== Local Kernel Includes ==========
 #include "../Include/process_structure.h"
+#include "../Include/kernel_structure.h"
 
 // ========== Queue Management Lifecycle ==========
 
@@ -74,6 +75,7 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger);
  * @param pcb Process Control Block to register
  */
 void add_to_pcb_list(t_pcb *pcb);
+t_pcb* find_process_by_pid(uint32_t pid);
 
 // ========== Queue Addition Operations ==========
 

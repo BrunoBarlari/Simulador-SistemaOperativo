@@ -29,5 +29,6 @@
  * @param args Argumentos de conexión que incluyen socket y logger
  */
 void process_kernel_connections(void *args);
+int handle_io_disconnection(int socket_conexion);
 
 #endif /* KERNEL_COMMUNICATION_PROTOCOL_H_ */
