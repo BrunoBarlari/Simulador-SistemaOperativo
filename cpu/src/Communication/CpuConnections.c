@@ -8,9 +8,7 @@
 #include <string.h>
 #include <sys/socket.h>
 
-extern t_cycle_process* process_context;
-
-int pedir_marco_a_memoria(uint32_t pid, uint32_t* entradas, uint32_t niveles, t_log* logger) {
+int pedir_marco_a_memoria(uint32_t pid, uint32_t* entradas, uint32_t niveles, t_log* logger, t_cycle_process* process_context) {
     t_mmu_request request;
     request.pid = pid;
     request.levels = niveles;
@@ -33,7 +31,7 @@ int pedir_marco_a_memoria(uint32_t pid, uint32_t* entradas, uint32_t niveles, t_
 
     // Enviar tamaño del stream
     if (send(process_context->socket_memoria, &size, sizeof(uint32_t), 0) <= 0) {
-        log_error(logger, "Fallo al enviar tamaño del mensaje a Memoria");
+        log_error(logger, "Fallo a∫l enviar tamaño del mensaje a Memoria");
         free(request.entries);
         free(stream);
         return -1;

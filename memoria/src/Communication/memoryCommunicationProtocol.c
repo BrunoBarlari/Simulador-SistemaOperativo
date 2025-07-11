@@ -467,7 +467,14 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
         }
 
         if (i < request->levels - 1) {
-            tabla_actual = entrada->next_level_table;
+            // Validamos existencia de subtabla antes de acceder
+            if (tabla_actual->subtables == NULL || tabla_actual->subtables[entrada_idx] == NULL) {
+                log_error(logger, "Subtabla faltante en nivel %u, entrada %u", i, entrada_idx);
+                uint32_t marco_invalido = UINT32_MAX;
+                send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+                return;
+            }
+            tabla_actual = tabla_actual->subtables[entrada_idx];
         }
     }
 

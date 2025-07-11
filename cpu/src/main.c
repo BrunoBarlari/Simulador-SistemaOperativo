@@ -18,6 +18,7 @@ sem_t sem_execute_process;
 sem_t sem_process_recieved;
 
 t_mem_params *mem_params;
+
 // tlb_algoritmo_t tlb_algorithm;
 int tlb_max_entries;
 

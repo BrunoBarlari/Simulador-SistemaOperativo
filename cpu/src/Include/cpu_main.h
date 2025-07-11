@@ -22,7 +22,6 @@ typedef struct
     uint32_t levels_of_tables;   // Cantidad de niveles de tablas
 } t_mem_params;
 
-// Declaro t_mem_params como variable global
 extern t_mem_params *mem_params;
 
 // Declaro variables TLB como variables globales
