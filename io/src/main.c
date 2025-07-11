@@ -57,7 +57,7 @@ int main(int argc, char *argv[])
     {
         io_pre_received_t *recv = deserialize_io_time(socket_kernel);
 
-        log_info(logger_io, "Inicio de IO: “## PID: %d - Inicio de IO - Tiempo:%d”", recv->pid, recv->time); //Segmentation fault 
+        log_info(logger_io, "Inicio de IO: “## PID: %i - Inicio de IO - Tiempo:%d”", recv->pid, recv->time); //Segmentation fault 
         usleep(recv->time);
         log_info(logger_io, "Finalización de IO: “## PID: %d - Fin de IO”", recv->pid);
         //serialize_send_IoName(logger_io, nombre_io, IO_FINISHED_OK, socket_kernel); //buscar la funcion de cpu que pide el io time

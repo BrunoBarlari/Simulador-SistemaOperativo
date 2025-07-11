@@ -30,7 +30,7 @@ typedef struct
 {
     char *nombre;  // Name of the IO device
     uint32_t time; // Time for the IO operation
-    uint32_t *pid; //TODO: cambiar por pid y buscar en una lista ese proceso
+    uint32_t pid; //TODO: cambiar por pid y buscar en una lista ese proceso
 
 } io_pre_received_t;
 
