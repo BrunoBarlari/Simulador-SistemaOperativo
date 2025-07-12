@@ -111,6 +111,8 @@ t_pcb *peek_from_new_queue(void);
 t_pcb *peek_from_ready_queue(void);
 t_pcb *peek_from_exec_queue(void);
 t_pcb *peek_from_blocked_queue(void);
+t_pcb *peek_from_susp_ready_queue(void);
+t_pcb *peek_smallest_process_from_susp_ready_queue(void);
 /**@}*/
 
 // ========== Priority-Based Selection Operations ==========
@@ -126,6 +128,7 @@ t_pcb *peek_smallest_process_from_new_queue(void);
 t_pcb *peek_smallest_process_from_ready_queue(void);
 t_pcb *pop_smallest_process_from_new_queue(void);
 t_pcb *pop_smallest_process_from_ready_queue(void);
+t_pcb *pop_smallest_process_from_susp_ready_queue(void);
 /**@}*/
 
 // ========== Queue State Verification ==========
@@ -176,6 +179,9 @@ bool get_global_memory_space(void);                 ///< Query current memory av
 
 void wait_free_cpus(void);
 void post_free_cpus(void);
+t_pcb *pop_smallest_cpu_time_from_ready_queue();
+
+uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end);
 /**@}*/
 
 #endif // STATE_MANAGEMENT_H

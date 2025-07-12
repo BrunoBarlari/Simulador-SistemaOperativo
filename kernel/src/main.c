@@ -16,6 +16,8 @@
 // FUNCIONES AUXILIARES PRIVADAS
 // =============================================================================
 
+double alpha; // Variable global para el valor de alpha
+
 static bool _initialize_logger(t_log **logger)
 {
     *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_INFO);
@@ -50,6 +52,7 @@ static bool _load_kernel_configuration(t_kernel_config **config, t_log *logger)
     }
 
     log_debug(logger, "Configuración del Kernel cargada correctamente");
+
     return true;
 }
 
@@ -158,6 +161,8 @@ int main(int argc, char *argv[])
         exit_code = EXIT_FAILURE;
         goto cleanup;
     }
+    //Declaro Alpha
+    alpha = atof(config->ALFA);
 
     // Establecer conexión con memoria
     if (!_connect_to_memory(&socket_mem, config, logger))
