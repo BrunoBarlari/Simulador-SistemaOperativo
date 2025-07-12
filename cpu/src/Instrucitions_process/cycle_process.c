@@ -55,6 +55,7 @@ void * wait_interrupt(void* args)
     // Cerrar el socket de interrupciones
     close(process_context->socket_interrupt);
     process_context->socket_interrupt = -1;
+    process_context->conection_failed = true;
     return NULL;
 }
 
@@ -65,19 +66,12 @@ void * wait_process(void* args)
     log_debug(process_context->logger, "Iniciando hilo de recepción de procesos...");
     
     // Esperar procesos en el socket
-    while (process_context->socket_dispatch)
-    {
-        
-        // Esperar a recibir un proceso del kernel
-        log_debug(process_context->logger, "Esperando proceso...");
-        
-        // Esperar a recibir un proceso del kernel
+    // Esperar a recibir un proceso del kernel
+    log_debug(process_context->logger, "Esperando proceso...");
 
-        if(deserialize_process(process_context))
-        {
-            log_error(process_context->logger, "Error al recibir el proceso desde el kernel");
-            break;
-        }
+    while (deserialize_process(process_context) !=1)
+    {
+        // Esperar a recibir un proceso del kernel
         sem_post(&sem_process_recieved);
         
     }
@@ -86,6 +80,8 @@ void * wait_process(void* args)
     // Cerrar el socket de dispatch
     close(process_context->socket_dispatch);
     process_context->socket_dispatch = -1;
+    process_context->conection_failed = true;
+    sem_post(&sem_process_recieved);
     return NULL;
 }
 

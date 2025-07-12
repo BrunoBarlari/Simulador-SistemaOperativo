@@ -8,6 +8,7 @@
 #include "../../utils/src/utils/utils.h"
 #include "Include/memoriaMessageDeserialize.h"
 
+
 // Deserializa la petición del kernel solicitando espacio
 uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op_code) {
     uint32_t process_size;
@@ -46,6 +47,54 @@ uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op
     stream = NULL;
     log_info("El tamano del proceso es: %u", process_size);
     return process_size;
+}
+
+int serialize_memory_parameters(int socket_connection, memory_module_t* memory_module) {
+    // Serializar los parámetros de memoria
+    uint16_t page_size = atoi(memory_module->config->TAM_PAGINA);
+    uint16_t entries_per_table = atoi(memory_module->config->ENTRADAS_POR_TABLA);
+    uint16_t levels = atoi(memory_module->config->CANTIDAD_NIVELES);
+
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete) return EXIT_FAILURE;
+
+    paquete->op_code = MEM_PARAMETERS;
+    paquete->buffer = malloc(sizeof(t_buffer_V2));
+    if (!paquete->buffer) { free(paquete); return EXIT_FAILURE; }
+
+    // Serializar los parámetros
+    paquete->buffer->stream_size = sizeof(uint16_t) * 3; // page_size, swap_size, levels
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream) { free(paquete->buffer); free(paquete); return EXIT_FAILURE; }
+    uint32_t offset = 0;
+    memcpy(paquete->buffer->stream + offset, &page_size, sizeof(uint16_t));
+    offset += sizeof(uint16_t);
+    memcpy(paquete->buffer->stream + offset, &entries_per_table, sizeof(uint16_t));
+    offset += sizeof(uint16_t);
+    memcpy(paquete->buffer->stream + offset, &levels, sizeof(uint16_t));
+
+    // Enviar op_code
+    if (send(socket_connection, &(paquete->op_code), sizeof(op_code_t), 0) == -1) {
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+    // Enviar tamaño del stream
+    if (send(socket_connection, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1) {
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+    // Enviar stream
+    if (send(socket_connection, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1) {
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return EXIT_SUCCESS;
+    
 }
 
 // Serializa y envía la respuesta al kernel

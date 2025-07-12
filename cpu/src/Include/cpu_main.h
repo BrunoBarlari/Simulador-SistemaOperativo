@@ -13,6 +13,7 @@ typedef struct
     t_log *logger;
     bool interrupt_received;
     bool exit;
+    bool conection_failed;
 } t_cycle_process;
 
 typedef struct

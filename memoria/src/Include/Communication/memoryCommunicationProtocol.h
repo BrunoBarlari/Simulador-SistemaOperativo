@@ -9,6 +9,7 @@ void memory_process_connections(void *args);
 void init_memory_module_global(memory_module_t* memory_module);
 
 // Funciones para manejar diferentes tipos de mensajes
+void handle_memory_parameters(int socket_connection, t_log* logger);
 void handle_ask_for_space(int socket_connection, t_log* logger);
 void handle_memory_dump(int socket_connection, t_log* logger);
 void handle_process_exit(int socket_connection, t_log* logger);
@@ -21,6 +22,7 @@ void handle_write_memory(int socket_connection, t_log* logger);
 void handle_mmu_translation(int socket_conexion, t_log* logger);
 
 // Funciones auxiliares para enviar respuestas
+void send_memory_parameters(int socket_connection, memory_module_t* memory_module, t_log* logger);
 void send_dump_response(int socket_connection, bool success, t_log* logger);
 void send_exit_response(int socket_connection, bool success, t_log* logger);
 void send_init_response(int socket_connection, bool success, t_log* logger);

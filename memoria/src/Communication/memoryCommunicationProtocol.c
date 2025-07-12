@@ -47,6 +47,7 @@ void memory_process_connections(void *args)
 
         case HANDSHAKEMEMORIA:
             log_info(logger, "CPU conectado");
+            handle_memory_parameters(socket_conexion, logger);            
             break;
 
         case ASK_FOR_SPACE:
@@ -104,6 +105,17 @@ void memory_process_connections(void *args)
         }
     }
 }
+
+//Función para enviar parametros a CPU
+void handle_memory_parameters(int socket_connection, t_log* logger) {
+    if (g_memory_module == NULL) {
+        log_error(logger, "Módulo de memoria no inicializado");
+        return;
+    }
+    // Serializar los parámetros de memoria
+    send_memory_parameters(socket_connection, g_memory_module, logger);
+}
+
 
 // Función para manejar solicitud de espacio
 void handle_ask_for_space(int socket_connection, t_log* logger) {
@@ -373,6 +385,20 @@ void handle_mmu_translation(int socket_connection, t_log* logger) {
 }
 
 // Funciones auxiliares para enviar respuestas
+
+void send_memory_parameters(int socket_connection, memory_module_t* memory_module, t_log* logger) {
+    if (memory_module == NULL) {
+        log_error(logger, "Módulo de memoria no inicializado");
+        return;
+    }
+    if (serialize_memory_parameters(socket_connection, memory_module) == EXIT_FAILURE) {
+        log_error(logger, "Error al serializar los parámetros de memoria");
+        return;
+    }
+    log_info(logger, "[MEMORIA] Parámetros enviados a la CPU: Tamaño de página: %s, Entradas por tabla: %s, Niveles de tablas: %s", 
+             memory_module->config->TAM_PAGINA, memory_module->config->ENTRADAS_POR_TABLA, memory_module->config->CANTIDAD_NIVELES);
+}
+
 void send_dump_response(int socket_connection, bool success, t_log* logger) {
     op_code_t response_code = success ? SYS_DUMP_MEMORY_OK : SYS_DUMP_MEMORY_BAD;
     send(socket_connection, &response_code, sizeof(op_code_t), 0);
@@ -482,4 +508,3 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
     log_info(logger, "Traducción completa - PID: %u - Marco: %u", request->pid, marco);
     send(socket_connection, &marco, sizeof(uint32_t), 0);
 }
-
