@@ -179,8 +179,9 @@ bool get_global_memory_space(void);                 ///< Query current memory av
 
 void wait_free_cpus(void);
 void post_free_cpus(void);
+t_pcb *pop_smallest_cpu_time_from_ready_queue();
 
-uint32_t resta_timespec_ns_u32(struct timespec *start, struct timespec *end);
+uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end);
 /**@}*/
 
 #endif // STATE_MANAGEMENT_H

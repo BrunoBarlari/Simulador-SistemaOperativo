@@ -79,14 +79,12 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   uint32_t time = io->time;
   t_pcb *process = find_process_by_pid(io->pid);
 
-  process->last_real_burst = resta_timespec_ns_u32(&process->cpu_init_time,&actual);
+  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time,&actual);
 
   printf("LA RAFAGA DEL PROCESO ERA DE %i",process->estimated_burst);
   calculate_next_burst(process); 
   printf("LA RAFAGA DEL PROCESO AHORA ES DE %i",process->estimated_burst);
-  
 
-  log_info(logger,"RECIBO el PID %d EL PUTO IO %s esperando un tiempo de %i",process->pid,io_nombre,time);
 
   if (is_io_device_connected(io_nombre))
   {

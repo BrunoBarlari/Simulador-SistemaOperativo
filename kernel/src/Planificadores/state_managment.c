@@ -756,19 +756,20 @@ t_pcb *pop_smallest_process_from_ready_queue()
     return smaller_pcb;
 }
 
-uint32_t resta_timespec_ns_u32(struct timespec *start, struct timespec *end) {
+uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end) {
     time_t sec_diff = end->tv_sec - start->tv_sec;
     long nsec_diff = end->tv_nsec - start->tv_nsec;
 
     if (nsec_diff < 0) {
         sec_diff -= 1;
-        nsec_diff += 1000000000;
+        nsec_diff += 1000000000L;
     }
 
+    // Convertir todo a nanosegundos
     uint64_t total_ns = (uint64_t)sec_diff * 1000000000ULL + (uint64_t)nsec_diff;
 
-    // ⚠️ Truncar a uint32_t (posible pérdida de precisión si > 4.29s)
-    return (uint32_t)total_ns;
+    // Pasar a milisegundos (truncando decimales)
+    return (uint32_t)(total_ns / 1000000ULL);
 }
 
 
@@ -789,7 +790,7 @@ int smaller_pcb_index = -1;
             for (int i = 1; i < list_size(ready_list); i++)
             {
                 t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
-                if (current_pcb->estimated_burst < current_smallest->estimated_burst)
+                if ((current_pcb->estimated_burst) < (current_smallest->estimated_burst))
                 {
                     current_smallest = current_pcb;
                     smaller_pcb_index = i;

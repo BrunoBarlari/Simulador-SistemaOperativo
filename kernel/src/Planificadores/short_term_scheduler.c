@@ -44,14 +44,14 @@ static void execute_process_sjf(t_log *logger)
         return;
     }
 
-    transition_state(process_to_execute, EXEC, logger);
+    transition_state(process_to_execute, EXEC, logger); //este tira seg fault
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
     log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
 
 
     clock_gettime(CLOCK_MONOTONIC, &process_to_execute->cpu_init_time);
     serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
-    log_debug(logger, "El proceso ID: %d está volvió de cpu y hago algo", process_to_execute->pid);
+    log_debug(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida", process_to_execute->pid);
 }
 
 /**

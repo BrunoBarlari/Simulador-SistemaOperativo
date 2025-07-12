@@ -44,6 +44,7 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
 
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        trigger_sts_post();
 
         log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY.",
                   process_to_admit->pid);
@@ -100,6 +101,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
 
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        trigger_sts_post();
 
         log_info(logger, "LTS: PMCP (NEW) - Proceso PID: %d movido a READY.",
                  process_to_admit->pid);
@@ -185,6 +187,8 @@ static bool try_admit_process_fifo_from_susp_ready(t_log *logger)
 
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        trigger_sts_post();
+
 
         log_debug(logger, "LTS: FIFO (SUSP_READY) - Proceso PID: %d movido a READY.",
                   process_to_admit->pid);
@@ -231,6 +235,7 @@ static bool try_admit_process_pmcp_from_susp_ready(t_log *logger)
 
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        trigger_sts_post();
 
         log_info(logger, "LTS: PMCP (SUSP_READY) - Proceso PID: %d movido a READY.",
                  process_to_admit->pid);
