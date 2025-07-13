@@ -9,6 +9,9 @@
 #include <semaphore.h>
 #include <stdbool.h>
 
+#include <time.h>      // Para clock_gettime, struct timespec
+#include <stdint.h>    // (opcional) Para uint64_t, uint32_t si los usás
+
 #include "../../../../utils/src/utils/utils.h"
 #include "Include/Communication/KernelMessagSerialization.h"
 #include "Include/Communication/KernelConnections.h"
