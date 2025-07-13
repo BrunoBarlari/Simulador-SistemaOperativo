@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <commons/log.h>
+#include "../memory_instructions.h"
 
 // Estructura para una entrada de tabla de páginas
 typedef struct {
@@ -30,6 +31,8 @@ typedef struct {
     uint32_t levels;              // Cantidad de niveles de paginación
     uint32_t entries_per_table;   // Entradas por tabla
     uint32_t page_size;           // Tamaño de página
+    Instruction* instructions;    // Array para guardar las instrucciones leídas
+    int num_instructions;         // La cantidad de instrucciones en ese array
 } process_page_tables_t;
 
 // Funciones para manejo de tablas de páginas
@@ -43,11 +46,8 @@ uint32_t translate_virtual_address(process_page_tables_t* tables, uint32_t virtu
 bool set_page_table_entry(process_page_tables_t* tables, uint32_t virtual_address, uint32_t frame_number, bool present, t_log* logger);
 page_table_entry_t* get_page_table_entry(process_page_tables_t* tables, uint32_t virtual_address, t_log* logger);
 
-// Funciones para manejo de marcos
-bool is_frame_allocated(uint32_t frame_number);
-void allocate_frame(uint32_t frame_number);
-void free_frame(uint32_t frame_number);
-uint32_t find_free_frame(void);
+// Función para recorrer recursivamente las tablas de páginas
+void traverse_page_tables(page_table_t* table, void (*callback_function)(page_table_entry_t*));
 
 // Funciones auxiliares
 void init_frame_bitmap(uint32_t frame_count);

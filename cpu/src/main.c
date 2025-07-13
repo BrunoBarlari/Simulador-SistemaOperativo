@@ -165,7 +165,7 @@ int main(int argc, char *argv[])
         {
 
             //sleep(5) El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu 
-
+            sleep(5);
 
          
             log_debug(logger, "Corriendo el ciclo de ejecución...");

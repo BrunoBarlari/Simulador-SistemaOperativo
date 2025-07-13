@@ -12,6 +12,46 @@
 #include "Include/memory_config.h"
 #include "Include/memory_instructions.h"
 
+// Estructura para callback de suspensión
+typedef struct {
+    memory_module_t* memory_module;
+    uint32_t pid;
+    uint32_t page_size;
+    uint32_t pages_suspended;
+    t_log* logger;
+} suspend_callback_data_t;
+
+// Estructura para callback de des-suspensión
+typedef struct {
+    memory_module_t* memory_module;
+    uint32_t pid;
+    uint32_t page_size;
+    uint32_t pages_restored;
+    t_log* logger;
+} desuspend_callback_data_t;
+
+// Estructura para callback de finalización
+typedef struct {
+    memory_module_t* memory_module;
+    uint32_t frames_freed;
+} finish_callback_data_t;
+
+// Estructura para callback de memory dump
+typedef struct {
+    memory_module_t* memory_module;
+    uint32_t pid;
+    uint32_t page_size;
+    FILE* dump_file;
+    uint32_t total_size;
+    t_log* logger;
+} dump_callback_data_t;
+
+// Variables globales para callback data
+static suspend_callback_data_t* g_suspend_callback_data = NULL;
+static desuspend_callback_data_t* g_desuspend_callback_data = NULL;
+static finish_callback_data_t* g_finish_callback_data = NULL;
+static dump_callback_data_t* g_dump_callback_data = NULL;
+
 memory_module_t* create_memory_module(const char* config_path, t_log* logger) {
     memory_module_t* memory_module = malloc(sizeof(memory_module_t));
     if (memory_module == NULL) {
@@ -44,12 +84,8 @@ memory_module_t* create_memory_module(const char* config_path, t_log* logger) {
         return NULL;
     }
     
-    // Inicializar bitmap de marcos
-    uint32_t frame_count = total_memory / page_size;
-    init_frame_bitmap(frame_count);
-    
-    // Crear archivo SWAP
-    memory_module->swap_memory = create_swap_memory(memory_module->config->PATH_SWAPFILE, 1000); // Máximo 1000 entradas
+    // Crear archivo SWAP con gestión de bloques
+    memory_module->swap_memory = create_swap_memory(memory_module->config->PATH_SWAPFILE, 1000, page_size); // Máximo 1000 entradas, bloque del tamaño de página
     if (memory_module->swap_memory == NULL) {
         log_error(logger, "Error al crear archivo SWAP");
         destroy_real_memory_space(memory_module->real_memory);
@@ -105,7 +141,6 @@ void destroy_memory_module(memory_module_t* memory_module) {
     // Destruir estructuras de memoria
     destroy_swap_memory(memory_module->swap_memory);
     destroy_real_memory_space(memory_module->real_memory);
-    destroy_frame_bitmap();
     
     // Destruir mutex
     pthread_mutex_destroy(&memory_module->memory_mutex);
@@ -133,13 +168,8 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
     uint32_t required_frames = (process_size + page_size - 1) / page_size; // Redondear hacia arriba
     
-    // Verificar si hay suficientes marcos libres
-    uint32_t available_frames = 0;
-    for (uint32_t i = 0; i < memory_module->real_memory->frame_count; i++) {
-        if (!is_frame_allocated(i)) {
-            available_frames++;
-        }
-    }
+    // Verificar si hay suficientes marcos libres usando la función centralizada
+    uint32_t available_frames = get_available_frames_count(memory_module->real_memory);
     
     if (available_frames < required_frames) {
         log_error(logger, "No hay suficientes marcos libres para el proceso %u. Necesita: %u, Disponibles: %u", 
@@ -161,7 +191,7 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     
     // Asignar marcos y configurar tablas de páginas
     for (uint32_t page = 0; page < required_frames; page++) {
-        uint32_t frame = find_free_frame();
+        uint32_t frame = find_free_frame(memory_module->real_memory);
         if (frame == UINT32_MAX) {
             log_error(logger, "Error al asignar marco para página %u del proceso %u", page, pid);
             destroy_process_page_tables(process_tables);
@@ -172,12 +202,44 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
         uint32_t virtual_address = page * page_size;
         if (!set_page_table_entry(process_tables, virtual_address, frame, true, logger)) {
             log_error(logger, "Error al configurar entrada de tabla de páginas para proceso %u", pid);
-            free_frame(frame);
+            free_frame(memory_module->real_memory, frame);
             destroy_process_page_tables(process_tables);
             pthread_mutex_unlock(&memory_module->memory_mutex);
             return false;
         }
     }
+    
+    // --- AÑADIR LÓGICA DE CARGA DE INSTRUCCIONES ---
+    log_info(logger, "Cargando instrucciones para el proceso %u...", pid);
+    
+    // Construir la ruta completa al archivo de pseudocódigo
+    // Por ahora usamos un nombre genérico, en una implementación real necesitarías obtener el nombre real
+    char pseudocode_filename[256];
+    snprintf(pseudocode_filename, sizeof(pseudocode_filename), "proceso_%u.txt", pid);
+    
+    char pseudocode_path[512];
+    snprintf(pseudocode_path, sizeof(pseudocode_path), "%s/%s", memory_module->config->PATH_INSTRUCCIONES, pseudocode_filename);
+    
+    // Reservar memoria para el array de instrucciones
+    process_tables->instructions = malloc(sizeof(Instruction) * MAX_INSTRUCTIONS);
+    if (process_tables->instructions == NULL) {
+        log_error(logger, "Error al alocar memoria para instrucciones del proceso %u", pid);
+        destroy_process_page_tables(process_tables);
+        pthread_mutex_unlock(&memory_module->memory_mutex);
+        return false;
+    }
+    
+    // Llamar a la función de memory_instructions.c para leer el archivo
+    if (readInstructionsFromFile(pseudocode_path, process_tables->instructions, &process_tables->num_instructions, logger) != 0) {
+        log_error(logger, "No se pudieron cargar las instrucciones para el proceso %u desde %s", pid, pseudocode_path);
+        // Si falla, deshacer toda la inicialización
+        destroy_process_page_tables(process_tables);
+        pthread_mutex_unlock(&memory_module->memory_mutex);
+        return false;
+    }
+    
+    log_info(logger, "Instrucciones cargadas exitosamente para el proceso %u: %d instrucciones", pid, process_tables->num_instructions);
+    // --- FIN DE LA LÓGICA DE CARGA DE INSTRUCCIONES ---
     
     // Agregar tablas de páginas a la lista
     list_add(memory_module->process_tables, process_tables);
@@ -201,6 +263,31 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     return true;
 }
 
+void suspend_page_callback(page_table_entry_t* entry) {
+    if (g_suspend_callback_data == NULL) return;
+    
+    if (entry->present) {
+        // Leer página de memoria y escribir en SWAP
+        void* page_data = malloc(g_suspend_callback_data->page_size);
+        if (page_data == NULL) {
+            log_error(g_suspend_callback_data->logger, "Error al alocar memoria para página del proceso %u", g_suspend_callback_data->pid);
+            return;
+        }
+        
+        if (read_memory_page(g_suspend_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_suspend_callback_data->logger)) {
+            if (write_page_to_swap(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number, page_data, g_suspend_callback_data->page_size, g_suspend_callback_data->logger)) {
+                // Marcar página como no presente y liberar marco
+                entry->present = false;
+                entry->swap_offset = 0; // En una implementación real, guardaríamos el offset real
+                free_frame(g_suspend_callback_data->memory_module->real_memory, entry->frame_number);
+                g_suspend_callback_data->pages_suspended++;
+            }
+        }
+        
+        free(page_data);
+    }
+}
+
 bool suspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger) {
     if (memory_module == NULL) return false;
     
@@ -214,51 +301,61 @@ bool suspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger
     }
     
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
-    uint32_t pages_suspended = 0;
     
-    // Recorrer todas las páginas del proceso y escribirlas en SWAP
-    // Nota: Esta es una implementación simplificada. En una implementación real,
-    // necesitaríamos recorrer todas las entradas de las tablas de páginas
+    // Usar traverse_page_tables para recorrer todas las páginas del proceso
+    suspend_callback_data_t callback_data = {
+        .memory_module = memory_module,
+        .pid = pid,
+        .page_size = page_size,
+        .pages_suspended = 0,
+        .logger = logger
+    };
     
-    // Por simplicidad, asumimos que el proceso tiene páginas consecutivas
-    // desde la dirección virtual 0
-    uint32_t max_pages = 1000; // Límite arbitrario para evitar bucle infinito
+    // Asignar datos a la variable global
+    g_suspend_callback_data = &callback_data;
     
-    for (uint32_t page = 0; page < max_pages; page++) {
-        uint32_t virtual_address = page * page_size;
-        page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger);
-        
-        if (entry == NULL) {
-            // No hay más páginas para este proceso
-            break;
-        }
-        
-        if (entry->present) {
-            // Leer página de memoria y escribir en SWAP
-            void* page_data = malloc(page_size);
-            if (page_data == NULL) {
-                log_error(logger, "Error al alocar memoria para página %u del proceso %u", page, pid);
-                continue;
-            }
-            
-            if (read_memory_page(memory_module->real_memory, entry->frame_number, page_data, logger)) {
-                if (write_page_to_swap(memory_module->swap_memory, pid, page, page_data, page_size, logger)) {
-                    // Marcar página como no presente y liberar marco
-                    entry->present = false;
-                    entry->swap_offset = 0; // En una implementación real, guardaríamos el offset real
-                    free_frame(entry->frame_number);
-                    pages_suspended++;
-                }
-            }
-            
-            free(page_data);
-        }
-    }
+    traverse_page_tables(process_tables->root_table, suspend_page_callback);
     
-    log_info(logger, "Proceso %u suspendido. Páginas escritas en SWAP: %u", pid, pages_suspended);
+    // Limpiar variable global
+    g_suspend_callback_data = NULL;
+    
+    log_info(logger, "Proceso %u suspendido. Páginas escritas en SWAP: %u", pid, callback_data.pages_suspended);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
+}
+
+void desuspend_page_callback(page_table_entry_t* entry) {
+    if (g_desuspend_callback_data == NULL) return;
+    
+    if (!entry->present) {
+        // Buscar marco libre
+        uint32_t frame = find_free_frame(g_desuspend_callback_data->memory_module->real_memory);
+        if (frame == UINT32_MAX) {
+            log_error(g_desuspend_callback_data->logger, "No hay marcos libres para restaurar proceso %u", g_desuspend_callback_data->pid);
+            return;
+        }
+        
+        // Leer página desde SWAP
+        void* page_data = malloc(g_desuspend_callback_data->page_size);
+        if (page_data == NULL) {
+            log_error(g_desuspend_callback_data->logger, "Error al alocar memoria para restaurar página del proceso %u", g_desuspend_callback_data->pid);
+            free_frame(g_desuspend_callback_data->memory_module->real_memory, frame);
+            return;
+        }
+        
+        if (read_page_from_swap(g_desuspend_callback_data->memory_module->swap_memory, g_desuspend_callback_data->pid, entry->frame_number, page_data, g_desuspend_callback_data->page_size, g_desuspend_callback_data->logger)) {
+            if (write_memory_page(g_desuspend_callback_data->memory_module->real_memory, frame, page_data, g_desuspend_callback_data->logger)) {
+                // Actualizar entrada de tabla de páginas
+                entry->frame_number = frame;
+                entry->present = true;
+                entry->dirty = false;
+                g_desuspend_callback_data->pages_restored++;
+            }
+        }
+        
+        free(page_data);
+    }
 }
 
 bool desuspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger) {
@@ -274,53 +371,37 @@ bool desuspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logg
     }
     
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
-    uint32_t pages_restored = 0;
     
-    // Recorrer todas las páginas del proceso y restaurarlas desde SWAP
-    uint32_t max_pages = 1000; // Límite arbitrario
+    // Usar traverse_page_tables para recorrer todas las páginas del proceso
+    desuspend_callback_data_t callback_data = {
+        .memory_module = memory_module,
+        .pid = pid,
+        .page_size = page_size,
+        .pages_restored = 0,
+        .logger = logger
+    };
     
-    for (uint32_t page = 0; page < max_pages; page++) {
-        uint32_t virtual_address = page * page_size;
-        page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger);
-        
-        if (entry == NULL) {
-            break;
-        }
-        
-        if (!entry->present) {
-            // Buscar marco libre
-            uint32_t frame = find_free_frame();
-            if (frame == UINT32_MAX) {
-                log_error(logger, "No hay marcos libres para restaurar proceso %u", pid);
-                break;
-            }
-            
-            // Leer página desde SWAP
-            void* page_data = malloc(page_size);
-            if (page_data == NULL) {
-                log_error(logger, "Error al alocar memoria para restaurar página %u del proceso %u", page, pid);
-                free_frame(frame);
-                continue;
-            }
-            
-            if (read_page_from_swap(memory_module->swap_memory, pid, page, page_data, page_size, logger)) {
-                if (write_memory_page(memory_module->real_memory, frame, page_data, logger)) {
-                    // Actualizar entrada de tabla de páginas
-                    entry->frame_number = frame;
-                    entry->present = true;
-                    entry->dirty = false;
-                    pages_restored++;
-                }
-            }
-            
-            free(page_data);
-        }
-    }
+    // Asignar datos a la variable global
+    g_desuspend_callback_data = &callback_data;
     
-    log_info(logger, "Proceso %u des-suspendido. Páginas restauradas: %u", pid, pages_restored);
+    traverse_page_tables(process_tables->root_table, desuspend_page_callback);
+    
+    // Limpiar variable global
+    g_desuspend_callback_data = NULL;
+    
+    log_info(logger, "Proceso %u des-suspendido. Páginas restauradas: %u", pid, callback_data.pages_restored);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
+}
+
+void finish_page_callback(page_table_entry_t* entry) {
+    if (g_finish_callback_data == NULL) return;
+    
+    if (entry->present) {
+        free_frame(g_finish_callback_data->memory_module->real_memory, entry->frame_number);
+        g_finish_callback_data->frames_freed++;
+    }
 }
 
 bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger) {
@@ -336,22 +417,19 @@ bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger)
         return false;
     }
     
-    // Liberar marcos de memoria
-    uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
-    uint32_t frames_freed = 0;
+    // Liberar marcos de memoria usando traverse_page_tables
+    finish_callback_data_t callback_data = {
+        .memory_module = memory_module,
+        .frames_freed = 0
+    };
     
-    uint32_t max_pages = 1000;
-    for (uint32_t page = 0; page < max_pages; page++) {
-        uint32_t virtual_address = page * page_size;
-        page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger);
-        
-        if (entry == NULL) break;
-        
-        if (entry->present) {
-            free_frame(entry->frame_number);
-            frames_freed++;
-        }
-    }
+    // Asignar datos a la variable global
+    g_finish_callback_data = &callback_data;
+    
+    traverse_page_tables(process_tables->root_table, finish_page_callback);
+    
+    // Limpiar variable global
+    g_finish_callback_data = NULL;
     
     // Remover de SWAP
     remove_process_from_swap(memory_module->swap_memory, pid, logger);
@@ -386,7 +464,7 @@ bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger)
         }
     }
     
-    log_info(logger, "Proceso %u finalizado. Marcos liberados: %u", pid, frames_freed);
+    log_info(logger, "Proceso %u finalizado. Marcos liberados: %u", pid, callback_data.frames_freed);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
@@ -576,6 +654,32 @@ bool write_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uin
     return success;
 }
 
+void dump_page_callback(page_table_entry_t* entry) {
+    if (g_dump_callback_data == NULL) return;
+    
+    void* page_data = malloc(g_dump_callback_data->page_size);
+    if (page_data == NULL) {
+        log_error(g_dump_callback_data->logger, "Error al alocar memoria para dump de página");
+        return;
+    }
+    
+    if (entry->present) {
+        // Leer página de memoria
+        if (read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_dump_callback_data->logger)) {
+            fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
+            g_dump_callback_data->total_size += g_dump_callback_data->page_size;
+        }
+    } else {
+        // Leer página desde SWAP
+        if (read_page_from_swap(g_dump_callback_data->memory_module->swap_memory, g_dump_callback_data->pid, entry->frame_number, page_data, g_dump_callback_data->page_size, g_dump_callback_data->logger)) {
+            fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
+            g_dump_callback_data->total_size += g_dump_callback_data->page_size;
+        }
+    }
+    
+    free(page_data);
+}
+
 bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* logger) {
     if (memory_module == NULL) return false;
     
@@ -614,42 +718,28 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
     }
     
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
-    uint32_t total_size = 0;
     
-    // Escribir todas las páginas del proceso
-    uint32_t max_pages = 1000;
-    for (uint32_t page = 0; page < max_pages; page++) {
-        uint32_t virtual_address = page * page_size;
-        page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger);
-        
-        if (entry == NULL) break;
-        
-        void* page_data = malloc(page_size);
-        if (page_data == NULL) {
-            log_error(logger, "Error al alocar memoria para dump de página %u", page);
-            continue;
-        }
-        
-        if (entry->present) {
-            // Leer página de memoria
-            if (read_memory_page(memory_module->real_memory, entry->frame_number, page_data, logger)) {
-                fwrite(page_data, 1, page_size, dump_file);
-                total_size += page_size;
-            }
-        } else {
-            // Leer página desde SWAP
-            if (read_page_from_swap(memory_module->swap_memory, pid, page, page_data, page_size, logger)) {
-                fwrite(page_data, 1, page_size, dump_file);
-                total_size += page_size;
-            }
-        }
-        
-        free(page_data);
-    }
+    // Usar traverse_page_tables para recorrer todas las páginas del proceso
+    dump_callback_data_t callback_data = {
+        .memory_module = memory_module,
+        .pid = pid,
+        .page_size = page_size,
+        .dump_file = dump_file,
+        .total_size = 0,
+        .logger = logger
+    };
+    
+    // Asignar datos a la variable global
+    g_dump_callback_data = &callback_data;
+    
+    traverse_page_tables(process_tables->root_table, dump_page_callback);
+    
+    // Limpiar variable global
+    g_dump_callback_data = NULL;
     
     fclose(dump_file);
     
-    log_info(logger, "Memory dump creado: %s (Tamaño: %u bytes)", filename, total_size);
+    log_info(logger, "Memory dump creado: %s (Tamaño: %u bytes)", filename, callback_data.total_size);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
@@ -658,12 +748,28 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
 bool get_instruction(memory_module_t* memory_module, uint32_t pid, uint32_t pc, void* instruction_buffer, t_log* logger) {
     if (memory_module == NULL || instruction_buffer == NULL) return false;
     
-    // Esta función debería leer la instrucción desde el archivo de pseudocódigo
-    // Por simplicidad, aquí solo simulamos la lectura
-    
     pthread_mutex_lock(&memory_module->memory_mutex);
     
-    // Actualizar métricas
+    // 1. Encontrar la estructura del proceso
+    process_page_tables_t* process_data = find_process_tables(memory_module, pid);
+    if (process_data == NULL || process_data->instructions == NULL) {
+        log_error(logger, "Proceso %u no encontrado o sin instrucciones cargadas", pid);
+        pthread_mutex_unlock(&memory_module->memory_mutex);
+        return false;
+    }
+    
+    // 2. Verificar que el PC esté dentro de los límites
+    if (pc >= process_data->num_instructions) {
+        log_error(logger, "PC %u fuera de rango para el PID %u (máximo: %d)", pc, pid, process_data->num_instructions - 1);
+        pthread_mutex_unlock(&memory_module->memory_mutex);
+        return false;
+    }
+    
+    // 3. Obtener la instrucción y copiarla al buffer de respuesta
+    Instruction found_instruction = process_data->instructions[pc];
+    memcpy(instruction_buffer, &found_instruction, sizeof(Instruction));
+    
+    // 4. Actualizar métricas
     ProcessMetrics* metrics = NULL;
     for (int i = 0; i < list_size(memory_module->process_metrics); i++) {
         ProcessMetrics* m = list_get(memory_module->process_metrics, i);
@@ -677,11 +783,7 @@ bool get_instruction(memory_module_t* memory_module, uint32_t pid, uint32_t pc, 
         update_metric(metrics, "instructions_asked", 1);
     }
     
-    // Simular instrucción (en una implementación real, leeríamos del archivo)
-    Instruction* instruction = (Instruction*)instruction_buffer;
-    snprintf(instruction->operation, sizeof(instruction->operation), "NOOP");
-    strcpy(instruction->operand1, "");
-    instruction->operand2 = 0;
+    log_info(logger, "Instrucción obtenida para PID %u en PC %u: %s", pid, pc, found_instruction.operation);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;

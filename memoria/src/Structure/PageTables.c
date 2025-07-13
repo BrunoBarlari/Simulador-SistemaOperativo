@@ -2,32 +2,6 @@
 #include <string.h>
 #include <pthread.h>
 
-// Variables globales para manejo de marcos
-static bool* frame_bitmap = NULL;
-static uint32_t total_frames = 0;
-static pthread_mutex_t frame_mutex = PTHREAD_MUTEX_INITIALIZER;
-
-// Inicializar el bitmap de marcos
-void init_frame_bitmap(uint32_t frame_count) {
-    pthread_mutex_lock(&frame_mutex);
-    if (frame_bitmap == NULL) {
-        total_frames = frame_count;
-        frame_bitmap = calloc(frame_count, sizeof(bool));
-    }
-    pthread_mutex_unlock(&frame_mutex);
-}
-
-// Liberar el bitmap de marcos
-void destroy_frame_bitmap() {
-    pthread_mutex_lock(&frame_mutex);
-    if (frame_bitmap != NULL) {
-        free(frame_bitmap);
-        frame_bitmap = NULL;
-        total_frames = 0;
-    }
-    pthread_mutex_unlock(&frame_mutex);
-}
-
 page_table_t* create_page_table(uint32_t entry_count, bool is_leaf) {
     page_table_t* table = malloc(sizeof(page_table_t));
     if (table == NULL) return NULL;
@@ -93,6 +67,10 @@ process_page_tables_t* create_process_page_tables(uint32_t pid, uint32_t levels,
     process_tables->entries_per_table = entries_per_table;
     process_tables->page_size = page_size;
     
+    // Inicializar campos de instrucciones
+    process_tables->instructions = NULL;
+    process_tables->num_instructions = 0;
+    
     // Crear tabla raíz (nivel más alto)
     process_tables->root_table = create_page_table(entries_per_table, levels == 1);
     
@@ -104,6 +82,11 @@ void destroy_process_page_tables(process_page_tables_t* process_tables) {
     
     if (process_tables->root_table != NULL) {
         destroy_page_table(process_tables->root_table, process_tables->levels);
+    }
+    
+    // Liberar array de instrucciones
+    if (process_tables->instructions != NULL) {
+        free(process_tables->instructions);
     }
     
     free(process_tables);
@@ -263,43 +246,23 @@ page_table_entry_t* get_page_table_entry(process_page_tables_t* tables, uint32_t
     return &current_table->entries[final_index];
 }
 
-bool is_frame_allocated(uint32_t frame_number) {
-    pthread_mutex_lock(&frame_mutex);
-    bool allocated = (frame_bitmap != NULL && frame_number < total_frames) ? frame_bitmap[frame_number] : false;
-    pthread_mutex_unlock(&frame_mutex);
-    return allocated;
-}
-
-void allocate_frame(uint32_t frame_number) {
-    pthread_mutex_lock(&frame_mutex);
-    if (frame_bitmap != NULL && frame_number < total_frames) {
-        frame_bitmap[frame_number] = true;
-    }
-    pthread_mutex_unlock(&frame_mutex);
-}
-
-void free_frame(uint32_t frame_number) {
-    pthread_mutex_lock(&frame_mutex);
-    if (frame_bitmap != NULL && frame_number < total_frames) {
-        frame_bitmap[frame_number] = false;
-    }
-    pthread_mutex_unlock(&frame_mutex);
-}
-
-uint32_t find_free_frame(void) {
-    pthread_mutex_lock(&frame_mutex);
-    uint32_t free_frame = UINT32_MAX;
+// Función auxiliar para recorrer recursivamente las tablas de páginas
+void traverse_page_tables(page_table_t* table, void (*callback_function)(page_table_entry_t*)) {
+    if (table == NULL || callback_function == NULL) return;
     
-    if (frame_bitmap != NULL) {
-        for (uint32_t i = 0; i < total_frames; i++) {
-            if (!frame_bitmap[i]) {
-                free_frame = i;
-                frame_bitmap[i] = true;
-                break;
+    if (table->is_leaf) {
+        // Tabla de nivel más bajo - recorrer entradas
+        for (uint32_t i = 0; i < table->entry_count; i++) {
+            if (table->entries[i].present) {
+                callback_function(&table->entries[i]);
+            }
+        }
+    } else {
+        // Tabla de nivel intermedio - recorrer subtables recursivamente
+        for (uint32_t i = 0; i < table->entry_count; i++) {
+            if (table->subtables[i] != NULL) {
+                traverse_page_tables(table->subtables[i], callback_function);
             }
         }
     }
-    
-    pthread_mutex_unlock(&frame_mutex);
-    return free_frame;
 }

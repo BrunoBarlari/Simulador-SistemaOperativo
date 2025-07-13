@@ -22,7 +22,6 @@ void handle_write_memory(int socket_connection, t_log* logger);
 // Funciones auxiliares para enviar respuestas
 void send_dump_response(int socket_connection, bool success, t_log* logger);
 void send_exit_response(int socket_connection, bool success, t_log* logger);
-void send_init_response(int socket_connection, bool success, t_log* logger);
 void send_suspend_response(int socket_connection, bool success, t_log* logger);
 void send_desuspend_response(int socket_connection, bool success, t_log* logger);
 void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger);
