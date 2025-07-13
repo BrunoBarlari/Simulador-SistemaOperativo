@@ -210,21 +210,18 @@ void *serialize_io_time(uint32_t time, uint32_t pid, op_code_t op_code, int sock
 
     t_message *paquete = malloc(sizeof(t_message));
 
-    paquete->op_code = op_code;
+
     paquete->buffer = buffer;
 
-    void *to_send = malloc(buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t));
+    void *to_send = malloc(buffer->stream_size + sizeof(uint32_t));
     offset = 0;
-
-    memcpy(to_send + offset, &(paquete->op_code), sizeof(op_code_t));
-    offset += sizeof(op_code_t);
 
     memcpy(to_send + offset, &(paquete->buffer->stream_size), sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
     memcpy(to_send + offset, paquete->buffer->stream, buffer->stream_size);
 
-    if (send(socket_conexion, to_send, buffer->stream_size + sizeof(op_code_t) + sizeof(uint32_t), 0) == -1)
+    if (send(socket_conexion, to_send, buffer->stream_size + sizeof(uint32_t), 0) == -1)
     {
         return NULL;
     }
@@ -313,14 +310,15 @@ t_process_recv *deserialize_process_recv(int socket_conection)
     return process;
 }
 
-io_received_t *deserialize_io_request(socket_conexion)
+io_pre_received_t *deserialize_io_request(socket_conexion)
 {
-    io_received_t *io = malloc(sizeof(io_received_t));
+    io_pre_received_t *io = malloc(sizeof(io_pre_received_t));
     if (io == NULL)
         return NULL;
 
     uint32_t io_name_size;
     uint32_t time_size;
+    uint32_t pid;
 
     t_message *paquete = malloc(sizeof(t_message));
     if (paquete == NULL)
@@ -353,7 +351,9 @@ io_received_t *deserialize_io_request(socket_conexion)
 
     void *stream = paquete->buffer->stream;
 
-    memcpy(io->process, stream, sizeof(uint32_t));
+   
+    memcpy(&pid, stream, sizeof(uint32_t));
+    io->pid = pid;
     stream += sizeof(uint32_t);
 
     // Leer tamaño del nombre del IO
@@ -378,7 +378,6 @@ io_received_t *deserialize_io_request(socket_conexion)
 
     // Leer el tiempo de la operación de I/O
     memcpy(&time_size, stream, sizeof(uint32_t));
-
     io->time = time_size;
 
     // Leer el proceso asociado (si es necesario)

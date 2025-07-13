@@ -21,9 +21,10 @@ static void execute_process_fifo(t_log *logger)
     }
 
     transition_state(process_to_execute, EXEC, logger);
+    add_to_exec_queue(process_to_execute);
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
     log_info(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
-
+    
     serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch); // No hay ninguna cpu conectada por lo que le pasa un NULL y tira exception
     log_info(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
    
@@ -36,19 +37,21 @@ static void execute_process_fifo(t_log *logger)
 static void execute_process_sjf(t_log *logger)
 {
     wait_free_cpus();
-    t_pcb *process_to_execute = pop_smallest_process_from_ready_queue(); //TODO: cambiar esta funcion a que devuelva la de menor rafaga en el kernel structure al final
+    t_pcb *process_to_execute = pop_smallest_cpu_time_from_ready_queue(); //TODO: cambiar esta funcion a que devuelva la de menor rafaga en el kernel structure al final
     if (process_to_execute == NULL)
     {
         log_debug(logger, "STS: No hay procesos disponibles en READY para SJF");
         return;
     }
 
-    transition_state(process_to_execute, EXEC, logger);
+    transition_state(process_to_execute, EXEC, logger); //este tira seg fault
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
     log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
 
+
+    clock_gettime(CLOCK_MONOTONIC, &process_to_execute->cpu_init_time);
     serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
-    log_debug(logger, "El proceso ID: %d está volvió de cpu y hago algo", process_to_execute->pid);
+    log_debug(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida", process_to_execute->pid);
 }
 
 /**
@@ -58,6 +61,7 @@ static void execute_process_sjf(t_log *logger)
 static void execute_process_srt(t_log *logger)
 {
     // Implementación pendiente para SRT
+    //semaforo que se active cada vez que llega un proceso a ready/suspready
     //TODO: cambiar esta funcion a que devuelva la de menor rafaga de entre todos los procesos de todas las cpus
     log_debug(logger, "STS: Algoritmo SRT no implementado aún");
 }

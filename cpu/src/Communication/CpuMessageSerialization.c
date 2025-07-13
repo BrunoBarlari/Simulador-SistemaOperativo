@@ -261,7 +261,7 @@ int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
     return EXIT_SUCCESS;
 }
 
-int serialize_io_instruction(t_cycle_process *process_context, char *device, int time)
+int serialize_io_instruction(t_cycle_process *process_context, char *device, uint32_t time)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete) return EXIT_FAILURE;
@@ -270,7 +270,7 @@ int serialize_io_instruction(t_cycle_process *process_context, char *device, int
     if (!paquete->buffer) { free(paquete); return EXIT_FAILURE; }
 
     uint32_t device_size = strlen(device) + 1; // +1 para el terminador nulo
-    paquete->buffer->stream_size = sizeof(uint32_t) + device_size + sizeof(uint32_t);
+    paquete->buffer->stream_size = sizeof(uint32_t) + sizeof(uint32_t) + device_size + sizeof(uint32_t);
     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
     if (!paquete->buffer->stream) { free(paquete->buffer); free(paquete); return EXIT_FAILURE; }
 

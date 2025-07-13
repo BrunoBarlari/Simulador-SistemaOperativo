@@ -157,6 +157,7 @@ void run_multithreaded_server(memory_module_t* memory_module, t_log* logger) {
 
 int main(int argc, char *argv[])
 {
+    printf("Iniciando módulo de memoria...\n");
     // Verificar argumentos
     if (argc != 1) {
         fprintf(stderr, "Uso: %s\n", argv[0]);

@@ -9,7 +9,7 @@ static void handle_io_handshake(int socket_conexion, t_log *logger)
 {
   char *name = deserialize_send_IoName(socket_conexion);
   log_info(logger, "Handshake de %s recibido", name);
-  add_io_device(&name, socket_conexion);
+  add_io_device(name, socket_conexion);
 }
 
 static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
@@ -71,12 +71,20 @@ static void handle_sys_dump_memory_bad(int socket_conexion, t_log *logger)
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
 {
-
-  io_received_t *io = deserialize_io_request(socket_conexion);
+  struct timespec actual;
+  io_pre_received_t *io = deserialize_io_request(socket_conexion);
+  clock_gettime(CLOCK_MONOTONIC, &actual);
 
   char *io_nombre = io->nombre;
   uint32_t time = io->time;
-  t_pcb *process = io->process;
+  t_pcb *process = find_process_by_pid(io->pid);
+
+  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time,&actual);
+
+  printf("LA RAFAGA DEL PROCESO ERA DE %i",process->estimated_burst);
+  calculate_next_burst(process); 
+  printf("LA RAFAGA DEL PROCESO AHORA ES DE %i",process->estimated_burst);
+
 
   if (is_io_device_connected(io_nombre))
   {
@@ -113,19 +121,19 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 {
-  char *io_nombre = deserialize_send_IoName(socket_conexion);
-  //recibir el proceso que terminó para pasarlo a ready o susp ready
+  io_pre_received_t *io = deserialize_io_request(socket_conexion); //cambiar esta funcion para que me mande/reciba el nombre y el pid
+  //TODO: buscar el proceso segund el pid terminó para pasarlo a ready o susp ready
 
-  if (io_has_waiting_processes(io_nombre))
+  if (io_has_waiting_processes(io->nombre))
   {
-    process_io_t *next_process = get_first_process_from_io(io_nombre);
-    change_process_executing_by_socket(io_nombre, socket_conexion, next_process->pcb);
-    remove_first_process_from_io(io_nombre);
+    process_io_t *next_process = get_first_process_from_io(io->nombre);
+    change_process_executing_by_socket(io->nombre, socket_conexion, next_process->pcb);
+    remove_first_process_from_io(io->nombre);
     serialize_io_time(next_process->time, next_process->pcb->pid, IO_MODULE, socket_conexion);
   }
   else
   {
-    change_process_executing_by_socket(io_nombre, socket_conexion, NULL);
+    change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
   }
   trigger_sts_post();
 }
