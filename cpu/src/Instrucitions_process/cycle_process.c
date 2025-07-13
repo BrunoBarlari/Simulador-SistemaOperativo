@@ -11,14 +11,14 @@ void * wait_interrupt(void* args)
     int PID_received;
     log_debug(process_context->logger, "Iniciando hilo de interrupciones...");
     // Esperar interrupciones en el socket
-    while (process_context->socket_interrupt)
+    while (recv(process_context->socket_interrupt, &PID_received, sizeof(int), 0) > 0)
     {
         
         // Esperar interrupción
-        log_debug(process_context->logger, "Esperando interrupción...");
+        log_debug(process_context->logger, "Esperando interrupción... ");
         
         // Recibir el PID de la interrupción
-        recv(process_context->socket_interrupt, &PID_received, sizeof(int), 0);
+        
         //-------------- Codigo de prueba para simular la recepción de un PID --------------
         //sleep(10);
         // Simular la recepción de un PID
@@ -145,7 +145,7 @@ void * inst_dump_memory(t_cycle_process *process_context)
 }
 
 void * inst_exit(t_cycle_process *process_context)
-{
+{   
     log_info(process_context->logger, "## PID: %d - Ejecutando: EXIT", process_context->PID);
     if(send_exit(process_context) != EXIT_SUCCESS) {
         log_error(process_context->logger, "Error al enviar la instrucción de salida");

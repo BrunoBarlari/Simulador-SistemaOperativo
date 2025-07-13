@@ -44,6 +44,7 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
 
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        trigger_sts_post();
 
         log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY.",
                   process_to_admit->pid);
@@ -74,7 +75,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
     log_debug(logger, "LTS: PMCP (NEW) - Verificando proceso PID: %d con tamaño %i",
               process_to_check->pid, process_to_check->size);
 
-    // Solicitar espacio en memoria
+  
     serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
 
     if (deserialize_recv_ask_for_space(get_mem_socket()))
@@ -86,12 +87,11 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
         set_global_memory_space(false);
     }
 
-    // TODO: Implementar verificación real con memoria
+   
 
     bool memory_available = get_global_memory_space();
 
-    // Simulación de respuesta de memoria, reemplazar con lógica real
-    // bool memory_available = true;
+    
 
     if (memory_available)
     {
@@ -101,6 +101,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
 
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        trigger_sts_post();
 
         log_info(logger, "LTS: PMCP (NEW) - Proceso PID: %d movido a READY.",
                  process_to_admit->pid);
@@ -152,12 +153,130 @@ static bool process_new_queue(const char *algoritmo_ingreso, t_log *logger)
  * @param logger Logger para tracking de operaciones
  * @return true si se procesó algo, false en caso contrario
  */
-static bool process_suspended_ready_queue(t_log *logger)
+
+static bool try_admit_process_fifo_from_susp_ready(t_log *logger)
 {
-    // TODO: Implementar lógica para SUSP_READY cuando esté disponible el MTS
-    log_debug(logger, "LTS: Cola SUSP_READY no vacía - procesamiento pendiente (MTS)");
-    return false;
+    t_pcb *process_to_check = peek_from_susp_ready_queue();
+    if (process_to_check == NULL)
+    {
+        return false;
+    }
+
+    log_debug(logger, "LTS: FIFO (SUSP_READY) - Verificando proceso PID: %d con tamaño %i",
+              process_to_check->pid, process_to_check->size);
+
+    // Solicitar espacio en memoria
+    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+
+    if (deserialize_recv_ask_for_space(get_mem_socket()))
+    {
+        set_global_memory_space(true);
+    }
+    else
+    {
+        set_global_memory_space(false);
+    }
+
+    bool memory_available = get_global_memory_space();
+
+    if (memory_available)
+    {
+        t_pcb *process_to_admit = pop_from_susp_ready_queue();
+        log_debug(logger, "LTS: FIFO (SUSP_READY) - Proceso PID: %d admitido. Moviendo a READY.",
+                  process_to_admit->pid);
+
+        transition_state(process_to_admit, READY, logger);
+        add_to_ready_queue(process_to_admit);
+        trigger_sts_post();
+
+
+        log_debug(logger, "LTS: FIFO (SUSP_READY) - Proceso PID: %d movido a READY.",
+                  process_to_admit->pid);
+        return true;
+    }
+    else
+    {
+        log_info(logger, "LTS: FIFO (SUSP_READY) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
+                 process_to_check->pid);
+        wait_sem_memory_space();
+        return false;
+    }
 }
+
+static bool try_admit_process_pmcp_from_susp_ready(t_log *logger)
+{
+    t_pcb *process_to_check = peek_smallest_process_from_susp_ready_queue();
+    if (process_to_check == NULL)
+    {
+        return false;
+    }
+
+    log_debug(logger, "LTS: PMCP (SUSP_READY) - Verificando proceso PID: %d con tamaño %i",
+              process_to_check->pid, process_to_check->size);
+
+    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+
+    if (deserialize_recv_ask_for_space(get_mem_socket()))
+    {
+        set_global_memory_space(true);
+    }
+    else
+    {
+        set_global_memory_space(false);
+    }
+
+    bool memory_available = get_global_memory_space();
+
+    if (memory_available)
+    {
+        t_pcb *process_to_admit = pop_smallest_process_from_susp_ready_queue();
+        log_info(logger, "LTS: PMCP (SUSP_READY) - Proceso PID: %d admitido. Moviendo a READY.",
+                 process_to_admit->pid);
+
+        transition_state(process_to_admit, READY, logger);
+        add_to_ready_queue(process_to_admit);
+        trigger_sts_post();
+
+        log_info(logger, "LTS: PMCP (SUSP_READY) - Proceso PID: %d movido a READY.",
+                 process_to_admit->pid);
+        return true;
+    }
+    else
+    {
+        log_info(logger, "LTS: PMCP (SUSP_READY) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
+                 process_to_check->pid);
+        wait_sem_memory_space();
+        return false;
+    }
+}
+
+static bool process_suspended_ready_queue(const char* algoritmo, t_log *logger)
+{
+    if (susp_ready_is_empty())
+    {
+        log_info(logger, "LTS: No hay elementos en SUSP_READY");
+        return false;
+    }
+
+    log_debug(logger, "LTS: Verificando cola SUSP_READY con algoritmo: %s.", algoritmo);
+
+    if (strcmp(algoritmo, "FIFO") == 0)
+    {
+        return try_admit_process_fifo_from_susp_ready(logger);
+    }
+    else if (strcmp(algoritmo, "PMCP") == 0)
+    {
+        return try_admit_process_pmcp_from_susp_ready(logger);
+    }
+    else
+    {
+        log_error(logger, "LTS: Algoritmo de ingreso a READY desde SUSP_READY no reconocido: %s",
+                  algoritmo);
+        return false;}}
+
+
+
+
 
 /**
  * @brief Realiza un ciclo de admisión de procesos
@@ -172,7 +291,7 @@ static bool perform_admission_cycle(t_kernel_config *config, t_log *logger)
     // Prioridad 1: Procesar SUSP_READY si no está vacía
     if (!susp_ready_is_empty())
     {
-        admitted_process = process_suspended_ready_queue(logger);
+        admitted_process = process_suspended_ready_queue(config->ALGORITMO_INGRESO_A_READY,logger);
     }
     else
     {
