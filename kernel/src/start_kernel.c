@@ -92,8 +92,8 @@ static int create_initial_processes(t_log *logger, t_kernel_config *kernel_confi
 {
     // Crear procesos iniciales con diferentes prioridades
     t_pcb *initial_process = create_pcb(initial_pseudocode_file, 3, kernel_config, logger);  // PID 0
-    //t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, 10, kernel_config, logger);  // PID 1
-    //t_pcb *initial_process3 = create_pcb(initial_pseudocode_file, 2, kernel_config, logger);  // PID 2
+    t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, 10, kernel_config, logger);  // PID 1
+    t_pcb *initial_process3 = create_pcb(initial_pseudocode_file, 2, kernel_config, logger);  // PID 2
     
 
     if (initial_process == NULL)
@@ -196,15 +196,14 @@ static int start_short_term_scheduler(t_log *logger)
  */
 static int start_medium_term_scheduler(t_log *logger)
 {
-    // TODO: Implementar cuando sea necesario
-    /*
+   
     log_debug(logger, "Iniciando hilo del Planificador de Mediano Plazo...");
 
     if (pthread_create(&mts_thread_id, NULL, medium_term_scheduler_loop, &mts_args) != 0) {
         log_error(logger, "Error al crear el hilo del Planificador de Mediano Plazo");
         return EXIT_FAILURE;
     }
-    */
+    
 
     return EXIT_SUCCESS;
 }

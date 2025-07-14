@@ -180,6 +180,17 @@ bool get_global_memory_space(void);                 ///< Query current memory av
 void wait_free_cpus(void);
 void post_free_cpus(void);
 t_pcb *pop_smallest_cpu_time_from_ready_queue();
+void remove_process_by_pid(uint32_t pid,t_log *logger) ;
+void add_to_pcb_list(t_pcb *pcb);
+
+
+t_pcb* remove_from_new_queue_by_pid(int pid);
+t_pcb* remove_from_ready_queue_by_pid(int pid);
+t_pcb* remove_from_exec_queue_by_pid(int pid);
+t_pcb* remove_from_blocked_queue_by_pid(int pid);
+t_pcb* remove_from_susp_ready_queue_by_pid(int pid);
+t_pcb* remove_from_susp_blocked_queue_by_pid(int pid);
+t_pcb* remove_from_exit_queue_by_pid(int pid);
 
 uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end);
 /**@}*/

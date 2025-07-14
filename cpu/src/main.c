@@ -164,7 +164,7 @@ int main(int argc, char *argv[])
         while (process_context->exit == false)
         {
 
-            //sleep(5) El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu 
+            sleep(10); //El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu 
 
 
          

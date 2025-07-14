@@ -47,7 +47,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   recv(socket_conexion, &pid, sizeof(uint32_t), 0);
   t_pcb *process = find_process_by_pid(pid);
   transition_state(process, BLOCKED, logger);
-  // eliminart de lista de execute
+  remove_from_exec_queue_by_pid(pid);
   add_to_blocked_queue(process);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   post_free_cpus();
@@ -60,19 +60,19 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
   {
     transition_state(process, EXIT, logger);
-    // saco de la lista de bloqueados
+    remove_from_blocked_queue_by_pid(pid);
     add_to_exit_queue(process);
   }
   else if (process->state == BLOCKED)
   {
     transition_state(process, READY, logger);
-    // saco de la lista de bloqueados
+    remove_from_blocked_queue_by_pid(pid);
     add_to_ready_queue(process);
   }
   else if (process->state == SUSP_BLOCKED)
   {
     transition_state(process, SUSP_READY, logger);
-    // saco de la lista de susp_bloqueados
+    remove_from_susp_blocked_queue_by_pid(pid);
     add_to_susp_ready_queue(process);
   }
 }
@@ -104,6 +104,8 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   if (is_io_device_connected(io_nombre))
   {
     transition_state(process, BLOCKED, logger);
+    remove_from_exec_queue_by_pid(process->pid);
+    add_to_blocked_queue(process);
     log_info("Motivo de Bloqueo: '## (%d) - Bloqueado por IO: %s'", process->pid, io_nombre);
 
     if (io_has_process_executing(io_nombre))
@@ -128,29 +130,36 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   else
   {
     transition_state(process, EXIT, logger);
+    remove_from_exec_queue_by_pid(process->pid);
+    add_to_exit_queue(process);
   }
-  trigger_sts_post();
+  //trigger_sts_post();
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   post_free_cpus();
 }
 
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 {
-  io_pre_received_t *io = deserialize_io_request(socket_conexion); // cambiar esta funcion para que me mande/reciba el nombre y el pid
-                                                                   // TODO: buscar el proceso segund el pid terminó para pasarlo a ready o susp ready
+  io_pre_received_t *io = deserialize_io_request(socket_conexion); 
+                                                                  
   t_pcb *process = find_process_by_pid(io->pid);
   if (process->state == BLOCKED)
   {
     transition_state(process, READY, logger);
+    remove_from_blocked_queue_by_pid(io->pid);
     add_to_ready_queue(process);
     trigger_sts_post();
-    // TODO: IMPLEMENTAR FUNCIONES QUE ELIMINEN PROCESO DE LAS LISTAS
+   
   }
   else if (process->state == SUSP_BLOCKED)
   {
     transition_state(process, SUSP_READY, logger);
+    remove_from_susp_blocked_queue_by_pid(io->pid);
     add_to_susp_ready_queue(process);
     trigger_lts_post();
+  }
+  else{
+    printf("se hizo mal el bloqueo del proceso en algun lado");
   }
 
   if (io_has_waiting_processes(io->nombre))
@@ -175,7 +184,7 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
   t_pcb *process = find_process_by_pid(pid);
 
   transition_state(process, EXIT, logger);
-  // remove from exec queue
+  remove_from_exec_queue_by_pid(pid);
   add_to_exit_queue(process);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   trigger_sts_post(); //VER SI ESTE VA
@@ -189,7 +198,8 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
     log_debug(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
   }
   else{
-    //liberar pcb asociado
+    print_pcb_metrics(process,logger);
+    remove_process_by_pid(pid,logger);
     trigger_lts_post();
     post_sem_memory_free();
   }
