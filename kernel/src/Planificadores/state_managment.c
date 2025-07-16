@@ -35,7 +35,7 @@ static bool global_memory_space_available;
 static sem_t sem_memory_space; // Semáforo para controlar el espacio de memoria disponible
 static sem_t sem_memory_free;  // Semáforo para controlar la liberación de memoria
 
-static sem_t free_cpus; 
+static sem_t free_cpus;
 
 // Mutexes para sincronización de colas
 pthread_mutex_t mutex_new;
@@ -152,7 +152,7 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     // Inicializar semáforos de control de memoria
     sem_init(&sem_memory_space, 0, 0);
     sem_init(&sem_memory_free, 0, 0);
-    sem_init(&free_cpus,0,0);
+    sem_init(&free_cpus, 0, 0);
 
     log_debug(logger, "Semaforos y listas creados correctamente");
 }
@@ -239,7 +239,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
 // FUNCIONES DE TRANSICIÓN DE ESTADO
 // ================================================================================
 
-void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger) //TODO: importante cambiarlo de la lista vieja y agregarlo a la lista del nuevo
+void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger) // TODO: importante cambiarlo de la lista vieja y agregarlo a la lista del nuevo
 {
     if (pcb != NULL && pcb->state != new_state)
     {
@@ -277,7 +277,7 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger) //TO
         // Cambiar el estado
         pcb->state = new_state;
         log_info(logger, "Cambio de Estado: “## (%i) Pasa del estado %s al estado %s”",
-                  pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state)); 
+                 pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
 
         // Actualizar contadores de estado DESPUÉS de cambiar el estado
         update_state_metrics(pcb);
@@ -321,13 +321,16 @@ void add_to_pcb_list(t_pcb *pcb)
     pthread_mutex_unlock(&mutex_pcb_list);
 }
 
-t_pcb* find_process_by_pid(uint32_t pid) {
-    t_pcb* found_pcb = NULL;
+t_pcb *find_process_by_pid(uint32_t pid)
+{
+    t_pcb *found_pcb = NULL;
 
     pthread_mutex_lock(&mutex_pcb_list);
-    for (int i = 0; i < list_size(pcbs_list); i++) {
-        t_pcb* pcb = (t_pcb*)list_get(pcbs_list, i);
-        if (pcb != NULL && pcb->pid == pid) {
+    for (int i = 0; i < list_size(pcbs_list); i++)
+    {
+        t_pcb *pcb = (t_pcb *)list_get(pcbs_list, i);
+        if (pcb != NULL && pcb->pid == pid)
+        {
             found_pcb = pcb;
             break;
         }
@@ -335,6 +338,22 @@ t_pcb* find_process_by_pid(uint32_t pid) {
     pthread_mutex_unlock(&mutex_pcb_list);
 
     return found_pcb;
+}
+
+void remove_process_by_pid(uint32_t pid, t_log *logger)
+{
+    pthread_mutex_lock(&mutex_pcb_list);
+    for (int i = 0; i < list_size(pcbs_list); i++)
+    {
+        t_pcb *pcb = (t_pcb *)list_get(pcbs_list, i);
+        if (pcb != NULL && pcb->pid == pid)
+        {
+            list_remove(pcbs_list, i); // Elimina el elemento de la lista
+            destroy_pcb(pcb, logger);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_pcb_list);
 }
 
 // ================================================================================
@@ -379,6 +398,9 @@ void add_to_blocked_queue(t_pcb *pcb)
     pthread_mutex_unlock(&mutex_blocked);
 
     sem_post(&sem_blocked_process_count);
+
+    // Notificar al MTS que un proceso entró a BLOCKED
+    mts_notify_process_blocked(pcb->pid);
 }
 
 void add_to_susp_ready_queue(t_pcb *pcb)
@@ -399,13 +421,179 @@ void add_to_susp_blocked_queue(t_pcb *pcb)
     sem_post(&sem_susp_blocked_process_count);
 }
 
-void add_to_exit_queue(t_pcb *pcb)
+void add_to_exit_queue(t_pcb *pcb, t_log *logger)
 {
+    uint32_t answer;
+
     pthread_mutex_lock(&mutex_exit);
     queue_push(EXIT_queue, pcb);
     pthread_mutex_unlock(&mutex_exit);
 
     sem_post(&sem_exit_process_count);
+
+    serialize_pid(EXIT_INSTRUCTION, pcb->pid, get_mem_socket());
+
+    if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+    {
+        log_error(logger, "Error al recibir respuesta de Memoria al liberar PID %d", pcb->pid);
+    }
+    else
+    {
+        log_info(logger, "Finalizando proceso PID: %d", pcb->pid);
+        print_pcb_metrics(pcb, logger);
+        remove_process_by_pid(pcb->pid, logger); // Corrected to use pcb->pid
+        trigger_lts_post();
+        post_sem_memory_free();
+    }
+}
+
+t_pcb *remove_from_new_queue_by_pid(int pid)
+{
+    pthread_mutex_lock(&mutex_new);
+
+    t_pcb *pcb = NULL;
+    for (int i = 0; i < list_size(NEW_queue->elements); i++)
+    {
+        t_pcb *current = list_get(NEW_queue->elements, i);
+        if (current->pid == pid)
+        {
+            pcb = list_remove(NEW_queue->elements, i);
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_new);
+
+    if (pcb != NULL)
+        sem_wait(&sem_new_process_count);
+
+    return pcb;
+}
+
+t_pcb *remove_from_ready_queue_by_pid(int pid)
+{
+    pthread_mutex_lock(&mutex_ready);
+    t_pcb *pcb = NULL;
+    for (int i = 0; i < list_size(READY_queue->elements); i++)
+    {
+        t_pcb *current = list_get(READY_queue->elements, i);
+        if (current->pid == pid)
+        {
+            pcb = list_remove(READY_queue->elements, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_ready);
+
+    if (pcb != NULL)
+        sem_wait(&sem_ready_process_count);
+
+    return pcb;
+}
+
+t_pcb *remove_from_exec_queue_by_pid(int pid)
+{
+    pthread_mutex_lock(&mutex_exec);
+    t_pcb *pcb = NULL;
+    for (int i = 0; i < list_size(EXEC_queue->elements); i++)
+    {
+        t_pcb *current = list_get(EXEC_queue->elements, i);
+        if (current->pid == pid)
+        {
+            pcb = list_remove(EXEC_queue->elements, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_exec);
+
+    if (pcb != NULL)
+        sem_wait(&sem_exec_process_count);
+
+    return pcb;
+}
+
+t_pcb *remove_from_blocked_queue_by_pid(int pid)
+{
+    pthread_mutex_lock(&mutex_blocked);
+    t_pcb *pcb = NULL;
+    for (int i = 0; i < list_size(BLOCKED_queue->elements); i++)
+    {
+        t_pcb *current = list_get(BLOCKED_queue->elements, i);
+        if (current->pid == pid)
+        {
+            pcb = list_remove(BLOCKED_queue->elements, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_blocked);
+
+    if (pcb != NULL)
+        sem_wait(&sem_blocked_process_count);
+
+    return pcb;
+}
+
+t_pcb *remove_from_susp_ready_queue_by_pid(int pid)
+{
+    pthread_mutex_lock(&mutex_susp_ready);
+    t_pcb *pcb = NULL;
+    for (int i = 0; i < list_size(SUSP_READY_queue->elements); i++)
+    {
+        t_pcb *current = list_get(SUSP_READY_queue->elements, i);
+        if (current->pid == pid)
+        {
+            pcb = list_remove(SUSP_READY_queue->elements, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_susp_ready);
+
+    if (pcb != NULL)
+        sem_wait(&sem_susp_ready_process_count);
+
+    return pcb;
+}
+
+t_pcb *remove_from_susp_blocked_queue_by_pid(int pid)
+{
+    pthread_mutex_lock(&mutex_susp_blocked);
+    t_pcb *pcb = NULL;
+    for (int i = 0; i < list_size(SUSP_BLOCKED_queue->elements); i++)
+    {
+        t_pcb *current = list_get(SUSP_BLOCKED_queue->elements, i);
+        if (current->pid == pid)
+        {
+            pcb = list_remove(SUSP_BLOCKED_queue->elements, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_susp_blocked);
+
+    if (pcb != NULL)
+        sem_wait(&sem_susp_blocked_process_count);
+
+    return pcb;
+}
+
+t_pcb *remove_from_exit_queue_by_pid(int pid)
+{
+    pthread_mutex_lock(&mutex_exit);
+    t_pcb *pcb = NULL;
+    for (int i = 0; i < list_size(EXIT_queue->elements); i++)
+    {
+        t_pcb *current = list_get(EXIT_queue->elements, i);
+        if (current->pid == pid)
+        {
+            pcb = list_remove(EXIT_queue->elements, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_exit);
+
+    if (pcb != NULL)
+        sem_wait(&sem_exit_process_count);
+
+    return pcb;
 }
 
 // ================================================================================
@@ -756,11 +944,13 @@ t_pcb *pop_smallest_process_from_ready_queue()
     return smaller_pcb;
 }
 
-uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end) {
+uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end)
+{
     time_t sec_diff = end->tv_sec - start->tv_sec;
     long nsec_diff = end->tv_nsec - start->tv_nsec;
 
-    if (nsec_diff < 0) {
+    if (nsec_diff < 0)
+    {
         sec_diff -= 1;
         nsec_diff += 1000000000L;
     }
@@ -772,12 +962,11 @@ uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end) {
     return (uint32_t)(total_ns / 1000000ULL);
 }
 
+t_pcb *pop_smallest_cpu_time_from_ready_queue()
+{
 
-
-t_pcb *pop_smallest_cpu_time_from_ready_queue(){
-
- t_pcb *smaller_pcb = NULL;
-int smaller_pcb_index = -1;
+    t_pcb *smaller_pcb = NULL;
+    int smaller_pcb_index = -1;
 
     pthread_mutex_lock(&mutex_ready);
     if (!queue_is_empty(READY_queue))
@@ -808,8 +997,7 @@ int smaller_pcb_index = -1;
     }
 
     return smaller_pcb;
-
-} 
+}
 
 t_pcb *pop_smallest_process_from_susp_ready_queue()
 {
@@ -967,7 +1155,7 @@ void wait_sem_memory_free()
     sem_wait(&sem_memory_free);
 }
 
-//free_cpus
+// free_cpus
 
 void wait_free_cpus()
 {
@@ -993,7 +1181,6 @@ bool get_global_memory_space()
 {
     return global_memory_space_available;
 }
-
 
 // void log_sem(t_log logger){
 

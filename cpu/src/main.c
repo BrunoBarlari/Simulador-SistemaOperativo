@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include <time.h>
 #include <commons/log.h>
 
 #include "utils/Client/include/client_connection.h"
@@ -164,10 +163,13 @@ int main(int argc, char *argv[])
         while (process_context->exit == false)
         {
 
-            //sleep(5) El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu 
+            // sleep(5); // El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu
+            time_t start = time(NULL);
+            while (time(NULL) - start < 10)
+            {
+                // bucle activo, sin hacer nada
+            }
 
-
-         
             log_debug(logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
             log_debug(logger, "Iniciando fetch...");
@@ -192,7 +194,7 @@ int main(int argc, char *argv[])
                 process_context->PC++;
                 log_debug(process_context->logger, "Modo de prueba simular intrucciones");
                 log_debug(logger, "Iniciando Execute...");
-                inst_io("TECLADO", 1500, process_context);
+                inst_io("TECLADO", 2300, process_context);
             }
 
             // Checkear si hay interrupción
