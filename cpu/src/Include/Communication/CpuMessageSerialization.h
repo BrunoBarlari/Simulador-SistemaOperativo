@@ -1,7 +1,10 @@
 #ifndef CPU_MESSAGE_SERIALIZATION_H
 #define CPU_MESSAGE_SERIALIZATION_H
 #include "Include/cpu_main.h"
+#include "Include/Instrucitions_process/cycle_process.h"
+#include "Include/Instrucitions_process/mmu_module.h"
 
+void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size);
 
 int deserialize_process(t_cycle_process *process_context);
 
@@ -17,9 +20,8 @@ int send_dump_memory(t_cycle_process *process_context);
 
 int send_exit(t_cycle_process *process_context);
 
-int deserialize_mem_params(t_cycle_process *process_context, t_mem_params *mem_params);
+int deserialize_mem_params(t_cycle_process *process_context);
+
+void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size);
 
 #endif // CPU_MESSAGE_SERIALIZATION_H
-
-
-
