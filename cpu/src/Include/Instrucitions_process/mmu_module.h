@@ -1,15 +1,14 @@
 #ifndef MMU_MODULE_H
 #define MMU_MODULE_H
 #include "Include/cpu_main.h"
+#include "../../utils/src/utils/utils.h"
 
-uint32_t address_traductor(uint32_t direccion_logica, int pid, int tamanio_pagina, int entradas_por_tabla, int cantidad_niveles, t_log *logger, t_cycle_process *process_context);
+uint32_t address_traductor(uint32_t direccion_logica, uint32_t pid, t_log* logger, t_cycle_process* process_context);
 
-
-struct
-{
-    
-    
+/*typedef struct
+{   
 } t_logical_address;
+*/
 
 
 #endif // MMU_MODULE_H

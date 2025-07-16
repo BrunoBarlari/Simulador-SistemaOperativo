@@ -3,14 +3,7 @@
 
 #include "Include/cpu_main.h"
 #include "Include/Communication/CpuMessageSerialization.h"
-
-
-
-
-//extern struct t_cycle_process * process_context;
-
-void * wait_process(void* args);
-void * wait_interrupt(void *args);
+#include "Include/cpu_main.h"
 
 void * inst_noop(t_cycle_process *process_context);
 void * inst_write(int direccion,char* datos, t_cycle_process *process_context);
