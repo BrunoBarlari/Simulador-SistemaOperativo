@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include <time.h>
 #include <commons/log.h>
 
 #include "utils/Client/include/client_connection.h"
@@ -11,6 +10,7 @@
 #include "Include/Communication/CpuMessageSerialization.h"
 #include "Include/Instrucitions_process/cycle_process.h"
 #include "Include/cpu_init.h"
+
 
 sem_t sem_process_pid;
 sem_t sem_process_interrupt_received;
@@ -29,7 +29,7 @@ int main(int argc, char *argv[])
     int socket_interrupt;
     int socket_memoria;
     int cpu_id = 2; // ID de la CPU, se puede modificar según sea necesario
-    int test_mode_kernel = 1; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
+    int test_mode_kernel = 0; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
 
     t_log *logger = log_cpu_create(cpu_id, LOG_LEVEL_INFO);
     // Cargar configuración desde archivo
@@ -110,20 +110,29 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    //Inicializo los parámetros de la caché
+    iniatilize_cache_params(atoi(config->ENTRADAS_CACHE), mem_params->page_size, config->REEMPLAZO_CACHE,process_context->logger);
+
     // Inicializo los semáforos
     initialize_semaphores();
 
-    // Creo hilo para recibir procesos
-    throw_threads(process_context);
-    
+    // Creo hilos de interrupción y de ejecución
+    if(throw_threads(process_context) == EXIT_FAILURE)
+    {
+        log_error(logger, "Error al crear los hilos de interrupción y ejecución");
+        destruir_configuracion_cpu(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+    // Ciclo de ejecución del CPU
     while (!process_context->conection_failed)
     {
         log_debug(process_context->logger, "Iniciando modulo ciclo Instruccion...");
         sem_wait(&sem_process_recieved);
         while (!process_context->exit && !process_context->conection_failed)
         {
-            //sleep(5) El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu          
-            log_debug(logger, "Corriendo el ciclo de ejecución...");
+            sleep(10);
+            log_debug(process_context->logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
             log_debug(process_context->logger, "Iniciando fetch...");
             // Enviar PID y PC a la memoria
@@ -148,7 +157,7 @@ int main(int argc, char *argv[])
                 process_context->PC++;
                 log_debug(process_context->logger, "Modo de prueba simular intrucciones");
                 log_debug(process_context->logger, "Iniciando Execute...");
-                inst_io("TECLADO", 1500, process_context);
+                inst_io("TECLADO", 5000, process_context);
             }
             // Checkear si hay interrupción
             log_debug(process_context->logger, "Iniciando CheckInterrupt...");

@@ -33,6 +33,13 @@ void * initialize_process_context(t_cycle_process *process_context, int socket_d
     return NULL;
 }
 
+void * iniatilize_cache_params(int max_entries, int page_size, const char* algoritmo, t_log *logger) {
+    cache_init(max_entries, page_size, algoritmo);
+    log_debug(logger, "Caché inicializada con %d entradas, tamaño de página %d y algoritmo %s",
+             max_entries, page_size, algoritmo);
+    return NULL;
+}
+
 int handshake_with_dispatch(int cpu_id, t_cycle_process *process_context) {
     op_code_t hand_shake_dispatch = HANDSHAKEDISPATCH;
     send(process_context->socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);

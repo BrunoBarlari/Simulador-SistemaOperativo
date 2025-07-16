@@ -49,6 +49,32 @@ uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op
     return process_size;
 }
 
+// Deserializa una solicitud de instrucción enviada por la CPU: [PID][PC]
+int deserialize_inst_request(int socket_cpu, uint32_t* pid, uint32_t* pc, t_log* logger) {
+
+    uint32_t stream_size;
+    ssize_t bytes = recv(socket_cpu, &stream_size, sizeof(uint32_t), 0);
+    if (bytes <= 0 || stream_size != sizeof(uint32_t) * 2) {
+        log_error(logger, "Error al recibir stream_size o tamaño inesperado");
+        return EXIT_FAILURE;
+    }
+
+    uint8_t buffer[sizeof(uint32_t)*2];
+    bytes = recv(socket_cpu, buffer, stream_size, 0);
+    if (bytes <= 0) {
+        log_error(logger, "Error al recibir stream de la instrucción o conexión cerrada");
+        return EXIT_FAILURE;
+    }
+
+    memcpy(pid, buffer, sizeof(uint32_t));
+    memcpy(pc, buffer + sizeof(uint32_t), sizeof(uint32_t));
+
+    log_debug(logger, "INST_REQUEST deserializado: PID=%u, PC=%u", *pid, *pc);
+
+    return EXIT_SUCCESS;
+}
+
+
 int serialize_memory_parameters(int socket_connection, memory_module_t* memory_module) {
     // Serializar los parámetros de memoria
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
