@@ -199,7 +199,6 @@ void handle_process_exit(int socket_connection, t_log* logger) {
     send_exit_response(socket_connection, success, logger);
 }
 
-
 // Función para manejar suspensión de proceso
 void handle_suspend_process(int socket_connection, t_log* logger) {
     if (g_memory_module == NULL) {
@@ -397,6 +396,18 @@ void send_desuspend_response(int socket_connection, bool success, t_log* logger)
     log_info(logger, "[MEMORIA] Respuesta de des-suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 
+// void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger) {
+//     if (instruction == NULL) {
+//         op_code_t response_code = SYS_DUMP_MEMORY_BAD;
+//         send(socket_connection, &response_code, sizeof(op_code_t), 0);
+//         log_info(logger, "[MEMORIA] Respuesta de instrucción enviada: ERROR");
+//         return;
+//     }
+//     // Enviar instrucción
+//     send(socket_connection, instruction, sizeof(Instruction), 0);
+//     log_info(logger, "[MEMORIA] Instrucción enviada: %s", instruction->operation);
+// }
+
 void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger) {
     if (instruction == NULL) {
         op_code_t response_code = SYS_DUMP_MEMORY_BAD;
@@ -404,11 +415,29 @@ void send_instruction_response(int socket_connection, Instruction* instruction, 
         log_info(logger, "[MEMORIA] Respuesta de instrucción enviada: ERROR");
         return;
     }
-    
-    // Enviar instrucción
-    send(socket_connection, instruction, sizeof(Instruction), 0);
-    log_info(logger, "[MEMORIA] Instrucción enviada: %s", instruction->operation);
+
+    // ------------------ RESOLVER ESTA ASOCIACION ------------------ //
+
+    op_code_t op;
+    if (strcmp(instruction->operation, "NOOP") == 0) op = NOOP;
+    else if (strcmp(instruction->operation, "READ") == 0) op = READ;
+    else if (strcmp(instruction->operation, "WRITE") == 0) op = WRITE;
+    else if (strcmp(instruction->operation, "GOTO") == 0) op = GOTO;
+    else if (strcmp(instruction->operation, "IO") == 0) op = IO_INSTRUCTION;
+    else if (strcmp(instruction->operation, "INIT") == 0) op = INIT_PROC;
+    else if (strcmp(instruction->operation, "DUMP") == 0) op = DUMP_MEMORY;
+    else if (strcmp(instruction->operation, "EXIT") == 0) op = EXIT_INSTRUCTION;
+    else op = SYS_DUMP_MEMORY_BAD;
+
+    // ------------------ RESOLVER ESTA ASOCIACION ------------------ //
+
+    if (serialize_instruction(socket_connection, instruction, op, logger) == EXIT_SUCCESS) {
+        log_info(logger, "[MEMORIA] Instrucción enviada correctamente: %s", instruction->operation);
+    } else {
+        log_error(logger, "[MEMORIA] Fallo al enviar instrucción");
+    }
 }
+
 
 void send_read_response(int socket_connection, uint8_t value, bool success, t_log* logger) {
     op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
