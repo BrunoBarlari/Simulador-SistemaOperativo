@@ -46,8 +46,7 @@ void memory_process_connections(void *args)
             break;
 
         case HANDSHAKEMEMORIA:
-            log_info(logger, "CPU conectado");
-            handle_memory_parameters(socket_conexion, logger);            
+            log_info(logger, "CPU conectado");           
             break;
 
         case ASK_FOR_SPACE:
@@ -93,6 +92,11 @@ void memory_process_connections(void *args)
         case WRITE:
             log_info(logger, "[DEBUG] Procesando WRITE");
             handle_write_memory(socket_conexion, logger);
+            break;
+
+        case MEM_PARAMETERS:
+            log_info(logger, "[DEBUG] Procesando MEM_PARAMETERS");
+            handle_memory_parameters(socket_conexion, logger);
             break;
 
         case MMU_ADDRESS_TRANSLATION:

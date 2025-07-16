@@ -79,10 +79,10 @@ int main(int argc, char *argv[])
     // Creo la variable para el proceso
     t_cycle_process *process_context;
     process_context = malloc(sizeof(t_cycle_process));
-    initialize_process_context(process_context, socket_dispatch, socket_interrupt, logger);
+    initialize_process_context(process_context, socket_dispatch, socket_interrupt, socket_memoria, logger);
 
     // Handshake con el Dispatch
-    if (handshake_with_dispatch(socket_dispatch, cpu_id, process_context) == EXIT_FAILURE)
+    if (handshake_with_dispatch(cpu_id, process_context) == EXIT_FAILURE)
     {
         log_error(logger, "Error al realizar el handshake con el dispatch");
         destruir_configuracion_cpu(config);
@@ -91,7 +91,7 @@ int main(int argc, char *argv[])
     }
 
     // Handshake con el Interrupt
-    if (handshake_with_interrupt(socket_interrupt, cpu_id, process_context) == EXIT_FAILURE)
+    if (handshake_with_interrupt(cpu_id, process_context) == EXIT_FAILURE)
     {
         log_error(logger, "Error al realizar el handshake con el interrupt");
         destruir_configuracion_cpu(config);
@@ -100,7 +100,7 @@ int main(int argc, char *argv[])
     }
 
     // Handshake con la memoria
-    if(handshake_with_memory(socket_memoria, process_context) == EXIT_FAILURE)
+    if(handshake_with_memory(process_context) == EXIT_FAILURE)
     {
         log_error(logger, "Error al deserializar los parámetros de memoria");
         free(mem_params);
@@ -113,32 +113,11 @@ int main(int argc, char *argv[])
     initialize_semaphores();
 
     // Creo hilo para recibir procesos
-    pthread_t process_thread;
-
-    // Lanzo el hilo de recepción de procesos
-    if (pthread_create(&process_thread, NULL, wait_process, (void *)process_context) != 0)
-    {
-        log_error(process_context->logger, "Error al crear el hilo de recepción de procesos.");
-        destruir_configuracion_cpu(config);
-        log_destroy(process_context->logger);
-        return EXIT_FAILURE;
-    }
-
-    // Creo hilo para esperar interrupciones
-    pthread_t interrupt_thread;
-
-    // Lanzo el hilo de interrupciones
-    if (pthread_create(&interrupt_thread, NULL, wait_interrupt, (void *)process_context) != 0)
-    {
-        log_error(process_context->logger, "Error al crear el hilo de interrupciones.");
-        destruir_configuracion_cpu(config);
-        log_destroy(process_context->logger);
-        return EXIT_FAILURE;
-    }
-
+    throw_threads(process_context);
+    
     while (!process_context->conection_failed)
     {
-
+        log_debug(process_context->logger, "Iniciando modulo ciclo Instruccion...");
         sem_wait(&sem_process_recieved);
         while (!process_context->exit && !process_context->conection_failed)
         {
