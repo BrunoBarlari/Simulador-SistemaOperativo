@@ -163,10 +163,13 @@ int main(int argc, char *argv[])
         while (process_context->exit == false)
         {
 
-            sleep(5); //El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu 
+            // sleep(5); // El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu
+            time_t start = time(NULL);
+            while (time(NULL) - start < 10)
+            {
+                // bucle activo, sin hacer nada
+            }
 
-
-         
             log_debug(logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
             log_debug(logger, "Iniciando fetch...");

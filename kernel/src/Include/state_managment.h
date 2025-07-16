@@ -88,7 +88,7 @@ void add_to_exec_queue(t_pcb *pcb);
 void add_to_blocked_queue(t_pcb *pcb);
 void add_to_susp_ready_queue(t_pcb *pcb);
 void add_to_susp_blocked_queue(t_pcb *pcb);
-void add_to_exit_queue(t_pcb *pcb);
+void add_to_exit_queue(t_pcb *pcb, t_log *logger);
 /**@}*/
 
 // ========== Queue Extraction Operations ==========

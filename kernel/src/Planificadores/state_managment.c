@@ -421,13 +421,30 @@ void add_to_susp_blocked_queue(t_pcb *pcb)
     sem_post(&sem_susp_blocked_process_count);
 }
 
-void add_to_exit_queue(t_pcb *pcb)
+void add_to_exit_queue(t_pcb *pcb, t_log *logger)
 {
+    uint32_t answer;
+
     pthread_mutex_lock(&mutex_exit);
     queue_push(EXIT_queue, pcb);
     pthread_mutex_unlock(&mutex_exit);
 
     sem_post(&sem_exit_process_count);
+
+    serialize_pid(EXIT_INSTRUCTION, pcb->pid, get_mem_socket());
+
+    if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+    {
+        log_error(logger, "Error al recibir respuesta de Memoria al liberar PID %d", pcb->pid);
+    }
+    else
+    {
+        log_info(logger, "Finalizando proceso PID: %d", pcb->pid);
+        print_pcb_metrics(pcb, logger);
+        remove_process_by_pid(pcb->pid, logger); // Corrected to use pcb->pid
+        trigger_lts_post();
+        post_sem_memory_free();
+    }
 }
 
 t_pcb *remove_from_new_queue_by_pid(int pid)

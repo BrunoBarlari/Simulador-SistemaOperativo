@@ -61,7 +61,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   {
     transition_state(process, EXIT, logger);
     remove_from_blocked_queue_by_pid(pid);
-    add_to_exit_queue(process);
+    add_to_exit_queue(process,logger);
   }
   else if (process->state == BLOCKED)
   {
@@ -88,12 +88,11 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   t_pcb *process = find_process_by_pid(io->pid);
 
   // clock_gettime(CLOCK_MONOTONIC, &actual);
-  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &actual);
-
-  uint64_t tiempo_final_ms = (actual.tv_sec * 1000) + (actual.tv_nsec / 1000000);
-  printf("EL TIEMPO de Final ES DE: %lu ms\n", tiempo_final_ms);
+  clock_gettime(CLOCK_REALTIME, &actual);
 
   process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
+
+  printf("Llegó a las  %ld.%09ld segundos\n", actual.tv_sec, actual.tv_nsec);
 
   printf("EL TIEMPO QUE ESTUVO EN CPU ES DE: %i", process->last_real_burst);
 
@@ -129,7 +128,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   {
     transition_state(process, EXIT, logger);
     remove_from_exec_queue_by_pid(process->pid);
-    add_to_exit_queue(process);
+    add_to_exit_queue(process,logger);
   }
   // trigger_sts_post();
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
@@ -183,25 +182,27 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
 
   transition_state(process, EXIT, logger);
   remove_from_exec_queue_by_pid(pid);
-  add_to_exit_queue(process);
+  add_to_exit_queue(process,logger);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   trigger_sts_post(); // VER SI ESTE VA
   post_free_cpus();
   log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
-  serialize_pid(EXIT_INSTRUCTION, pid, get_mem_socket());
+ 
+  // ESta dentro de add_to_exit_queue, chequear que funque
+  // serialize_pid(EXIT_INSTRUCTION, pid, get_mem_socket());
 
-  uint32_t answer;
-  if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
-  {
-    log_debug(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
-  }
-  else
-  {
-    print_pcb_metrics(process, logger);
-    remove_process_by_pid(pid, logger);
-    trigger_lts_post();
-    post_sem_memory_free();
-  }
+  // uint32_t answer;
+  // if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+  // {
+  //   log_debug(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
+  // }
+  // else
+  // {
+  //   print_pcb_metrics(process, logger);
+  //   remove_process_by_pid(pid, logger);
+  //   trigger_lts_post();
+  //   post_sem_memory_free();
+  // }
 }
 
 // ================================================================================
