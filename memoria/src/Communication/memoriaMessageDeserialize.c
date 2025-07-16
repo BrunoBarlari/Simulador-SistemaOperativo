@@ -74,7 +74,6 @@ int deserialize_inst_request(int socket_cpu, uint32_t* pid, uint32_t* pc, t_log*
     return EXIT_SUCCESS;
 }
 
-
 int serialize_memory_parameters(int socket_connection, memory_module_t* memory_module) {
     // Serializar los parámetros de memoria
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
@@ -121,6 +120,69 @@ int serialize_memory_parameters(int socket_connection, memory_module_t* memory_m
 
     return EXIT_SUCCESS;
     
+}
+
+int serialize_instruction(int socket_connection, Instruction* inst, op_code_t op_code, t_log* logger) {
+    if (!inst) return EXIT_FAILURE;
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    if (!paquete) return EXIT_FAILURE;
+
+    paquete->op_code = op_code;
+    paquete->buffer = malloc(sizeof(t_buffer_V2));
+    if (!paquete->buffer) { free(paquete); return EXIT_FAILURE; }
+
+    uint32_t operation_len = strlen(inst->operation) + 1;
+    uint32_t operand1_len = strlen(inst->operand1) + 1;
+
+    paquete->buffer->stream_size = sizeof(uint32_t) * 2 + operation_len + operand1_len + sizeof(int);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream) {
+        free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    uint32_t offset = 0;
+
+    memcpy(paquete->buffer->stream + offset, &operation_len, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, inst->operation, operation_len);
+    offset += operation_len;
+
+    memcpy(paquete->buffer->stream + offset, &operand1_len, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, inst->operand1, operand1_len);
+    offset += operand1_len;
+
+    memcpy(paquete->buffer->stream + offset, &(inst->operand2), sizeof(int));
+    offset += sizeof(int);
+
+    // Enviar op_code
+    if (send(socket_connection, &paquete->op_code, sizeof(op_code_t), 0) <= 0) {
+        log_error(logger, "Error al enviar op_code");
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar tamaño de stream
+    if (send(socket_connection, &paquete->buffer->stream_size, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Error al enviar stream_size");
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Enviar stream
+    if (send(socket_connection, paquete->buffer->stream, paquete->buffer->stream_size, 0) <= 0) {
+        log_error(logger, "Error al enviar stream");
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return EXIT_SUCCESS;
 }
 
 // Serializa y envía la respuesta al kernel
