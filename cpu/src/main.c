@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <time.h>
 #include <commons/log.h>
 
 #include "utils/Client/include/client_connection.h"
@@ -121,8 +122,8 @@ int main(int argc, char *argv[])
         sem_wait(&sem_process_recieved);
         while (!process_context->exit && !process_context->conection_failed)
         {
-            sleep(10);
-            log_debug(process_context->logger, "Corriendo el ciclo de ejecución...");
+            //sleep(5) El sleep no se tiene en cuenta en las metricas de tiempo de ejecución de cpu          
+            log_debug(logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
             log_debug(process_context->logger, "Iniciando fetch...");
             // Enviar PID y PC a la memoria
@@ -147,7 +148,7 @@ int main(int argc, char *argv[])
                 process_context->PC++;
                 log_debug(process_context->logger, "Modo de prueba simular intrucciones");
                 log_debug(process_context->logger, "Iniciando Execute...");
-                inst_io("TECLADO", 5000, process_context);
+                inst_io("TECLADO", 1500, process_context);
             }
             // Checkear si hay interrupción
             log_debug(process_context->logger, "Iniciando CheckInterrupt...");

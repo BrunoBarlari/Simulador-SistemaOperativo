@@ -64,11 +64,6 @@ void memory_process_connections(void *args)
             handle_process_exit(socket_conexion, logger);
             break;
 
-        case INIT_PROC:
-            log_info(logger, "[DEBUG] Procesando INIT_PROC");
-            handle_init_process(socket_conexion, logger);
-            break;
-
         case SUSP_PROCESS:
             log_info(logger, "[DEBUG] Procesando SUSP_PROCESS");
             handle_suspend_process(socket_conexion, logger);
@@ -129,37 +124,46 @@ void handle_ask_for_space(int socket_connection, t_log* logger) {
         return;
     }
 
-    // El op_code ya fue leído en el bucle principal, solo necesitamos el process_size
-    uint32_t process_size = deserialize_ask_for_space(socket_connection, NULL);
-    
-    log_info(logger, "[MEMORIA] Solicitud recibida: op_code=ASK_FOR_SPACE, process_size=%u", process_size);
-    
-    // Verificar si hay espacio suficiente
+    // Recibir PID y TAMAÑO del proceso
+    uint32_t pid, process_size;
+    if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0 ||
+        recv(socket_connection, &process_size, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Error al recibir PID y process_size para ASK_FOR_SPACE");
+        serialize_answer_space(false, socket_connection);
+        return;
+    }
+
+    log_info(logger, "[MEMORIA] Solicitud de admisión para PID %u con Tamaño %u", pid, process_size);
+
+    // Verificar si hay espacio suficiente y inicializar el proceso
     uint32_t page_size = atoi(g_memory_module->config->TAM_PAGINA);
     uint32_t required_frames = (process_size + page_size - 1) / page_size;
     
-    uint32_t available_frames = 0;
-    for (uint32_t i = 0; i < g_memory_module->real_memory->frame_count; i++) {
-        if (!is_frame_allocated(i)) {
-            available_frames++;
-        }
-    }
-    
+    // Usar la función centralizada para obtener el conteo de marcos disponibles
+    uint32_t available_frames = get_available_frames_count(g_memory_module->real_memory);
     
     bool response = (available_frames >= required_frames);
     
     log_info(logger, "[MEMORIA] Procesando solicitud: page_size=%u, required_frames=%u, available_frames=%u", 
              page_size, required_frames, available_frames);
-    log_info(logger, "[MEMORIA] Enviando respuesta: %s (Necesita: %u marcos, Disponibles: %u)", 
-             response ? "OK" : "NO OK", required_frames, available_frames);
     
-    // Log adicional para verificación
-    printf("[DEBUG] Memoria procesando solicitud: process_size=%u, response=%s\n", 
-           process_size, response ? "true" : "false");
+    // Si hay espacio suficiente, inicializar el proceso
+    if (response) {
+        response = init_process(g_memory_module, pid, process_size, logger);
+        if (response) {
+            log_info(logger, "[MEMORIA] Proceso %u inicializado exitosamente", pid);
+        } else {
+            log_error(logger, "[MEMORIA] Error al inicializar proceso %u", pid);
+        }
+    } else {
+        log_info(logger, "[MEMORIA] No hay espacio suficiente para proceso %u (Necesita: %u marcos, Disponibles: %u)", 
+                 pid, required_frames, available_frames);
+    }
     
+    // Enviar la respuesta FINAL y definitiva al Kernel
     serialize_answer_space(response, socket_connection);
     
-    log_info(logger, "[MEMORIA] Respuesta enviada exitosamente");
+    log_info(logger, "[MEMORIA] Respuesta de admisión para PID %u enviada: %s", pid, response ? "ACEPTADO" : "RECHAZADO");
 }
 
 // Función para manejar memory dump
@@ -206,28 +210,6 @@ void handle_process_exit(int socket_connection, t_log* logger) {
     send_exit_response(socket_connection, success, logger);
 }
 
-// Función para manejar inicialización de proceso
-void handle_init_process(int socket_connection, t_log* logger) {
-    if (g_memory_module == NULL) {
-        log_error(logger, "Módulo de memoria no inicializado");
-        send_init_response(socket_connection, false, logger);
-        return;
-    }
-
-    // Recibir datos del proceso
-    uint32_t pid, process_size;
-    if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0 ||
-        recv(socket_connection, &process_size, sizeof(uint32_t), 0) <= 0) {
-        log_error(logger, "Error al recibir datos para inicialización de proceso");
-        send_init_response(socket_connection, false, logger);
-        return;
-    }
-
-    log_info(logger, "## PID: %u - Proceso Creado - Tamaño: %u", pid, process_size);
-    
-    bool success = init_process(g_memory_module, pid, process_size, logger);
-    send_init_response(socket_connection, success, logger);
-}
 
 // Función para manejar suspensión de proceso
 void handle_suspend_process(int socket_connection, t_log* logger) {
@@ -416,12 +398,6 @@ void send_exit_response(int socket_connection, bool success, t_log* logger) {
     uint32_t success_uint = success ? 1 : 0;
     send(socket_connection, &success_uint, sizeof(uint32_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de finalización enviada: %s", success ? "OK" : "ERROR");
-}
-
-void send_init_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD; // Usar ANSWER_SPACE para OK
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
-    log_info(logger, "[MEMORIA] Respuesta de inicialización enviada: %s", success ? "OK" : "ERROR");
 }
 
 void send_suspend_response(int socket_connection, bool success, t_log* logger) {

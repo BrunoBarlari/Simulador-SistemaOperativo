@@ -43,48 +43,63 @@ static void handle_sys_init_proc(int socket_conexion, t_kernel_config *config, t
 static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
 {
   // TODO: Implementar cuando se defina la estructura process_recv
-  // t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-  // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
-  // t_pcb *process = obtain_process_by_id(process_recv->pid);
-  // transition_state(process, BLOCKED, logger);
-  // post_sem_memory_space();
-  post_free_cpus();
+  uint32_t pid;
+  recv(socket_conexion, &pid, sizeof(uint32_t), 0);
+  t_pcb *process = find_process_by_pid(pid);
+  transition_state(process, BLOCKED, logger);
+  // eliminart de lista de execute
+  add_to_blocked_queue(process);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
-}
+  post_free_cpus();
+  log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process->pid);
 
-static void handle_sys_dump_memory_ok(int socket_conexion, t_log *logger)
-{
-  // TODO: Implementar cuando se defina la estructura
-  // t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-  // t_pcb *process = obtain_process_by_id(process_recv->pid);
-  // transition_state(process, READY, logger);
-  // trigger_sts_post();
-}
+  // send a memoria el pid
+  serialize_pid(DUMP_MEMORY, pid, get_mem_socket());
 
-static void handle_sys_dump_memory_bad(int socket_conexion, t_log *logger)
-{
-  // TODO: Implementar cuando se defina la estructura
-  // t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-  // t_pcb *process = obtain_process_by_id(process_recv->pid);
-  // transition_state(process, EXIT, logger);
+  uint32_t answer;
+  if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+  {
+    transition_state(process, EXIT, logger);
+    // saco de la lista de bloqueados
+    add_to_exit_queue(process);
+  }
+  else if (process->state == BLOCKED)
+  {
+    transition_state(process, READY, logger);
+    // saco de la lista de bloqueados
+    add_to_ready_queue(process);
+  }
+  else if (process->state == SUSP_BLOCKED)
+  {
+    transition_state(process, SUSP_READY, logger);
+    // saco de la lista de susp_bloqueados
+    add_to_susp_ready_queue(process);
+  }
 }
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
 {
   struct timespec actual;
   io_pre_received_t *io = deserialize_io_request(socket_conexion);
-  clock_gettime(CLOCK_MONOTONIC, &actual);
+  // Timpo final de cpu
 
   char *io_nombre = io->nombre;
   uint32_t time = io->time;
   t_pcb *process = find_process_by_pid(io->pid);
 
-  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time,&actual);
+  // clock_gettime(CLOCK_MONOTONIC, &actual);
+  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &actual);
 
-  printf("LA RAFAGA DEL PROCESO ERA DE %i",process->estimated_burst);
-  calculate_next_burst(process); 
-  printf("LA RAFAGA DEL PROCESO AHORA ES DE %i",process->estimated_burst);
+  uint64_t tiempo_final_ms = (actual.tv_sec * 1000) + (actual.tv_nsec / 1000000);
+  printf("EL TIEMPO de Final ES DE: %lu ms\n", tiempo_final_ms);
 
+  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
+
+  printf("EL TIEMPO QUE ESTUVO EN CPU ES DE: %i", process->last_real_burst);
+
+  printf("LA RAFAGA DEL PROCESO ERA DE %i", process->estimated_burst);
+  calculate_next_burst(process);
+  printf("LA RAFAGA DEL PROCESO AHORA ES DE %i", process->estimated_burst);
 
   if (is_io_device_connected(io_nombre))
   {
@@ -121,8 +136,22 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 {
-  io_pre_received_t *io = deserialize_io_request(socket_conexion); //cambiar esta funcion para que me mande/reciba el nombre y el pid
-  //TODO: buscar el proceso segund el pid terminó para pasarlo a ready o susp ready
+  io_pre_received_t *io = deserialize_io_request(socket_conexion); // cambiar esta funcion para que me mande/reciba el nombre y el pid
+                                                                   // TODO: buscar el proceso segund el pid terminó para pasarlo a ready o susp ready
+  t_pcb *process = find_process_by_pid(io->pid);
+  if (process->state == BLOCKED)
+  {
+    transition_state(process, READY, logger);
+    add_to_ready_queue(process);
+    trigger_sts_post();
+    // TODO: IMPLEMENTAR FUNCIONES QUE ELIMINEN PROCESO DE LAS LISTAS
+  }
+  else if (process->state == SUSP_BLOCKED)
+  {
+    transition_state(process, SUSP_READY, logger);
+    add_to_susp_ready_queue(process);
+    trigger_lts_post();
+  }
 
   if (io_has_waiting_processes(io->nombre))
   {
@@ -143,20 +172,27 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
 
   uint32_t pid;
   recv(socket_conexion, &pid, sizeof(uint32_t), 0);
-  log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
-  // serialize_send_process(process_recv->pid, process_recv->pc, SYS_EXIT, mem_socket);
-  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
-  trigger_sts_post();
-  post_free_cpus();
-}
+  t_pcb *process = find_process_by_pid(pid);
 
-static void handle_memory_ended_process(int socket_conexion, t_log *logger)
-{
-  // TODO: Implementar cuando se definen las estructuras
-  // t_pcb *process_to_destroy = deserialize_ended_process(socket_conexion);
-  // destroy_pcb(process_to_destroy, logger);
-  // print_pcb_metrics(process_to_destroy, logger);
-  // post_sem_memory_free();
+  transition_state(process, EXIT, logger);
+  // remove from exec queue
+  add_to_exit_queue(process);
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  trigger_sts_post(); //VER SI ESTE VA
+  post_free_cpus();
+  log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
+  serialize_pid(EXIT_INSTRUCTION, pid, get_mem_socket());
+ 
+
+  uint32_t answer;
+  if(recv(get_mem_socket(), &answer, sizeof(uint32_t), 0)==0){
+    log_debug(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
+  }
+  else{
+    //liberar pcb asociado
+    trigger_lts_post();
+    post_sem_memory_free();
+  }
 }
 
 // ================================================================================

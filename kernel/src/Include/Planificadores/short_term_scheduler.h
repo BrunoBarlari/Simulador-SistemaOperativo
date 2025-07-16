@@ -7,6 +7,9 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include <time.h>      // Para clock_gettime, struct timespec
+#include <stdint.h>    // (opcional) Para uint64_t, uint32_t si los usás
+
 // ========== Commons Library ==========
 #include <commons/log.h>
 #include <commons/collections/queue.h>

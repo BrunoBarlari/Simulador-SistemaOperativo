@@ -25,7 +25,6 @@ void handle_mmu_translation(int socket_conexion, t_log* logger);
 void send_memory_parameters(int socket_connection, memory_module_t* memory_module, t_log* logger);
 void send_dump_response(int socket_connection, bool success, t_log* logger);
 void send_exit_response(int socket_connection, bool success, t_log* logger);
-void send_init_response(int socket_connection, bool success, t_log* logger);
 void send_suspend_response(int socket_connection, bool success, t_log* logger);
 void send_desuspend_response(int socket_connection, bool success, t_log* logger);
 void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger);

@@ -21,7 +21,7 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
               process_to_check->pid, process_to_check->size);
 
     // Solicitar espacio en memoria
-    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket());
 
     if (deserialize_recv_ask_for_space(get_mem_socket()))
     {
@@ -76,7 +76,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
               process_to_check->pid, process_to_check->size);
 
   
-    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket());
 
     if (deserialize_recv_ask_for_space(get_mem_socket()))
     {
@@ -166,7 +166,7 @@ static bool try_admit_process_fifo_from_susp_ready(t_log *logger)
               process_to_check->pid, process_to_check->size);
 
     // Solicitar espacio en memoria
-    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket());
 
     if (deserialize_recv_ask_for_space(get_mem_socket()))
     {
@@ -214,7 +214,7 @@ static bool try_admit_process_pmcp_from_susp_ready(t_log *logger)
     log_debug(logger, "LTS: PMCP (SUSP_READY) - Verificando proceso PID: %d con tamaño %i",
               process_to_check->pid, process_to_check->size);
 
-    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket());
 
     if (deserialize_recv_ask_for_space(get_mem_socket()))
     {
