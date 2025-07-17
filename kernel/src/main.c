@@ -7,6 +7,7 @@
 #include "Include/Communication/KernelConnections.h"
 #include "Include/Communication/KernelCommunicationProtocol.h"
 #include "Include/Communication/KernelMessagSerialization.h"
+#include "Include/Communication/KernelSignalHandler.h"
 #include "Include/kernel_structure.h"
 #include "utils/utils.h"
 #include "Include/start_kernel.h"
@@ -38,13 +39,13 @@ static bool _setup_signal_handling(t_log *logger)
     }
 
     log_debug(logger, "Manejadores de señal configurados correctamente");
-    log_debug(logger, "Presiona Ctrl+C para terminar limpiamente");
+    log_debug(logger, "Presiona Ctrl+W para terminar limpiamente");
     return true;
 }
 
 static bool _load_kernel_configuration(t_kernel_config **config, t_log *logger)
 {
-    *config = cargar_configuracion_kernel("./src/Communication/configs.config", logger);
+    *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);
     if (!*config)
     {
         log_error(logger, "Error al cargar la configuración del Kernel");
@@ -161,7 +162,7 @@ int main(int argc, char *argv[])
         exit_code = EXIT_FAILURE;
         goto cleanup;
     }
-    //Declaro Alpha
+    // Declaro Alpha
     alpha = atof(config->ALFA);
 
     // Establecer conexión con memoria

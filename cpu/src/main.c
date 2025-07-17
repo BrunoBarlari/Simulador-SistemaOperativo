@@ -38,7 +38,7 @@ int main(int argc, char *argv[])
     int test_mode_kernel = 1; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
 
     // Cargar configuración desde archivo
-    t_cpu_config *config = cargar_configuracion_cpu("src/configs.config", logger);
+    t_cpu_config *config = cargar_configuracion_cpu("../src/configs.config", logger);
     if (config == NULL)
     {
         log_error(logger, "Error al cargar la configuración. Finalizando CPU.");

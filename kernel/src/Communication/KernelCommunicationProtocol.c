@@ -9,7 +9,9 @@ static void handle_io_handshake(int socket_conexion, t_log *logger)
 {
   char *name = deserialize_send_IoName(socket_conexion);
   log_info(logger, "Handshake de %s recibido", name);
+  // Liberar memoria del nombre después de usarlo
   add_io_device(name, socket_conexion);
+  free(name);
 }
 
 static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
@@ -38,6 +40,10 @@ static void handle_sys_init_proc(int socket_conexion, t_kernel_config *config, t
   t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
   log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid);
   create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
+
+  // Liberar memoria del process_recv después de usarlo
+  free(process_recv->pseudocode);
+  free(process_recv);
 }
 
 static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
@@ -61,7 +67,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   {
     transition_state(process, EXIT, logger);
     remove_from_blocked_queue_by_pid(pid);
-    add_to_exit_queue(process,logger);
+    add_to_exit_queue(process, logger);
   }
   else if (process->state == BLOCKED)
   {
@@ -128,11 +134,15 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   {
     transition_state(process, EXIT, logger);
     remove_from_exec_queue_by_pid(process->pid);
-    add_to_exit_queue(process,logger);
+    add_to_exit_queue(process, logger);
   }
   // trigger_sts_post();
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   post_free_cpus();
+
+  // Liberar memoria de la estructura io después de usarla
+  free(io->nombre);
+  free(io);
 }
 
 static void handle_io_finished_ok(int socket_conexion, t_log *logger)
@@ -171,6 +181,10 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
   }
   trigger_sts_post();
+
+  // Liberar memoria de la estructura io después de usarla
+  free(io->nombre);
+  free(io);
 }
 
 static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
@@ -182,12 +196,12 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
 
   transition_state(process, EXIT, logger);
   remove_from_exec_queue_by_pid(pid);
-  add_to_exit_queue(process,logger);
+  add_to_exit_queue(process, logger);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   trigger_sts_post(); // VER SI ESTE VA
   post_free_cpus();
   log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
- 
+
   // ESta dentro de add_to_exit_queue, chequear que funque
   // serialize_pid(EXIT_INSTRUCTION, pid, get_mem_socket());
 
@@ -233,7 +247,11 @@ int handle_io_disconnection(int socket_conexion)
     printf("EL DISPOSITIVO: %s SE DESCONECTÓ", io_nombre);
     remove_process_and_io(socket_conexion);
     printf("EL DISPOSITIVO: %s SE FUE ELIMINADO DE LA LISTA", io_nombre);
+
+    // Liberar memoria del nombre copiado
+    free(io_nombre);
   }
+  return 0;
 }
 
 static void process_message_by_opcode(op_code_t op_code, int socket_conexion,

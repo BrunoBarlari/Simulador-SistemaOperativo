@@ -11,20 +11,20 @@ static void signal_handler(int signum)
 int setup_signal_handlers(t_log *logger)
 {
     struct sigaction sa;
-    
+
     sa.sa_handler = signal_handler;
     sa.sa_flags = 0;
     sigemptyset(&sa.sa_mask);
 
-    if (sigaction(SIGINT, &sa, NULL) == -1)
+    if (sigaction(SIGWINCH, &sa, NULL) == -1)
     {
         if (logger)
         {
-            log_error(logger, "Error al registrar el manejador para SIGINT");
+            log_error(logger, "Error al registrar el manejador para SIGWINCH");
         }
         else
         {
-            perror("Error sigaction(SIGINT)");
+            perror("Error sigaction(SIGWINCH)");
         }
         return -1;
     }
@@ -44,7 +44,7 @@ int setup_signal_handlers(t_log *logger)
 
     if (logger)
     {
-        log_debug(logger, "Manejadores de señales SIGINT y SIGTERM registrados correctamente.");
+        log_debug(logger, "Manejadores de señales SIGWINCH y SIGTERM registrados correctamente.");
     }
 
     return 0;
