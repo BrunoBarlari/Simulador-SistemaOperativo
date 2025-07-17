@@ -1,4 +1,5 @@
 #include "../Include/Communication/memoryCommunicationProtocol.h"
+#include "../Include/Communication/memoryConnections.h"
 #include "../Include/memory_structure.h"
 #include "../Include/memory_instructions.h"
 #include "../Include/memoriaMessageDeserialize.h"

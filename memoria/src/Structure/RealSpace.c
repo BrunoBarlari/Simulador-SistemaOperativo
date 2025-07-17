@@ -72,12 +72,8 @@ bool read_memory_byte(real_memory_space_t* memory_space, uint32_t physical_addre
         return false;
     }
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
     *value = memory_ptr[physical_address];
-    
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     
     return true;
 }
@@ -93,12 +89,8 @@ bool write_memory_byte(real_memory_space_t* memory_space, uint32_t physical_addr
         return false;
     }
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
     memory_ptr[physical_address] = value;
-    
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     
     return true;
 }
@@ -116,12 +108,8 @@ bool read_memory_page(real_memory_space_t* memory_space, uint32_t frame_number, 
     
     uint32_t start_address = get_frame_start_address(frame_number, memory_space->page_size);
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
     memcpy(buffer, memory_ptr + start_address, memory_space->page_size);
-    
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     
     return true;
 }
@@ -139,12 +127,8 @@ bool write_memory_page(real_memory_space_t* memory_space, uint32_t frame_number,
     
     uint32_t start_address = get_frame_start_address(frame_number, memory_space->page_size);
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
     memcpy(memory_ptr + start_address, data, memory_space->page_size);
-    
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     
     return true;
 }
@@ -167,15 +151,12 @@ bool expand_memory_space(real_memory_space_t* memory_space, uint32_t additional_
         return false;
     }
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint32_t new_size = memory_space->total_size + additional_size;
     
     // Verificar límites
     if (new_size > memory_space->max_size) {
         log_error(logger, "No se puede expandir memoria: nuevo tamaño %u excede máximo %u", 
                  new_size, memory_space->max_size);
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
@@ -183,7 +164,6 @@ bool expand_memory_space(real_memory_space_t* memory_space, uint32_t additional_
     void* new_memory = realloc(memory_space->memory_space, new_size);
     if (new_memory == NULL) {
         log_error(logger, "Error al reasignar memoria para expansión");
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
@@ -201,7 +181,6 @@ bool expand_memory_space(real_memory_space_t* memory_space, uint32_t additional_
     bool* new_bitmap = realloc(memory_space->frame_bitmap, memory_space->frame_count * sizeof(bool));
     if (new_bitmap == NULL) {
         log_error(logger, "Error al redimensionar bitmap de marcos");
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
@@ -215,7 +194,6 @@ bool expand_memory_space(real_memory_space_t* memory_space, uint32_t additional_
     log_info(logger, "Memoria expandida: %u -> %u bytes (%u marcos adicionales)", 
              memory_space->total_size - additional_size, new_size, memory_space->frame_count - old_frame_count);
     
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     return true;
 }
 
@@ -224,15 +202,12 @@ bool contract_memory_space(real_memory_space_t* memory_space, uint32_t reduction
         return false;
     }
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint32_t new_size = memory_space->total_size - reduction_size;
     
     // Verificar límites
     if (new_size < memory_space->min_size) {
         log_error(logger, "No se puede contraer memoria: nuevo tamaño %u es menor al mínimo %u", 
                  new_size, memory_space->min_size);
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
@@ -243,7 +218,6 @@ bool contract_memory_space(real_memory_space_t* memory_space, uint32_t reduction
     for (uint32_t i = start_frame; i < memory_space->frame_count; i++) {
         if (memory_space->frame_bitmap[i]) {
             log_error(logger, "No se puede contraer memoria: marco %u está ocupado", i);
-            pthread_mutex_unlock(&memory_space->memory_mutex);
             return false;
         }
     }
@@ -252,7 +226,6 @@ bool contract_memory_space(real_memory_space_t* memory_space, uint32_t reduction
     void* new_memory = realloc(memory_space->memory_space, new_size);
     if (new_memory == NULL) {
         log_error(logger, "Error al reasignar memoria para contracción");
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
@@ -267,7 +240,6 @@ bool contract_memory_space(real_memory_space_t* memory_space, uint32_t reduction
     bool* new_bitmap = realloc(memory_space->frame_bitmap, memory_space->frame_count * sizeof(bool));
     if (new_bitmap == NULL) {
         log_error(logger, "Error al redimensionar bitmap de marcos");
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
@@ -276,7 +248,6 @@ bool contract_memory_space(real_memory_space_t* memory_space, uint32_t reduction
     log_info(logger, "Memoria contraída: %u -> %u bytes (%u marcos removidos)", 
              memory_space->total_size + reduction_size, new_size, old_frame_count - memory_space->frame_count);
     
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     return true;
 }
 
@@ -303,18 +274,14 @@ bool resize_memory_space(real_memory_space_t* memory_space, uint32_t new_size, t
         return false;
     }
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     // Verificar límites
     if (new_size < memory_space->min_size || new_size > memory_space->max_size) {
         log_error(logger, "Nuevo tamaño %u fuera de límites [%u, %u]", 
                  new_size, memory_space->min_size, memory_space->max_size);
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
     if (new_size == memory_space->total_size) {
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return true; // No hay cambios necesarios
     }
     
@@ -322,7 +289,6 @@ bool resize_memory_space(real_memory_space_t* memory_space, uint32_t new_size, t
     void* new_memory = realloc(memory_space->memory_space, new_size);
     if (new_memory == NULL) {
         log_error(logger, "Error al redimensionar memoria a %u bytes", new_size);
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
@@ -343,7 +309,6 @@ bool resize_memory_space(real_memory_space_t* memory_space, uint32_t new_size, t
     bool* new_bitmap = realloc(memory_space->frame_bitmap, memory_space->frame_count * sizeof(bool));
     if (new_bitmap == NULL) {
         log_error(logger, "Error al redimensionar bitmap de marcos");
-        pthread_mutex_unlock(&memory_space->memory_mutex);
         return false;
     }
     
@@ -359,62 +324,47 @@ bool resize_memory_space(real_memory_space_t* memory_space, uint32_t new_size, t
     log_info(logger, "Memoria redimensionada: %u -> %u bytes (%u marcos)", 
              memory_space->total_size, new_size, memory_space->frame_count);
     
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     return true;
 }
 
 // Funciones de gestión de marcos centralizadas
 bool is_frame_allocated(real_memory_space_t* memory_space, uint32_t frame_number) {
     if (memory_space == NULL) return false;
-    
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    bool allocated = (frame_number < memory_space->frame_count) ? memory_space->frame_bitmap[frame_number] : false;
-    pthread_mutex_unlock(&memory_space->memory_mutex);
-    return allocated;
+    return (frame_number < memory_space->frame_count) ? memory_space->frame_bitmap[frame_number] : false;
 }
 
 void allocate_frame(real_memory_space_t* memory_space, uint32_t frame_number) {
     if (memory_space == NULL) return;
-    
-    pthread_mutex_lock(&memory_space->memory_mutex);
     if (frame_number < memory_space->frame_count) {
         memory_space->frame_bitmap[frame_number] = true;
     }
-    pthread_mutex_unlock(&memory_space->memory_mutex);
 }
 
 void free_frame(real_memory_space_t* memory_space, uint32_t frame_number) {
     if (memory_space == NULL) return;
-    
-    pthread_mutex_lock(&memory_space->memory_mutex);
     if (frame_number < memory_space->frame_count) {
         memory_space->frame_bitmap[frame_number] = false;
     }
-    pthread_mutex_unlock(&memory_space->memory_mutex);
 }
 
 uint32_t find_free_frame(real_memory_space_t* memory_space) {
     if (memory_space == NULL) return UINT32_MAX;
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
     uint32_t free_frame = UINT32_MAX;
     
     for (uint32_t i = 0; i < memory_space->frame_count; i++) {
         if (!memory_space->frame_bitmap[i]) {
             free_frame = i;
-            memory_space->frame_bitmap[i] = true;
             break;
         }
     }
     
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     return free_frame;
 }
 
 uint32_t get_available_frames_count(real_memory_space_t* memory_space) {
     if (memory_space == NULL) return 0;
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
     uint32_t available_count = 0;
     
     for (uint32_t i = 0; i < memory_space->frame_count; i++) {
@@ -423,6 +373,5 @@ uint32_t get_available_frames_count(real_memory_space_t* memory_space) {
         }
     }
     
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     return available_count;
 }

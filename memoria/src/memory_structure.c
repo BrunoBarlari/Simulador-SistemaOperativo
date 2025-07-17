@@ -52,6 +52,20 @@ static desuspend_callback_data_t* g_desuspend_callback_data = NULL;
 static finish_callback_data_t* g_finish_callback_data = NULL;
 static dump_callback_data_t* g_dump_callback_data = NULL;
 
+// Variable global para el PID a buscar en los predicados
+static uint32_t g_search_pid = 0;
+
+// Predicados para eliminación segura por PID
+static bool _tables_pid_match(void* element) {
+    process_page_tables_t* tables = (process_page_tables_t*)element;
+    return tables->pid == g_search_pid;
+}
+
+static bool _metrics_pid_match(void* element) {
+    ProcessMetrics* m = (ProcessMetrics*)element;
+    return m->pid == g_search_pid;
+}
+
 memory_module_t* create_memory_module(const char* config_path, t_log* logger) {
     memory_module_t* memory_module = malloc(sizeof(memory_module_t));
     if (memory_module == NULL) {
@@ -190,24 +204,43 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     }
     
     // Asignar marcos y configurar tablas de páginas
+    uint32_t* allocated_frames = malloc(required_frames * sizeof(uint32_t));
+    if (allocated_frames == NULL) {
+        log_error(logger, "Error al alocar memoria para tracking de marcos del proceso %u", pid);
+        destroy_process_page_tables(process_tables);
+        pthread_mutex_unlock(&memory_module->memory_mutex);
+        return false;
+    }
+    uint32_t frames_allocated = 0;
     for (uint32_t page = 0; page < required_frames; page++) {
         uint32_t frame = find_free_frame(memory_module->real_memory);
         if (frame == UINT32_MAX) {
             log_error(logger, "Error al asignar marco para página %u del proceso %u", page, pid);
+            // Limpiar marcos ya asignados
+            for (uint32_t i = 0; i < frames_allocated; i++) {
+                free_frame(memory_module->real_memory, allocated_frames[i]);
+            }
+            free(allocated_frames);
             destroy_process_page_tables(process_tables);
             pthread_mutex_unlock(&memory_module->memory_mutex);
             return false;
         }
-        
+        allocated_frames[frames_allocated++] = frame;
         uint32_t virtual_address = page * page_size;
         if (!set_page_table_entry(process_tables, virtual_address, frame, true, logger)) {
             log_error(logger, "Error al configurar entrada de tabla de páginas para proceso %u", pid);
             free_frame(memory_module->real_memory, frame);
+            // Limpiar marcos ya asignados (excepto el último que ya se liberó)
+            for (uint32_t i = 0; i < frames_allocated - 1; i++) {
+                free_frame(memory_module->real_memory, allocated_frames[i]);
+            }
+            free(allocated_frames);
             destroy_process_page_tables(process_tables);
             pthread_mutex_unlock(&memory_module->memory_mutex);
             return false;
         }
     }
+    free(allocated_frames);
     
     // --- AÑADIR LÓGICA DE CARGA DE INSTRUCCIONES ---
     log_info(logger, "Cargando instrucciones para el proceso %u...", pid);
@@ -445,24 +478,10 @@ bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger)
         }
     }
     
-    // Remover de las listas
-    for (int i = 0; i < list_size(memory_module->process_tables); i++) {
-        process_page_tables_t* tables = list_get(memory_module->process_tables, i);
-        if (tables->pid == pid) {
-            destroy_process_page_tables(tables);
-            list_remove(memory_module->process_tables, i);
-            break;
-        }
-    }
-    
-    for (int i = 0; i < list_size(memory_module->process_metrics); i++) {
-        ProcessMetrics* m = list_get(memory_module->process_metrics, i);
-        if (m->pid == pid) {
-            free(m);
-            list_remove(memory_module->process_metrics, i);
-            break;
-        }
-    }
+    // Remover de las listas usando predicados seguros
+    g_search_pid = pid;
+    list_remove_and_destroy_by_condition(memory_module->process_tables, _tables_pid_match, (void*)destroy_process_page_tables);
+    list_remove_and_destroy_by_condition(memory_module->process_metrics, _metrics_pid_match, free);
     
     log_info(logger, "Proceso %u finalizado. Marcos liberados: %u", pid, callback_data.frames_freed);
     
