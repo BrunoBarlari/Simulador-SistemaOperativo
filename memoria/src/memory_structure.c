@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <commons/log.h>
 #include <commons/collections/list.h>
+#include <unistd.h>
 #include "Include/memory_structure.h"
 #include "Include/memory_config.h"
 #include "Include/memory_instructions.h"
@@ -308,7 +309,8 @@ void suspend_page_callback(page_table_entry_t* entry) {
         }
         
         if (read_memory_page(g_suspend_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_suspend_callback_data->logger)) {
-            if (write_page_to_swap(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number, page_data, g_suspend_callback_data->page_size, g_suspend_callback_data->logger)) {
+            int swap_delay = atoi(g_suspend_callback_data->memory_module->config->RETARDO_SWAP);
+            if (write_page_to_swap(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number, page_data, g_suspend_callback_data->page_size, swap_delay, g_suspend_callback_data->logger)) {
                 // Marcar página como no presente y liberar marco
                 entry->present = false;
                 entry->swap_offset = 0; // En una implementación real, guardaríamos el offset real
@@ -376,8 +378,8 @@ void desuspend_page_callback(page_table_entry_t* entry) {
             free_frame(g_desuspend_callback_data->memory_module->real_memory, frame);
             return;
         }
-        
-        if (read_page_from_swap(g_desuspend_callback_data->memory_module->swap_memory, g_desuspend_callback_data->pid, entry->frame_number, page_data, g_desuspend_callback_data->page_size, g_desuspend_callback_data->logger)) {
+        int swap_delay = atoi(g_desuspend_callback_data->memory_module->config->RETARDO_SWAP);
+        if (read_page_from_swap(g_desuspend_callback_data->memory_module->swap_memory, g_desuspend_callback_data->pid, entry->frame_number, page_data, g_desuspend_callback_data->page_size, swap_delay, g_desuspend_callback_data->logger)) {
             if (write_memory_page(g_desuspend_callback_data->memory_module->real_memory, frame, page_data, g_desuspend_callback_data->logger)) {
                 // Actualizar entrada de tabla de páginas
                 entry->frame_number = frame;
@@ -515,8 +517,8 @@ uint32_t access_page_table(memory_module_t* memory_module, uint32_t pid, uint32_
         update_metric(metrics, "page_table_accesses", 1);
     }
     
-    // Traducir dirección virtual a física
-    uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, logger);
+    int delay = atoi(memory_module->config->RETARDO_MEMORIA);
+    uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, delay, logger);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return physical_address;
@@ -534,15 +536,15 @@ bool read_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_
         return false;
     }
     
-    // Traducir dirección virtual a física
-    uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, logger);
+    int delay = atoi(memory_module->config->RETARDO_MEMORIA);
+    uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, delay, logger);
     if (physical_address == 0) {
         log_error(logger, "Error al traducir dirección virtual %u para proceso %u", virtual_address, pid);
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
     
-    // Leer valor de memoria
+    usleep(delay * 1000);
     bool success = read_memory_byte(memory_module->real_memory, physical_address, value, logger);
     
     // Actualizar métricas
@@ -577,15 +579,15 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
         return false;
     }
     
-    // Traducir dirección virtual a física
-    uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, logger);
+    int delay = atoi(memory_module->config->RETARDO_MEMORIA);
+    uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, delay, logger);
     if (physical_address == 0) {
         log_error(logger, "Error al traducir dirección virtual %u para proceso %u", virtual_address, pid);
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
     
-    // Escribir valor en memoria
+    usleep(delay * 1000);
     bool success = write_memory_byte(memory_module->real_memory, physical_address, value, logger);
     
     // Marcar página como dirty
@@ -676,27 +678,21 @@ bool write_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uin
 void dump_page_callback(page_table_entry_t* entry) {
     if (g_dump_callback_data == NULL) return;
     
-    void* page_data = malloc(g_dump_callback_data->page_size);
-    if (page_data == NULL) {
-        log_error(g_dump_callback_data->logger, "Error al alocar memoria para dump de página");
-        return;
-    }
-    
     if (entry->present) {
-        // Leer página de memoria
-        if (read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_dump_callback_data->logger)) {
+        // Leer página de memoria y escribir en archivo de dump
+        void* page_data = malloc(g_dump_callback_data->page_size);
+        if (page_data == NULL) {
+            log_error(g_dump_callback_data->logger, "Error al alocar memoria para dump de página del proceso %u", g_dump_callback_data->pid);
+            return;
+        }
+        
+        int swap_delay = atoi(g_dump_callback_data->memory_module->config->RETARDO_SWAP);
+        if (read_page_from_swap(g_dump_callback_data->memory_module->swap_memory, g_dump_callback_data->pid, entry->frame_number, page_data, g_dump_callback_data->page_size, swap_delay, g_dump_callback_data->logger)) {
             fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
             g_dump_callback_data->total_size += g_dump_callback_data->page_size;
         }
-    } else {
-        // Leer página desde SWAP
-        if (read_page_from_swap(g_dump_callback_data->memory_module->swap_memory, g_dump_callback_data->pid, entry->frame_number, page_data, g_dump_callback_data->page_size, g_dump_callback_data->logger)) {
-            fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
-            g_dump_callback_data->total_size += g_dump_callback_data->page_size;
-        }
+        free(page_data);
     }
-    
-    free(page_data);
 }
 
 bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* logger) {
