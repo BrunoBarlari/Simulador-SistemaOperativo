@@ -162,7 +162,7 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     // Inicializar semáforo de desalojo de CPU
     sem_init(&sem_cpu_preemption_completed, 0, 0);
 
-    log_info(logger, "Semaforos y listas creados correctamente");
+    log_debug(logger, "Semaforos y listas creados correctamente");
 }
 
 void destroy_state_queues_and_mutexes(t_log *logger)
@@ -244,7 +244,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
         pcbs_list = NULL;
     }
 
-    log_info(logger, "Estructuras de estado, semáforos y mutexes destruidos correctamente");
+    log_debug(logger, "Estructuras de estado, semáforos y mutexes destruidos correctamente");
 }
 
 // ================================================================================
@@ -288,8 +288,8 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger) // T
 
         // Cambiar el estado
         pcb->state = new_state;
-        log_info(logger, "Cambio de Estado: “## (%i) Pasa del estado %s al estado %s”",
-                 pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
+        log_debug(logger, "Cambio de Estado: “## (%i) Pasa del estado %s al estado %s”",
+                  pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
 
         // Actualizar contadores de estado DESPUÉS de cambiar el estado
         update_state_metrics(pcb);
@@ -374,11 +374,12 @@ void remove_process_by_pid(uint32_t pid, t_log *logger)
 
 void add_to_new_queue(t_pcb *pcb, t_log *logger)
 {
+   
     pthread_mutex_lock(&mutex_new);
     queue_push(NEW_queue, pcb);
     pthread_mutex_unlock(&mutex_new);
 
-    log_info(logger, "PID: %d agregado a la cola NEW.", pcb->pid);
+    log_debug(logger, "PID: %d agregado a la cola NEW.", pcb->pid);
 
     sem_post(&sem_new_process_count);
     sem_post(&sem_lts_trigger);
@@ -438,7 +439,7 @@ void add_to_susp_blocked_queue(t_pcb *pcb)
 
 void add_to_exit_queue(t_pcb *pcb, t_log *logger)
 {
-    uint32_t answer;
+   uint32_t answer;
 
     pthread_mutex_lock(&mutex_exit);
     queue_push(EXIT_queue, pcb);

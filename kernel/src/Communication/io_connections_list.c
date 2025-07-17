@@ -345,7 +345,7 @@ void remove_process_and_io(int socket)
         if (io_device->socket == socket)
         {
             // Crear un logger temporal para las transiciones de estado
-            t_log *temp_logger = log_create("io_disconnection.log", "IO_DISCONNECTION", true, LOG_LEVEL_INFO);
+            t_log *temp_logger = log_create("io_disconnection.log", "IO_DISCONNECTION", true, LOG_LEVEL_TRACE);
 
             // PASO 1: Transferir procesos en espera al próximo IO con mismo nombre ANTES de eliminar
             transfer_waiting_processes_to_next_io(socket);

@@ -54,7 +54,8 @@ static void initialize_kernel_data_structures(t_log *logger)
     log_debug(logger, "Colas de estado y mutexes inicializados");
 }
 
-static void initialize_lists(t_log *logger){
+static void initialize_lists(t_log *logger)
+{
     init_ios_connected_list();
     init_cpus_connected_list();
     log_debug(logger, "Listas de CPU e I/O inicializadas");
@@ -91,11 +92,10 @@ static int create_initial_processes(t_log *logger, t_kernel_config *kernel_confi
                                     char *initial_pseudocode_file, int initial_process_size)
 {
     // Crear procesos iniciales con diferentes prioridades
-    t_pcb *initial_process = create_pcb(initial_pseudocode_file, 3, kernel_config, logger);  // PID 0
-    t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, 10, kernel_config, logger);  // PID 1
-    //initial_process2->estimated_burst=500;
-    t_pcb *initial_process3 = create_pcb(initial_pseudocode_file, 2, kernel_config, logger);  // PID 2
-    
+    t_pcb *initial_process = create_pcb(initial_pseudocode_file, 3, kernel_config, logger);   // PID 0
+    t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, 10, kernel_config, logger); // PID 1
+    // initial_process2->estimated_burst=500;
+    t_pcb *initial_process3 = create_pcb(initial_pseudocode_file, 2, kernel_config, logger); // PID 2
 
     if (initial_process == NULL)
     {
@@ -163,10 +163,10 @@ static int start_long_term_scheduler(t_log *logger)
         return EXIT_FAILURE;
     }
 
-    log_info(logger, "Presione Enter para iniciar la planificación de Largo Plazo...");
+    log_debug(logger, "Presione Enter para iniciar la planificación de Largo Plazo...");
     getchar();
     sem_post(&sem_lts_start_signal);
-    log_info(logger, "Señal enviada para iniciar el Planificador de Largo Plazo");
+    log_debug(logger, "Señal enviada para iniciar el Planificador de Largo Plazo");
 
     return EXIT_SUCCESS;
 }
@@ -197,14 +197,14 @@ static int start_short_term_scheduler(t_log *logger)
  */
 static int start_medium_term_scheduler(t_log *logger)
 {
-   
+
     log_debug(logger, "Iniciando hilo del Planificador de Mediano Plazo...");
 
-    if (pthread_create(&mts_thread_id, NULL, medium_term_scheduler_loop, &mts_args) != 0) {
+    if (pthread_create(&mts_thread_id, NULL, medium_term_scheduler_loop, &mts_args) != 0)
+    {
         log_error(logger, "Error al crear el hilo del Planificador de Mediano Plazo");
         return EXIT_FAILURE;
     }
-    
 
     return EXIT_SUCCESS;
 }
@@ -265,7 +265,7 @@ static void wait_for_schedulers_completion(t_log *logger)
 int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config,
                            char *initial_pseudocode_file, int initial_process_size)
 {
-    log_info(logger, "Iniciando sistema de planificación del Kernel...");
+    log_debug(logger, "Iniciando sistema de planificación del Kernel...");
 
     // 1. Inicializar semáforos del kernel
     if (initialize_kernel_semaphores(logger) != EXIT_SUCCESS)
@@ -319,7 +319,7 @@ int start_kernel_scheduler(t_log *logger, t_kernel_config *kernel_config,
     // 8. Liberar recursos al finalizar
     cleanup_kernel_resources(logger);
 
-    log_info(logger, "Sistema de planificación del Kernel finalizado exitosamente");
+    log_debug(logger, "Sistema de planificación del Kernel finalizado exitosamente");
     return EXIT_SUCCESS;
 }
 

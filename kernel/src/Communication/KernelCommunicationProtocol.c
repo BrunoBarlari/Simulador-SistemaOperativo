@@ -8,7 +8,7 @@
 static void handle_io_handshake(int socket_conexion, t_log *logger)
 {
   char *name = deserialize_send_IoName(socket_conexion);
-  log_info(logger, "Handshake de %s recibido", name);
+  log_debug(logger, "Handshake de %s recibido", name);
   add_io_device(name, socket_conexion);
 }
 
@@ -16,7 +16,7 @@ static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
 {
   int cpu_id_dispatch;
   recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
-  log_info(logger, "Dispatch conectado");
+  log_debug(logger, "Dispatch conectado");
   manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
   post_free_cpus();
 }
@@ -25,7 +25,7 @@ static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
 {
   int cpu_id_interrupt;
   recv(socket_conexion, &cpu_id_interrupt, sizeof(uint32_t), 0);
-  log_info(logger, "Interrupt conectado");
+  log_debug(logger, "Interrupt conectado");
   manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
 }
 
@@ -36,7 +36,7 @@ static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
 static void handle_sys_init_proc(int socket_conexion, t_kernel_config *config, t_log *logger)
 {
   t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-  log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid);
+  log_debug(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid);
   create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
 }
 
@@ -44,14 +44,21 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
 {
   // TODO: Implementar cuando se defina la estructura process_recv
   uint32_t pid;
+  struct timespec actual;
   recv(socket_conexion, &pid, sizeof(uint32_t), 0);
   t_pcb *process = find_process_by_pid(pid);
   transition_state(process, BLOCKED, logger);
   remove_from_exec_queue_by_pid(pid);
   add_to_blocked_queue(process);
+  clock_gettime(CLOCK_REALTIME, &actual);
+  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
+  calculate_next_burst(process);
+
+
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  trigger_sts_post();
   post_free_cpus();
-  log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process->pid);
+  log_debug(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process->pid);
 
   // send a memoria el pid
   serialize_pid(DUMP_MEMORY, pid, get_mem_socket());
@@ -103,7 +110,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
     transition_state(process, BLOCKED, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_blocked_queue(process);
-    log_info("Motivo de Bloqueo: '## (%i) - Bloqueado por IO: %s'", process->pid, io_nombre);
+    log_debug("Motivo de Bloqueo: '## (%i) - Bloqueado por IO: %s'", process->pid, io_nombre);
 
     if (io_has_process_executing(io_nombre))
     {
@@ -130,8 +137,9 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
     remove_from_exec_queue_by_pid(process->pid);
     add_to_exit_queue(process, logger);
   }
-  trigger_sts_post();
+  
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  trigger_sts_post();
   post_free_cpus();
 }
 
@@ -186,7 +194,7 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   trigger_sts_post(); // VER SI ESTE VA
   post_free_cpus();
-  log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
+  log_debug(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
 
   // ESta dentro de add_to_exit_queue, chequear que funque
   // serialize_pid(EXIT_INSTRUCTION, pid, get_mem_socket());
@@ -194,7 +202,7 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
   // uint32_t answer;
   // if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
   // {
-  //   log_info(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
+  //   log_debug(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
   // }
   // else
   // {
@@ -246,7 +254,7 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
   // Activar el semáforo para indicar que el desalojo se completó
   post_cpu_preemption_completed();
 
-  log_info(logger, "## (%d) - Proceso desalojado correctamente. PC actualizado a: %d", pid, pc);
+  log_debug(logger, "## (%d) - Proceso desalojado correctamente. PC actualizado a: %d", pid, pc);
 
   // Notificar al STS que puede continuar
   trigger_sts_post(); // checkear si este va
@@ -354,5 +362,5 @@ void process_kernel_connections(void *args)
     process_message_by_opcode(op_code, socket_conexion, config, logger);
   }
 
-  log_info(logger, "Finalizando procesamiento de conexiones");
+  log_debug(logger, "Finalizando procesamiento de conexiones");
 }
