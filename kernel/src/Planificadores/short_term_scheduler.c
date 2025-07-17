@@ -16,7 +16,7 @@ static void execute_process_fifo(t_log *logger)
     t_pcb *process_to_execute = pop_from_ready_queue();
     if (process_to_execute == NULL)
     {
-        log_debug(logger, "STS: No hay procesos disponibles en READY para FIFO");
+        log_info(logger, "STS: No hay procesos disponibles en READY para FIFO");
         return;
     }
 
@@ -39,7 +39,7 @@ static void execute_process_sjf(t_log *logger)
     t_pcb *process_to_execute = pop_smallest_cpu_time_from_ready_queue();
     if (process_to_execute == NULL)
     {
-        log_debug(logger, "STS: No hay procesos disponibles en READY para SJF");
+        log_info(logger, "STS: No hay procesos disponibles en READY para SJF");
         return;
     }
 
@@ -63,13 +63,15 @@ static void execute_process_sjf(t_log *logger)
  */
 static void execute_process_srt(t_log *logger)
 {
-    // Verificar si hay procesos disponibles en READY
+    // Esperar que se active cuando un proceso llega a la ready queue
 
-    //TODO: -----wait que se active cuando un proceso llega a la ready queue
+    trigger_sts_wait();
+
+    wait_ready_queue_updated();
 
     if (is_ready_queue_empty())
     {
-        log_debug(logger, "STS: No hay procesos disponibles en READY para SRT");
+        log_info(logger, "STS: No hay procesos disponibles en READY para SRT");
         return;
     }
 
@@ -77,18 +79,19 @@ static void execute_process_srt(t_log *logger)
     t_pcb *shortest_process = pop_smallest_cpu_time_from_ready_queue();
     if (shortest_process == NULL)
     {
-        log_debug(logger, "STS: No se pudo obtener proceso con menor tiempo estimado");
+        log_info(logger, "STS: No se pudo obtener proceso con menor tiempo estimado");
         return;
     }
 
     // Verificar si hay CPUs libres
+    log_info(logger, "BUSCO CPU LIBREEEEEEE");
     CPUs_conectadas_t *free_cpu = find_free_cpu(logger);
     if (free_cpu != NULL)
     {
         // Hay CPU libre, ejecutar directamente
-        log_debug(logger, "STS: CPU libre disponible para proceso PID: %d", shortest_process->pid);
+        log_info(logger, "STS: CPU libre disponible para proceso PID: %d", shortest_process->pid);
 
-        // TODO: wait_free_cpus();
+        // wait_free_cpus();
         transition_state(shortest_process, EXEC, logger);
         remove_from_ready_queue_by_pid(shortest_process->pid);
         add_to_exec_queue(shortest_process);
@@ -107,10 +110,12 @@ static void execute_process_srt(t_log *logger)
     else
     {
         // No hay CPUs libres, necesitamos evaluar desalojo
-        log_debug(logger, "STS: No hay CPUs libres, evaluando desalojo para SRT");
+        log_info(logger, "STS: No hay CPUs libres, evaluando desalojo para SRT");
 
         // Buscar CPU con proceso que tenga mayor tiempo restante que el shortest_process
         CPUs_conectadas_t *cpu_to_preempt = find_cpu_with_longest_remaining_time(logger, shortest_process->estimated_burst);
+
+        log_info(logger, "ENCONTRE LA CPU A DESALOJARRRRRRRR");
 
         if (cpu_to_preempt != NULL)
         {
@@ -129,27 +134,28 @@ static void execute_process_srt(t_log *logger)
                 return;
             }
 
+            // Esperar a que la CPU complete correctamente el desalojo
+            log_info(logger, "STS: Esperando confirmación de desalojo del proceso PID: %d", process_to_preempt->pid);
+            wait_cpu_preemption_completed();
+            log_info(logger, "STS: Desalojo completado para proceso PID: %d", process_to_preempt->pid);
+
             // El proceso desalojado volverá a READY automáticamente cuando la CPU lo devuelva
             // y el nuevo proceso será ejecutado en la próxima iteración del planificador
 
             // Volver a encolar el proceso con menor tiempo para la próxima iteración
-
-            //TODO:  -----pensar si va un wait que se active cuando la cpu lo desaloje bien
-            cpu_to_preempt->process_in_charge = NULL;
-            //TODO: -----aca podriamos hacer que en vez de meterlo a la ready queue directamente lo mando a la cpu
-            add_to_ready_queue(shortest_process);
-
-            transition_state(process_to_preempt, READY, logger);
-            remove_from_exec_queue_by_pid(process_to_preempt->pid);
-            add_to_ready_queue(process_to_preempt);
+            transition_state(shortest_process, EXEC, logger);
+            add_to_exec_queue(shortest_process);
+            cpu_to_preempt->process_in_charge = shortest_process;
+            serialize_send_process(shortest_process->pid, shortest_process->pc, SEND_PROCESS, cpu_to_preempt->socket_dispatch);
 
             log_info(logger, "STS: Interrupción enviada para desalojar proceso PID: %d", process_to_preempt->pid);
         }
         else
         {
             // No hay procesos que puedan ser desalojados, volver a encolar
+            //si no hay proceso que pueda ser desalojado, este proceso no deberia volver a preguntar hasta que se haga un 
             add_to_ready_queue(shortest_process);
-            log_debug(logger, "STS: No hay procesos que puedan ser desalojados para SRT");
+            log_info(logger, "STS: No hay procesos que puedan ser desalojados para SRT");
         }
     }
 }
@@ -161,7 +167,7 @@ static void execute_process_srt(t_log *logger)
  */
 static void process_ready_queue(const char *algoritmo_corto_plazo, t_log *logger)
 {
-    log_debug(logger, "STS: Verificando cola READY con algoritmo: %s.", algoritmo_corto_plazo);
+    log_info(logger, "STS: Verificando cola READY con algoritmo: %s.", algoritmo_corto_plazo);
 
     if (strcmp(algoritmo_corto_plazo, "FIFO") == 0)
     {
@@ -191,7 +197,7 @@ static bool should_continue_execution(volatile bool *kernel_running_flag, t_log 
 {
     if (!(*kernel_running_flag))
     {
-        log_debug(logger, "STS: kernel_running_flag es false después de sem_wait. Finalizando.");
+        log_info(logger, "STS: kernel_running_flag es false después de sem_wait. Finalizando.");
         return false;
     }
     return true;
@@ -232,7 +238,7 @@ void *short_term_scheduler_loop(void *void_args)
             break;
         }
 
-        log_debug(logger, "STS: Activación recibida. Intentando admitir procesos desde NEW...");
+        log_info(logger, "STS: Activación recibida. Intentando admitir procesos desde NEW...");
 
         if (!is_ready_queue_empty())
         {
@@ -240,7 +246,7 @@ void *short_term_scheduler_loop(void *void_args)
         }
         else
         {
-            log_debug(logger, "No hay elementos en READY");
+            log_info(logger, "No hay elementos en READY");
         }
     }
 

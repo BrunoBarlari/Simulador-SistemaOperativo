@@ -162,6 +162,19 @@ void trigger_process_ended_wait(void); ///< Wait for process termination
 void trigger_process_ended_post(void); ///< Signal process termination event
 /**@}*/
 
+// ========== SRT Ready Queue Coordination ==========
+
+/**@{*/
+/**
+ * @brief Coordination primitives for SRT algorithm
+ *
+ * These functions coordinate SRT algorithm when processes arrive at READY queue.
+ * Used to implement preemptive shortest remaining time scheduling.
+ */
+void wait_ready_queue_updated(void); ///< Wait for ready queue update (SRT)
+void post_ready_queue_updated(void); ///< Signal ready queue updated (SRT)
+/**@}*/
+
 // ========== Memory Management Coordination ==========
 
 /**@{*/
@@ -183,6 +196,21 @@ void post_free_cpus(void);
 t_pcb *pop_smallest_cpu_time_from_ready_queue();
 void remove_process_by_pid(uint32_t pid, t_log *logger);
 void add_to_pcb_list(t_pcb *pcb);
+
+/**@}*/
+
+// ========== CPU Preemption Coordination ==========
+
+/**@{*/
+/**
+ * @brief CPU preemption synchronization interface
+ *
+ * Coordinates preemption operations for SRT algorithm, ensuring
+ * proper synchronization when processes are evicted from CPU.
+ */
+void wait_cpu_preemption_completed(void); ///< Wait for CPU to complete preemption
+void post_cpu_preemption_completed(void); ///< Signal CPU preemption completed
+/**@}*/
 
 t_pcb *remove_from_new_queue_by_pid(int pid);
 t_pcb *remove_from_ready_queue_by_pid(int pid);

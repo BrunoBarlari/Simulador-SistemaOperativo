@@ -28,6 +28,7 @@ static sem_t sem_exit_process_count;
 // Semáforos de control de planificadores
 static sem_t sem_lts_trigger;
 static sem_t sem_sts_trigger;
+static sem_t sem_ready_queue_updated; // Nuevo semáforo para SRT cuando llega un proceso a READY
 static sem_t process_ended;
 
 // Variable global para controlar el espacio de memoria disponible
@@ -36,6 +37,9 @@ static sem_t sem_memory_space; // Semáforo para controlar el espacio de memoria
 static sem_t sem_memory_free;  // Semáforo para controlar la liberación de memoria
 
 static sem_t free_cpus;
+
+// Semáforo para sincronización de desalojo de CPU en SRT
+static sem_t sem_cpu_preemption_completed;
 
 // Mutexes para sincronización de colas
 pthread_mutex_t mutex_new;
@@ -147,6 +151,7 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     // Inicializar semáforos de control
     sem_init(&sem_lts_trigger, 0, 0);
     sem_init(&sem_sts_trigger, 0, 0);
+    sem_init(&sem_ready_queue_updated, 0, 0); // Inicializar nuevo semáforo
     sem_init(&process_ended, 0, 0);
 
     // Inicializar semáforos de control de memoria
@@ -154,7 +159,10 @@ void initialize_state_queues_and_mutexes(t_log *logger)
     sem_init(&sem_memory_free, 0, 0);
     sem_init(&free_cpus, 0, 0);
 
-    log_debug(logger, "Semaforos y listas creados correctamente");
+    // Inicializar semáforo de desalojo de CPU
+    sem_init(&sem_cpu_preemption_completed, 0, 0);
+
+    log_info(logger, "Semaforos y listas creados correctamente");
 }
 
 void destroy_state_queues_and_mutexes(t_log *logger)
@@ -164,9 +172,13 @@ void destroy_state_queues_and_mutexes(t_log *logger)
     sem_destroy(&sem_memory_free);
     sem_destroy(&free_cpus);
 
+    // Destruir semáforo de desalojo de CPU
+    sem_destroy(&sem_cpu_preemption_completed);
+
     // Destruir semáforos de control
     sem_destroy(&sem_lts_trigger);
     sem_destroy(&sem_sts_trigger);
+    sem_destroy(&sem_ready_queue_updated); // Destruir nuevo semáforo
     sem_destroy(&process_ended);
 
     // Destruir semáforos de conteo
@@ -232,7 +244,7 @@ void destroy_state_queues_and_mutexes(t_log *logger)
         pcbs_list = NULL;
     }
 
-    log_debug(logger, "Estructuras de estado, semáforos y mutexes destruidos correctamente");
+    log_info(logger, "Estructuras de estado, semáforos y mutexes destruidos correctamente");
 }
 
 // ================================================================================
@@ -366,7 +378,7 @@ void add_to_new_queue(t_pcb *pcb, t_log *logger)
     queue_push(NEW_queue, pcb);
     pthread_mutex_unlock(&mutex_new);
 
-    log_debug(logger, "PID: %d agregado a la cola NEW.", pcb->pid);
+    log_info(logger, "PID: %d agregado a la cola NEW.", pcb->pid);
 
     sem_post(&sem_new_process_count);
     sem_post(&sem_lts_trigger);
@@ -380,6 +392,9 @@ void add_to_ready_queue(t_pcb *pcb)
 
     sem_post(&sem_ready_process_count);
     trigger_sts_post();
+
+    // Señalar que la ready queue se actualizó (para SRT)
+    post_ready_queue_updated();
 }
 
 void add_to_exec_queue(t_pcb *pcb)
@@ -944,61 +959,6 @@ t_pcb *pop_smallest_process_from_ready_queue()
     return smaller_pcb;
 }
 
-uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end)
-{
-    time_t sec_diff = end->tv_sec - start->tv_sec;
-    long nsec_diff = end->tv_nsec - start->tv_nsec;
-
-    if (nsec_diff < 0)
-    {
-        sec_diff -= 1;
-        nsec_diff += 1000000000L;
-    }
-
-    // Convertir todo a nanosegundos
-    uint64_t total_ns = (uint64_t)sec_diff * 1000000000ULL + (uint64_t)nsec_diff;
-
-    // Pasar a milisegundos (truncando decimales)
-    return (uint32_t)(total_ns / 1000000ULL);
-}
-
-t_pcb *pop_smallest_cpu_time_from_ready_queue()
-{
-
-    t_pcb *smaller_pcb = NULL;
-    int smaller_pcb_index = -1;
-
-    pthread_mutex_lock(&mutex_ready);
-    if (!queue_is_empty(READY_queue))
-    {
-        t_list *ready_list = READY_queue->elements;
-        if (!list_is_empty(ready_list))
-        {
-            smaller_pcb_index = 0;
-            t_pcb *current_smallest = (t_pcb *)list_get(ready_list, 0);
-
-            for (int i = 1; i < list_size(ready_list); i++)
-            {
-                t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
-                if ((current_pcb->estimated_burst) < (current_smallest->estimated_burst))
-                {
-                    current_smallest = current_pcb;
-                    smaller_pcb_index = i;
-                }
-            }
-            smaller_pcb = list_remove(ready_list, smaller_pcb_index);
-        }
-    }
-    pthread_mutex_unlock(&mutex_ready);
-
-    if (smaller_pcb != NULL)
-    {
-        sem_wait(&sem_ready_process_count);
-    }
-
-    return smaller_pcb;
-}
-
 t_pcb *pop_smallest_process_from_susp_ready_queue()
 {
     t_pcb *smaller_pcb = NULL;
@@ -1033,6 +993,54 @@ t_pcb *pop_smallest_process_from_susp_ready_queue()
     }
 
     return smaller_pcb;
+}
+
+/**
+ * @brief Extrae el proceso con menor tiempo de CPU estimado de la cola READY
+ *
+ * Esta función busca en la cola READY el proceso con el menor tiempo de CPU
+ * estimado (estimated_burst) y lo extrae de la cola. Es utilizada por los
+ * algoritmos SJF y SRT para seleccionar el proceso con menor tiempo de ejecución.
+ *
+ * @return t_pcb* Proceso con menor tiempo estimado, NULL si la cola está vacía
+ *
+ * @note Thread-safe mediante mutex de protección
+ * @note Actualiza el semáforo de conteo de procesos en READY
+ */
+t_pcb *pop_smallest_cpu_time_from_ready_queue()
+{
+    t_pcb *smallest_pcb = NULL;
+    int smallest_pcb_index = -1;
+
+    pthread_mutex_lock(&mutex_ready);
+    if (!queue_is_empty(READY_queue))
+    {
+        t_list *ready_list = READY_queue->elements;
+        if (!list_is_empty(ready_list))
+        {
+            smallest_pcb_index = 0;
+            t_pcb *current_smallest = (t_pcb *)list_get(ready_list, 0);
+
+            for (int i = 1; i < list_size(ready_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
+                if (current_pcb->estimated_burst < current_smallest->estimated_burst)
+                {
+                    current_smallest = current_pcb;
+                    smallest_pcb_index = i;
+                }
+            }
+            smallest_pcb = list_remove(ready_list, smallest_pcb_index);
+        }
+    }
+    pthread_mutex_unlock(&mutex_ready);
+
+    if (smallest_pcb != NULL)
+    {
+        sem_wait(&sem_ready_process_count);
+    }
+
+    return smallest_pcb;
 }
 
 // ================================================================================
@@ -1137,6 +1145,20 @@ void trigger_process_ended_post()
 }
 
 // ================================================================================
+// FUNCIONES DE CONTROL DE READY QUEUE PARA SRT
+// ================================================================================
+
+void wait_ready_queue_updated()
+{
+    sem_wait(&sem_ready_queue_updated);
+}
+
+void post_ready_queue_updated()
+{
+    sem_post(&sem_ready_queue_updated);
+}
+
+// ================================================================================
 // FUNCIONES DE CONTROl DE ESPACIO DE MEMORIA
 // ================================================================================
 
@@ -1180,6 +1202,58 @@ void set_global_memory_space(bool space_available)
 bool get_global_memory_space()
 {
     return global_memory_space_available;
+}
+
+// ================================================================================
+// FUNCIONES DE CONTROL DE DESALOJO DE CPU
+// ================================================================================
+
+void wait_cpu_preemption_completed()
+{
+    sem_wait(&sem_cpu_preemption_completed);
+}
+
+void post_cpu_preemption_completed()
+{
+    sem_post(&sem_cpu_preemption_completed);
+}
+
+/**
+ * @brief Calcula la diferencia en milisegundos entre dos timespec
+ *
+ * Esta función calcula la diferencia de tiempo entre dos struct timespec
+ * y retorna el resultado en milisegundos como uint32_t. Es utilizada para
+ * calcular el tiempo real de CPU que utilizó un proceso.
+ *
+ * @param start Tiempo de inicio
+ * @param end Tiempo de finalización
+ * @return uint32_t Diferencia en milisegundos
+ *
+ * @note Si end es menor que start, retorna 0
+ * @note Maneja correctamente el overflow de nanosegundos
+ */
+uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end)
+{
+    if (end->tv_sec < start->tv_sec ||
+        (end->tv_sec == start->tv_sec && end->tv_nsec < start->tv_nsec))
+    {
+        return 0; // Tiempo negativo, retornar 0
+    }
+
+    long diff_sec = end->tv_sec - start->tv_sec;
+    long diff_nsec = end->tv_nsec - start->tv_nsec;
+
+    // Ajustar si los nanosegundos son negativos
+    if (diff_nsec < 0)
+    {
+        diff_sec--;
+        diff_nsec += 1000000000L; // 1 segundo en nanosegundos
+    }
+
+    // Convertir a milisegundos
+    uint32_t diff_ms = (uint32_t)(diff_sec * 1000 + diff_nsec / 1000000);
+
+    return diff_ms;
 }
 
 // void log_sem(t_log logger){

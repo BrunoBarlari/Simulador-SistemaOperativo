@@ -61,7 +61,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   {
     transition_state(process, EXIT, logger);
     remove_from_blocked_queue_by_pid(pid);
-    add_to_exit_queue(process,logger);
+    add_to_exit_queue(process, logger);
   }
   else if (process->state == BLOCKED)
   {
@@ -128,9 +128,9 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   {
     transition_state(process, EXIT, logger);
     remove_from_exec_queue_by_pid(process->pid);
-    add_to_exit_queue(process,logger);
+    add_to_exit_queue(process, logger);
   }
-  // trigger_sts_post();
+  trigger_sts_post();
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   post_free_cpus();
 }
@@ -182,19 +182,19 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
 
   transition_state(process, EXIT, logger);
   remove_from_exec_queue_by_pid(pid);
-  add_to_exit_queue(process,logger);
+  add_to_exit_queue(process, logger);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   trigger_sts_post(); // VER SI ESTE VA
   post_free_cpus();
   log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
- 
+
   // ESta dentro de add_to_exit_queue, chequear que funque
   // serialize_pid(EXIT_INSTRUCTION, pid, get_mem_socket());
 
   // uint32_t answer;
   // if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
   // {
-  //   log_debug(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
+  //   log_info(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
   // }
   // else
   // {
@@ -203,6 +203,53 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
   //   trigger_lts_post();
   //   post_sem_memory_free();
   // }
+}
+
+static void handle_desalojo(int socket_conexion, t_log *logger)
+{
+  uint32_t pid;
+  uint32_t pc;
+
+  // Recibir PID y PC del proceso desalojado
+  if (recv(socket_conexion, &pid, sizeof(uint32_t), 0) <= 0)
+  {
+    log_error(logger, "Error al recibir PID del proceso desalojado");
+    return;
+  }
+
+  if (recv(socket_conexion, &pc, sizeof(uint32_t), 0) <= 0)
+  {
+    log_error(logger, "Error al recibir PC del proceso desalojado");
+    return;
+  }
+
+  // Buscar el proceso desalojado
+  t_pcb *process = find_process_by_pid(pid);
+  if (process == NULL)
+  {
+    log_error(logger, "Proceso PID: %d no encontrado para desalojo", pid);
+    return;
+  }
+
+  // Actualizar el PC del proceso
+  process->pc = pc;
+
+  // Cambiar el estado del proceso a READY
+  transition_state(process, READY, logger);
+  remove_from_exec_queue_by_pid(pid);
+  add_to_ready_queue(process);
+
+  // Liberar la CPU que estaba ejecutando este proceso
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  // post_free_cpus();
+
+  // Activar el semáforo para indicar que el desalojo se completó
+  post_cpu_preemption_completed();
+
+  log_info(logger, "## (%d) - Proceso desalojado correctamente. PC actualizado a: %d", pid, pc);
+
+  // Notificar al STS que puede continuar
+  trigger_sts_post(); // checkear si este va
 }
 
 // ================================================================================
@@ -275,6 +322,10 @@ static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
     handle_sys_exit(socket_conexion, mem_socket, logger);
     break;
 
+  case DESALOJO:
+    handle_desalojo(socket_conexion, logger);
+    break;
+
   default:
     log_error(logger, "Error: op_code no reconocido (%d)", op_code);
     break;
@@ -303,5 +354,5 @@ void process_kernel_connections(void *args)
     process_message_by_opcode(op_code, socket_conexion, config, logger);
   }
 
-  log_debug(logger, "Finalizando procesamiento de conexiones");
+  log_info(logger, "Finalizando procesamiento de conexiones");
 }

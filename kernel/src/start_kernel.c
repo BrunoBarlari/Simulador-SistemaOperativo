@@ -93,6 +93,7 @@ static int create_initial_processes(t_log *logger, t_kernel_config *kernel_confi
     // Crear procesos iniciales con diferentes prioridades
     t_pcb *initial_process = create_pcb(initial_pseudocode_file, 3, kernel_config, logger);  // PID 0
     t_pcb *initial_process2 = create_pcb(initial_pseudocode_file, 10, kernel_config, logger);  // PID 1
+    //initial_process2->estimated_burst=500;
     t_pcb *initial_process3 = create_pcb(initial_pseudocode_file, 2, kernel_config, logger);  // PID 2
     
 

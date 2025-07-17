@@ -9,7 +9,7 @@
 #include "Include/IoCommunicationProtocol.h"
 #include "Include/IoConnections.h"
 #include "Include/io_config.h"
-//#include "../../kernel/src/Include/Communication/KernelMessagSerialization.h"
+// #include "../../kernel/src/Include/Communication/KernelMessagSerialization.h"
 
 // Function prototype for close_connections since it's not in utils.h
 void close_connections(t_log *logger, int socket, t_config *config);
@@ -51,15 +51,14 @@ int main(int argc, char *argv[])
 
     log_info(logger_io, "Esperando solicitudes del Kernel...");
 
-
     while (1)
     {
-        io_pre_received_t *recv = deserialize_io_time(socket_kernel); //Error 
+        io_pre_received_t *recv = deserialize_io_time(socket_kernel); // Error
 
-        log_info(logger_io, "Inicio de IO: “## PID: %i - Inicio de IO - Tiempo:%i”", recv->pid, recv->time); //Segmentation fault 
-        usleep(recv->time*1000); // Simular el tiempo de IO
+        log_info(logger_io, "Inicio de IO: “## PID: %i - Inicio de IO - Tiempo:%i”", recv->pid, recv->time); // Segmentation fault
+        usleep(recv->time * 1000);                                                                           // Simular el tiempo de IO
         log_info(logger_io, "Finalización de IO: “## PID: %d - Fin de IO”", recv->pid);
-        serialize_ended(recv->pid, nombre_io, 0,socket_kernel);
+        serialize_ended(recv->pid, nombre_io, 0, socket_kernel);
     }
 
     // handle_kernel_messages(logger_io,&socket_kernel);
