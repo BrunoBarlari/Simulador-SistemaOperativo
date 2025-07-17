@@ -35,7 +35,7 @@ int main(int argc, char *argv[])
 
     t_log *logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
 
-    int test_mode_kernel = 1; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
+    int test_mode_kernel = 0; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
 
     // Cargar configuración desde archivo
     t_cpu_config *config = cargar_configuracion_cpu("src/configs.config", logger);
@@ -174,7 +174,7 @@ int main(int argc, char *argv[])
             // Inicio Fetch
             log_debug(logger, "Iniciando fetch...");
             // Enviar PID y PC a la memoria
-            log_debug(logger, "Iniciando Decode");
+            
             if (test_mode_kernel != 1)
             {
                 if (serialize_send_inst_request(process_context))
@@ -182,6 +182,7 @@ int main(int argc, char *argv[])
                     log_error(logger, "Error al serializar el proceso para la memoria");
                     break;
                 }
+                log_debug(logger, "Iniciando Decode");
                 process_context->PC++;
                 if (deserialize_mem_instruction(process_context))
                 {
@@ -191,6 +192,7 @@ int main(int argc, char *argv[])
             }
             else
             {
+                log_debug(logger, "Iniciando Decode");
                 process_context->PC++;
                 log_debug(process_context->logger, "Modo de prueba simular intrucciones");
                 log_debug(logger, "Iniciando Execute...");
