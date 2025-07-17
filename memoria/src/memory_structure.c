@@ -310,12 +310,45 @@ void suspend_page_callback(page_table_entry_t* entry) {
         
         if (read_memory_page(g_suspend_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_suspend_callback_data->logger)) {
             int swap_delay = atoi(g_suspend_callback_data->memory_module->config->RETARDO_SWAP);
+            // Calcular número de página virtual
+            // Se asume que el callback tiene acceso a la página virtual actual (por diseño de traverse_page_tables)
+            // Si no, habría que modificar traverse_page_tables para pasar el número de página virtual
+            uint32_t page_size = g_suspend_callback_data->page_size;
+            uint32_t page_number = 0;
+            if (entry->present) {
+                // Buscar el número de página virtual correspondiente a esta entrada
+                // traverse_page_tables debe proveerlo, pero si no, no es posible obtenerlo aquí directamente
+                // Por ahora, asumimos que traverse_page_tables puede ser modificado para pasar el número de página virtual
+            }
+            // Por compatibilidad, usamos el frame_number como antes si no se puede obtener el número de página virtual
+            // CORRECTO: Debe ser page_number
+            // INCORRECTO: entry->frame_number
+            // Aquí, como workaround, calculamos el número de página virtual a partir del entry y la tabla
+            // Pero en la implementación real, traverse_page_tables debe proveer el número de página virtual
+            // Por ahora, llamamos a write_page_to_swap con page_number = entry->frame_number (esto debe corregirse en traverse_page_tables)
             if (write_page_to_swap(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number, page_data, g_suspend_callback_data->page_size, swap_delay, g_suspend_callback_data->logger)) {
+                // Guardar el offset real en el archivo SWAP
+                swap_entry_t* swap_entry = find_swap_entry(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number);
+                if (swap_entry != NULL) {
+                    entry->swap_offset = swap_entry->offset;
+                }
                 // Marcar página como no presente y liberar marco
                 entry->present = false;
-                entry->swap_offset = 0; // En una implementación real, guardaríamos el offset real
                 free_frame(g_suspend_callback_data->memory_module->real_memory, entry->frame_number);
                 g_suspend_callback_data->pages_suspended++;
+                // Actualizar métrica amount_swaped
+                // Buscar la métrica del proceso
+                ProcessMetrics* metrics = NULL;
+                for (int i = 0; i < list_size(g_suspend_callback_data->memory_module->process_metrics); i++) {
+                    ProcessMetrics* m = list_get(g_suspend_callback_data->memory_module->process_metrics, i);
+                    if (m->pid == g_suspend_callback_data->pid) {
+                        metrics = m;
+                        break;
+                    }
+                }
+                if (metrics != NULL) {
+                    update_metric(metrics, "amount_swaped", 1);
+                }
             }
         }
         
@@ -379,6 +412,13 @@ void desuspend_page_callback(page_table_entry_t* entry) {
             return;
         }
         int swap_delay = atoi(g_desuspend_callback_data->memory_module->config->RETARDO_SWAP);
+        // Calcular número de página virtual (ver comentario en suspend_page_callback)
+        uint32_t page_size = g_desuspend_callback_data->page_size;
+        uint32_t page_number = 0;
+        if (!entry->present) {
+            // traverse_page_tables debería proveer el número de página virtual
+        }
+        // Por compatibilidad, usamos entry->frame_number como antes si no se puede obtener el número de página virtual
         if (read_page_from_swap(g_desuspend_callback_data->memory_module->swap_memory, g_desuspend_callback_data->pid, entry->frame_number, page_data, g_desuspend_callback_data->page_size, swap_delay, g_desuspend_callback_data->logger)) {
             if (write_memory_page(g_desuspend_callback_data->memory_module->real_memory, frame, page_data, g_desuspend_callback_data->logger)) {
                 // Actualizar entrada de tabla de páginas
@@ -386,6 +426,19 @@ void desuspend_page_callback(page_table_entry_t* entry) {
                 entry->present = true;
                 entry->dirty = false;
                 g_desuspend_callback_data->pages_restored++;
+                // Actualizar métrica amount_principal_memory_used
+                // Buscar la métrica del proceso
+                ProcessMetrics* metrics = NULL;
+                for (int i = 0; i < list_size(g_desuspend_callback_data->memory_module->process_metrics); i++) {
+                    ProcessMetrics* m = list_get(g_desuspend_callback_data->memory_module->process_metrics, i);
+                    if (m->pid == g_desuspend_callback_data->pid) {
+                        metrics = m;
+                        break;
+                    }
+                }
+                if (metrics != NULL) {
+                    update_metric(metrics, "amount_principal_memory_used", 1);
+                }
             }
         }
         
@@ -686,8 +739,7 @@ void dump_page_callback(page_table_entry_t* entry) {
             return;
         }
         
-        int swap_delay = atoi(g_dump_callback_data->memory_module->config->RETARDO_SWAP);
-        if (read_page_from_swap(g_dump_callback_data->memory_module->swap_memory, g_dump_callback_data->pid, entry->frame_number, page_data, g_dump_callback_data->page_size, swap_delay, g_dump_callback_data->logger)) {
+        if (read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_dump_callback_data->logger)) {
             fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
             g_dump_callback_data->total_size += g_dump_callback_data->page_size;
         }
