@@ -67,7 +67,7 @@ int main(int argc, char *argv[])
     // Liberar recursos
     close_connections(logger_io, socket_kernel, NULL);
     destruir_configuracion_io(config_io);
-    free();
+    free(nombre_io);
     return EXIT_SUCCESS;
 }
 

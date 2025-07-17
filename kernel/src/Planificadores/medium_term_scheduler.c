@@ -133,18 +133,18 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
     serialize_pid(SUSP_PROCESS, pid, get_mem_socket());
 
     // Esperar respuesta de memoria
-    uint32_t response;
-    if (recv(get_mem_socket(), &response, sizeof(uint32_t), 0) == 0)
-    {
-        log_error(logger, "MTS: Error al recibir respuesta de memoria para suspensión PID: %d", pid);
-        return false;
-    }
+    // uint32_t response;
+    // if (recv(get_mem_socket(), &response, sizeof(uint32_t), 0) == 0)
+    // {
+    //     log_error(logger, "MTS: Error al recibir respuesta de memoria para suspensión PID: %d", pid);
+    //     return false;
+    // }
 
-    if (response != 1)
-    { // Asumiendo que 1 = éxito
-        log_error(logger, "MTS: Memoria falló al suspender proceso PID: %d", pid);
-        return false;
-    }
+    // if (response != 1)
+    // { // Asumiendo que 1 = éxito
+    //     log_error(logger, "MTS: Memoria falló al suspender proceso PID: %d", pid);
+    //     return false;
+    // }
 
     // Cambiar estado del proceso
     transition_state(process, SUSP_BLOCKED, logger);
