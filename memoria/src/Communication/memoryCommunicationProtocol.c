@@ -1,4 +1,5 @@
 #include "../Include/Communication/memoryCommunicationProtocol.h"
+#include "../Include/Communication/memoryConnections.h"
 #include "../Include/memory_structure.h"
 #include "../Include/memory_instructions.h"
 #include "../Include/memoriaMessageDeserialize.h"
@@ -299,7 +300,8 @@ void handle_read_memory(int socket_connection, t_log* logger) {
     if (success) {
         process_page_tables_t* process_tables = find_process_tables(g_memory_module, pid);
         if (process_tables != NULL) {
-            uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, logger);
+            int delay = atoi(g_memory_module->config->RETARDO_MEMORIA);
+            uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, delay, logger);
             log_info(logger, "## PID: %u - Lectura - Dir. Física: %u - Tamaño: %u", pid, physical_address, size);
         }
     }

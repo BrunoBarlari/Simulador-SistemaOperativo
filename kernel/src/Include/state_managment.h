@@ -15,6 +15,7 @@
 // ========== Local Kernel Includes ==========
 #include "../Include/process_structure.h"
 #include "../Include/kernel_structure.h"
+#include "../Include/Planificadores/medium_term_scheduler.h"
 
 // ========== Queue Management Lifecycle ==========
 
@@ -75,7 +76,7 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger);
  * @param pcb Process Control Block to register
  */
 void add_to_pcb_list(t_pcb *pcb);
-t_pcb* find_process_by_pid(uint32_t pid);
+t_pcb *find_process_by_pid(uint32_t pid);
 
 // ========== Queue Addition Operations ==========
 
@@ -87,7 +88,7 @@ void add_to_exec_queue(t_pcb *pcb);
 void add_to_blocked_queue(t_pcb *pcb);
 void add_to_susp_ready_queue(t_pcb *pcb);
 void add_to_susp_blocked_queue(t_pcb *pcb);
-void add_to_exit_queue(t_pcb *pcb);
+void add_to_exit_queue(t_pcb *pcb, t_log *logger);
 /**@}*/
 
 // ========== Queue Extraction Operations ==========
@@ -180,6 +181,16 @@ bool get_global_memory_space(void);                 ///< Query current memory av
 void wait_free_cpus(void);
 void post_free_cpus(void);
 t_pcb *pop_smallest_cpu_time_from_ready_queue();
+void remove_process_by_pid(uint32_t pid, t_log *logger);
+void add_to_pcb_list(t_pcb *pcb);
+
+t_pcb *remove_from_new_queue_by_pid(int pid);
+t_pcb *remove_from_ready_queue_by_pid(int pid);
+t_pcb *remove_from_exec_queue_by_pid(int pid);
+t_pcb *remove_from_blocked_queue_by_pid(int pid);
+t_pcb *remove_from_susp_ready_queue_by_pid(int pid);
+t_pcb *remove_from_susp_blocked_queue_by_pid(int pid);
+t_pcb *remove_from_exit_queue_by_pid(int pid);
 
 uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end);
 /**@}*/

@@ -1,7 +1,7 @@
 #ifndef MEMORYCOMMUNICATIONPROTOCOL_H_
 #define MEMORYCOMMUNICATIONPROTOCOL_H_
-#include "./Include/Communication/memoryConnections.h"
 #include "../memory_structure.h"
+#include "../memoriaMessageDeserialize.h"
 
 void memory_process_connections(void *args);
 

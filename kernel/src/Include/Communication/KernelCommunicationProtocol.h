@@ -18,6 +18,7 @@
 #include "Include/Communication/cpu_connections_list.h"
 #include "Include/Communication/io_connections_list.h"
 #include "Include/Planificadores/long_term_scheduler.h"
+#include "Include/Planificadores/medium_term_scheduler.h"
 #include "Include/state_managment.h"
 #include "Include/kernel_structure.h"
 #include "Include/kernel_config.h"

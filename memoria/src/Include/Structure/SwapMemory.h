@@ -36,8 +36,8 @@ swap_memory_t* create_swap_memory(const char* file_path, uint32_t max_entries, u
 void destroy_swap_memory(swap_memory_t* swap_memory);
 
 // Funciones para operaciones de SWAP
-bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, const void* page_data, uint32_t page_size, t_log* logger);
-bool read_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, void* page_data, uint32_t page_size, t_log* logger);
+bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, const void* page_data, uint32_t page_size, int swap_delay, t_log* logger);
+bool read_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, void* page_data, uint32_t page_size, int swap_delay, t_log* logger);
 bool remove_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, t_log* logger);
 
 // Funciones para gestión de entradas

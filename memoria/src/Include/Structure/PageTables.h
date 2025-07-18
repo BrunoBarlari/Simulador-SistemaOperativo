@@ -42,7 +42,7 @@ process_page_tables_t* create_process_page_tables(uint32_t pid, uint32_t levels,
 void destroy_process_page_tables(process_page_tables_t* process_tables);
 
 // Funciones para acceso a tablas de páginas
-uint32_t translate_virtual_address(process_page_tables_t* tables, uint32_t virtual_address, t_log* logger);
+uint32_t translate_virtual_address(process_page_tables_t* tables, uint32_t virtual_address, int memory_delay, t_log* logger);
 bool set_page_table_entry(process_page_tables_t* tables, uint32_t virtual_address, uint32_t frame_number, bool present, t_log* logger);
 page_table_entry_t* get_page_table_entry(process_page_tables_t* tables, uint32_t virtual_address, t_log* logger);
 
