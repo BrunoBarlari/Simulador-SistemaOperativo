@@ -166,6 +166,8 @@ int serialize_send_inst_request(t_cycle_process *process_context)
         return EXIT_FAILURE;
     }
 
+    log_debug(process_context->logger, "Instrucción de solicitud enviada: PID=%d, PC=%d", process_context->PID, process_context->PC);
+
     free(paquete->buffer->stream);
     free(paquete->buffer);
     free(paquete);

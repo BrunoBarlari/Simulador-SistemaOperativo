@@ -266,7 +266,7 @@ void handle_instruction_request(int socket_connection, t_log* logger) {
     bool success = get_instruction(g_memory_module, pid, pc, &instruction, logger);
     
     if (success) {
-        log_info(logger, "## PID: %u - Instrucción: %s %s %d", pid, instruction.operation, instruction.operand1, instruction.operand2);
+        log_info(logger, "## PID: %u - Instrucción: %s %s %s", pid, instruction.operation, instruction.operand1, instruction.operand2);
         send_instruction_response(socket_connection, &instruction, logger);
     } else {
         send_instruction_response(socket_connection, NULL, logger);
@@ -426,8 +426,8 @@ void send_instruction_response(int socket_connection, Instruction* instruction, 
     else if (strcmp(instruction->operation, "WRITE") == 0) op = WRITE;
     else if (strcmp(instruction->operation, "GOTO") == 0) op = GOTO;
     else if (strcmp(instruction->operation, "IO") == 0) op = IO_INSTRUCTION;
-    else if (strcmp(instruction->operation, "INIT") == 0) op = INIT_PROC;
-    else if (strcmp(instruction->operation, "DUMP") == 0) op = DUMP_MEMORY;
+    else if (strcmp(instruction->operation, "INIT_PROC") == 0) op = INIT_PROC;
+    else if (strcmp(instruction->operation, "DUMP_MEMORY") == 0) op = DUMP_MEMORY;
     else if (strcmp(instruction->operation, "EXIT") == 0) op = EXIT_INSTRUCTION;
     else op = SYS_DUMP_MEMORY_BAD;
 
