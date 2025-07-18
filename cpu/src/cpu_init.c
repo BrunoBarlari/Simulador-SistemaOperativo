@@ -13,8 +13,6 @@ void * initialize_semaphores() {
     sem_init(&sem_interrupt_attended, 0, 0);
     sem_init(&sem_process_pid, 0, 1);
     sem_init(&sem_process_interrupt_received, 0, 1);
-    sem_init(&sem_execute_process, 0, 1);
-    sem_init(&sem_process_recieved, 0, 0);
     return NULL;
 }
 
@@ -27,7 +25,7 @@ void * initialize_process_context(t_cycle_process *process_context, int socket_d
     process_context->PC = 0;
     process_context->logger = logger;
     process_context->interrupt_received = false;
-    process_context->exit = false; // Inicializo la variable de salida
+    process_context->process_returned = false; // Inicializo la variable de salida
     process_context->conection_failed = false;
 
     return NULL;
@@ -77,25 +75,25 @@ int  handshake_with_memory(t_cycle_process *process_context) {
     return EXIT_SUCCESS;
 }
 
-int throw_threads(t_cycle_process *process_context) {
-    pthread_t process_thread;
-    pthread_t interrupt_thread;
+// int throw_threads(t_cycle_process *process_context) {
+//     pthread_t process_thread;
+//     pthread_t interrupt_thread;
 
-    // Lanzo el hilo de recepción de procesos
-    if (pthread_create(&process_thread, NULL, wait_process, (void *)process_context) != 0) {
-        log_error(process_context->logger, "Error al crear el hilo de recepción de procesos.");
-        return EXIT_FAILURE;
-    }
+//     // Lanzo el hilo de recepción de procesos
+//     if (pthread_create(&process_thread, NULL, wait_process, (void *)process_context) != 0) {
+//         log_error(process_context->logger, "Error al crear el hilo de recepción de procesos.");
+//         return EXIT_FAILURE;
+//     }
 
-    // Lanzo el hilo de interrupciones
-    if (pthread_create(&interrupt_thread, NULL, wait_interrupt, (void *)process_context) != 0) {
-        log_error(process_context->logger, "Error al crear el hilo de interrupciones.");
-        return EXIT_FAILURE;
-    }
+//     // Lanzo el hilo de interrupciones
+//     if (pthread_create(&interrupt_thread, NULL, wait_interrupt, (void *)process_context) != 0) {
+//         log_error(process_context->logger, "Error al crear el hilo de interrupciones.");
+//         return EXIT_FAILURE;
+//     }
     
 
-    pthread_detach(process_thread);
-    pthread_detach(interrupt_thread);
+//     pthread_detach(process_thread);
+//     pthread_detach(interrupt_thread);
 
-    return EXIT_SUCCESS;
-}
+//     return EXIT_SUCCESS;
+// }

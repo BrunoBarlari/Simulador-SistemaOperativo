@@ -12,14 +12,6 @@ void * wait_interrupt(void* args)
         
         // Esperar interrupción
         log_debug(process_context->logger, "Esperando interrupción... ");
-        
-        // Recibir el PID de la interrupción
-        
-        //-------------- Codigo de prueba para simular la recepción de un PID --------------
-        //sleep(10);
-        // Simular la recepción de un PID
-        //PID_received = process_context->PID;
-        //-------------------------------------------------------------------------------
         sem_wait(&sem_process_pid);
         if (PID_received == process_context->PID)
         {
@@ -55,31 +47,31 @@ void * wait_interrupt(void* args)
     return NULL;
 }
 
-void * wait_process(void* args)
-{
-    // Recibe el contexto del proceso
-    t_cycle_process* process_context = (t_cycle_process*) args;
-    log_debug(process_context->logger, "Iniciando hilo de recepción de procesos...");
+// void * wait_process(void* args)
+// {
+//     // Recibe el contexto del proceso
+//     t_cycle_process* process_context = (t_cycle_process*) args;
+//     log_debug(process_context->logger, "Iniciando hilo de recepción de procesos...");
     
-    // Esperar procesos en el socket
-    // Esperar a recibir un proceso del kernel
-    log_debug(process_context->logger, "Esperando proceso...");
+//     // Esperar procesos en el socket
+//     // Esperar a recibir un proceso del kernel
+//     log_debug(process_context->logger, "Esperando proceso...");
 
-    while (deserialize_process(process_context) !=1)
-    {
-        // Esperar a recibir un proceso del kernel
-        sem_post(&sem_process_recieved);
+//     while (deserialize_process(process_context) !=1)
+//     {
+//         // Esperar a recibir un proceso del kernel
+//         sem_post(&sem_process_recieved);
         
-    }
+//     }
     
-    log_debug(process_context->logger, "Conexion perdida con el socket de dispatch");
-    // Cerrar el socket de dispatch
-    close(process_context->socket_dispatch);
-    process_context->socket_dispatch = -1;
-    process_context->conection_failed = true;
-    sem_post(&sem_process_recieved);
-    return NULL;
-}
+//     log_debug(process_context->logger, "Conexion perdida con el socket de dispatch");
+//     // Cerrar el socket de dispatch
+//     close(process_context->socket_dispatch);
+//     process_context->socket_dispatch = -1;
+//     process_context->conection_failed = true;
+//     sem_post(&sem_process_recieved);
+//     return NULL;
+// }
 
 // void * wait_memory(void* args)
 // {

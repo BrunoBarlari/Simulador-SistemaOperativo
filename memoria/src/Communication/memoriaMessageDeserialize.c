@@ -239,7 +239,17 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
 
     switch (op_code) {
         case NOOP:
+            // No hay datos adicionales
+            stream_size = 0;
+            stream = NULL;
+            break;
+
         case DUMP_MEMORY:
+            // No hay datos adicionales
+            stream_size = 0;
+            stream = NULL;
+            break;
+
         case EXIT_INSTRUCTION:
             // No hay datos adicionales
             stream_size = 0;
@@ -321,10 +331,12 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
         free(stream); free(paquete->buffer); free(paquete);
         return EXIT_FAILURE;
     }
-    // Enviar stream si corresponde
-    if (stream_size > 0 && send(socket_connection, stream, stream_size, 0) <= 0) {
-        free(stream); free(paquete->buffer); free(paquete);
-        return EXIT_FAILURE;
+    // Enviar stream
+    if (stream_size > 0) {
+        if (send(socket_connection, paquete->buffer->stream, paquete->buffer->stream_size, 0) <= 0) {
+            free(stream); free(paquete->buffer); free(paquete);
+            return EXIT_FAILURE;
+        }
     }
 
     free(stream);
