@@ -16,11 +16,13 @@
 // FUNCIONES AUXILIARES PRIVADAS
 // =============================================================================
 
-double alpha; // Variable global para el valor de alpha
+double alpha;                 // Variable global para el valor de alpha
+char *initial_process = NULL; // Archivo de pseudocódigo inicial
+int initial_size = 0;         // Tamaño del proceso inicial
 
 static bool _initialize_logger(t_log **logger)
 {
-    *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_INFO);
+    *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_TRACE);
     if (!*logger)
     {
         perror("Error al crear el logger del Kernel");
@@ -72,7 +74,7 @@ static bool _connect_to_memory(int *socket_mem, t_kernel_config *config, t_log *
         return false;
     }
 
-    log_info(logger, "Conexión con Memoria establecida correctamente");
+    log_debug(logger, "Conexión con Memoria establecida correctamente");
     return true;
 }
 
@@ -86,20 +88,20 @@ static bool _start_kernel_servers(t_kernel_config *config, t_log *logger)
         return false;
     }
 
-    log_info(logger, "Servidores del Kernel iniciados correctamente");
+    log_debug(logger, "Servidores del Kernel iniciados correctamente");
     return true;
 }
 
 static bool _start_kernel_scheduler(t_kernel_config *config, t_log *logger)
 {
     // TODO: Reemplazar parámetros hardcodeados por valores reales
-    if (start_kernel_scheduler(logger, config, "HOLAAA", 2) == -1)
+    if (start_kernel_scheduler(logger, config, initial_process, initial_size) == -1)
     {
         log_error(logger, "Error al iniciar el planificador del Kernel");
         return false;
     }
 
-    log_info(logger, "Planificador del Kernel iniciado correctamente");
+    log_debug(logger, "Planificador del Kernel iniciado correctamente");
     return true;
 }
 
@@ -124,11 +126,45 @@ static void _cleanup_resources(int socket_mem, t_kernel_config *config, t_log *l
     // Cerrar logger
     if (logger)
     {
-        log_info(logger, "Kernel terminado correctamente");
+        log_debug(logger, "Kernel terminado correctamente");
         log_destroy(logger);
     }
 
+    free(initial_process); // Liberar memoria del pseudocódigo inicial
+    initial_process = NULL;
+
     printf("Kernel terminado.\n");
+}
+
+static bool _validate_arguments(int argc, char *argv[], t_log *logger)
+{
+    if (argc < 3)
+    {
+        log_error(logger, "Uso: %s <archivo_pseudocodigo> <tamaño_proceso>", argv[0]);
+        log_error(logger, "Ejemplo: %s proceso_inicial.txt 1024", argv[0]);
+        return false;
+    }
+
+    // Validar archivo de pseudocódigo
+    initial_process = argv[1];
+    if (strlen(initial_process) == 0)
+    {
+        log_error(logger, "El nombre del archivo de pseudocódigo no puede estar vacío");
+        return false;
+    }
+
+    // Validar tamaño del proceso
+    char *endptr;
+    initial_size = strtol(argv[2], &endptr, 10);
+    if (*endptr != '\0' || initial_size <= 0)
+    {
+        log_error(logger, "El tamaño del proceso debe ser un número entero positivo");
+        return false;
+    }
+
+    log_info(logger, "Parámetros validados - Archivo: %s, Tamaño: %d bytes",
+             initial_process, initial_size);
+    return true;
 }
 
 // =============================================================================
@@ -148,6 +184,13 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    // Validar argumentos de línea de comandos
+    if (!_validate_arguments(argc, argv, logger))
+    {
+        exit_code = EXIT_FAILURE;
+        goto cleanup;
+    }
+
     // Configurar manejadores de señales
     if (!_setup_signal_handling(logger))
     {
@@ -161,7 +204,7 @@ int main(int argc, char *argv[])
         exit_code = EXIT_FAILURE;
         goto cleanup;
     }
-    //Declaro Alpha
+    // Declaro Alpha
     alpha = atof(config->ALFA);
 
     // Establecer conexión con memoria
@@ -185,12 +228,12 @@ int main(int argc, char *argv[])
         // No es crítico, continuamos
     }
 
-    log_info(logger, "Kernel iniciado correctamente. Esperando señal de terminación...");
+    log_debug(logger, "Kernel iniciado correctamente. Esperando señal de terminación...");
 
     // Esperar señal de terminación
     wait_for_exit_signal();
 
-    log_info(logger, "Señal de terminación recibida. Iniciando cierre del Kernel...");
+    log_debug(logger, "Señal de terminación recibida. Iniciando cierre del Kernel...");
 
 cleanup:
     _cleanup_resources(socket_mem, config, logger);

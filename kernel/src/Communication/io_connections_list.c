@@ -96,8 +96,9 @@ void remove_io_from_list(int socket)
             // Liberar memoria del nombre y del dispositivo IO
             free(io_device->nombre);
             list_destroy_and_destroy_elements(io_device->processes_waiting_io, free);
-            free(io_device);
+            //free(io_device);
             list_remove_and_destroy_element(ios_connected_list, i, free);
+            
             return; // Dispositivo IO removido
         }
     }
@@ -136,7 +137,6 @@ bool is_io_device_connected(char *nombre)
     for (int i = 0; i < list_size(ios_connected_list); i++)
     {
         IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
-        printf("Comparando IO: %s Tamaño: %d con %s Tamaño: %d\n", io_device->nombre, strlen(io_device->nombre), nombre, strlen(nombre)); // Debugging line
         if (strcmp(io_device->nombre, nombre) == 0)
         {
             return true;
@@ -331,7 +331,7 @@ char *get_io_name_by_socket(int socket)
     return NULL; // No se encontró un dispositivo IO con ese socket
 }
 
-void remove_process_and_io(int socket)
+void remove_process_and_io(int socket,t_log *logger)
 {
     if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
     {
@@ -345,7 +345,7 @@ void remove_process_and_io(int socket)
         if (io_device->socket == socket)
         {
             // Crear un logger temporal para las transiciones de estado
-            t_log *temp_logger = log_create("io_disconnection.log", "IO_DISCONNECTION", true, LOG_LEVEL_INFO);
+          
 
             // PASO 1: Transferir procesos en espera al próximo IO con mismo nombre ANTES de eliminar
             transfer_waiting_processes_to_next_io(socket);
@@ -353,7 +353,8 @@ void remove_process_and_io(int socket)
             // PASO 2: Cambiar el estado del proceso en ejecución (process_in_charge) a EXIT
             if (io_device->process_in_charge != NULL)
             {
-                transition_state(io_device->process_in_charge, EXIT, temp_logger);
+                transition_state(io_device->process_in_charge, EXIT, logger);
+                add_to_exit_queue(io_device->process_in_charge,logger);
                 io_device->process_in_charge = NULL;
             }
 
@@ -367,15 +368,18 @@ void remove_process_and_io(int socket)
                     process_io_t *process_io = (process_io_t *)list_remove(io_device->processes_waiting_io, 0);
                     if (process_io != NULL && process_io->pcb != NULL)
                     {
-                        transition_state(process_io->pcb, EXIT, temp_logger);
+                        transition_state(process_io->pcb, EXIT, logger);
+                        add_to_exit_queue(process_io->pcb,logger);
                         free(process_io); // Liberar la estructura process_io_t
                     }
+                    
                 }
             }
 
             // PASO 4: Eliminar el dispositivo IO de la lista
-            remove_io_from_list(socket);
-            log_destroy(temp_logger);
+            io_device->nombre=NULL;
+            io_device->socket=-7;
+            
             return; // Terminamos después de procesar el dispositivo encontrado
         }
     }
