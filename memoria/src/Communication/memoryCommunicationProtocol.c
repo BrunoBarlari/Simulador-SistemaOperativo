@@ -42,6 +42,11 @@ void memory_process_connections(void *args)
         
         switch (op_code)
         {
+        case INIT_PROC_MEM:
+            log_info(logger, "[DEBUG] Procesando INIT_PROC_MEM");
+            handle_init_proc_mem(socket_conexion, logger);
+            break;
+
         case KERNEL_MODULE:
             log_info(logger, "## Kernel Conectado - FD del socket: %d", socket_conexion);
             break;
@@ -106,6 +111,62 @@ void memory_process_connections(void *args)
     }
 }
 
+// ================= NUEVA LÓGICA PARA INIT_PROC_MEM =================
+void handle_init_proc_mem(int socket_connection, t_log* logger) {
+    if (g_memory_module == NULL) {
+        log_error(logger, "Módulo de memoria no inicializado");
+        serialize_answer_space(false, socket_connection);
+        return;
+    }
+
+    // Recibir stream_size
+    uint32_t stream_size;
+    if (recv(socket_connection, &stream_size, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Error al recibir stream_size en INIT_PROC_MEM");
+        serialize_answer_space(false, socket_connection);
+        return;
+    }
+
+    // Recibir el stream completo
+    void* stream = malloc(stream_size);
+    if (recv(socket_connection, stream, stream_size, 0) <= 0) {
+        log_error(logger, "Error al recibir stream en INIT_PROC_MEM");
+        free(stream);
+        serialize_answer_space(false, socket_connection);
+        return;
+    }
+
+    // Deserializar los campos del stream
+    uint32_t offset = 0;
+    uint32_t pid;
+    memcpy(&pid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    uint32_t path_size;
+    memcpy(&path_size, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    char* path = malloc(path_size);
+    memcpy(path, stream + offset, path_size);
+    offset += path_size;
+
+    uint32_t process_size;
+    memcpy(&process_size, stream + offset, sizeof(uint32_t));
+
+    log_info(logger, "[MEMORIA] INIT_PROC_MEM recibido: PID=%u, path=%s, size=%u", pid, path, process_size);
+
+    // Inicializar el proceso
+    bool response = init_process(g_memory_module, pid, process_size, path, logger);
+    if (response) {
+        log_info(logger, "[MEMORIA] Proceso %u inicializado exitosamente (INIT_PROC_MEM)", pid);
+    } else {
+        log_error(logger, "[MEMORIA] Error al inicializar proceso %u (INIT_PROC_MEM)", pid);
+    }
+    serialize_answer_space(response, socket_connection);
+    free(path);
+    free(stream);
+}
+
 // Función para manejar solicitud de espacio
 void handle_ask_for_space(int socket_connection, t_log* logger) {
     if (g_memory_module == NULL) {
@@ -123,37 +184,19 @@ void handle_ask_for_space(int socket_connection, t_log* logger) {
         return;
     }
 
-    log_info(logger, "[MEMORIA] Solicitud de admisión para PID %u con Tamaño %u", pid, process_size);
+    log_info(logger, "[MEMORIA] Solicitud de admisión para PID %u con Tamaño %u (ASK_FOR_SPACE)", pid, process_size);
 
-    // Verificar si hay espacio suficiente y inicializar el proceso
+    // Verificar si hay espacio suficiente
     uint32_t page_size = atoi(g_memory_module->config->TAM_PAGINA);
     uint32_t required_frames = (process_size + page_size - 1) / page_size;
-    
-    // Usar la función centralizada para obtener el conteo de marcos disponibles
     uint32_t available_frames = get_available_frames_count(g_memory_module->real_memory);
-    
     bool response = (available_frames >= required_frames);
-    
-    log_info(logger, "[MEMORIA] Procesando solicitud: page_size=%u, required_frames=%u, available_frames=%u", 
+
+    log_info(logger, "[MEMORIA] ASK_FOR_SPACE: page_size=%u, required_frames=%u, available_frames=%u", 
              page_size, required_frames, available_frames);
-    
-    // Si hay espacio suficiente, inicializar el proceso
-    if (response) {
-        response = init_process(g_memory_module, pid, process_size, logger);
-        if (response) {
-            log_info(logger, "[MEMORIA] Proceso %u inicializado exitosamente", pid);
-        } else {
-            log_error(logger, "[MEMORIA] Error al inicializar proceso %u", pid);
-        }
-    } else {
-        log_info(logger, "[MEMORIA] No hay espacio suficiente para proceso %u (Necesita: %u marcos, Disponibles: %u)", 
-                 pid, required_frames, available_frames);
-    }
-    
-    // Enviar la respuesta FINAL y definitiva al Kernel
+
     serialize_answer_space(response, socket_connection);
-    
-    log_info(logger, "[MEMORIA] Respuesta de admisión para PID %u enviada: %s", pid, response ? "ACEPTADO" : "RECHAZADO");
+    log_info(logger, "[MEMORIA] Respuesta de espacio para PID %u enviada: %s", pid, response ? "ACEPTADO" : "RECHAZADO");
 }
 
 // Función para manejar memory dump

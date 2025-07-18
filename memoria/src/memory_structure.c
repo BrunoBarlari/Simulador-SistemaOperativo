@@ -167,7 +167,7 @@ void destroy_memory_module(memory_module_t* memory_module) {
     log_info(memory_module->logger, "Módulo de memoria destruido");
 }
 
-bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process_size, t_log* logger) {
+bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process_size, const char* pseudocode_path, t_log* logger) {
     if (memory_module == NULL) return false;
     
     pthread_mutex_lock(&memory_module->memory_mutex);
@@ -243,16 +243,19 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     }
     free(allocated_frames);
     
-    // --- AÑADIR LÓGICA DE CARGA DE INSTRUCCIONES ---
-    log_info(logger, "Cargando instrucciones para el proceso %u...", pid);
-    
-    // Construir la ruta completa al archivo de pseudocódigo
-    // Por ahora usamos un nombre genérico, en una implementación real necesitarías obtener el nombre real
-    char pseudocode_filename[256];
-    snprintf(pseudocode_filename, sizeof(pseudocode_filename), "proceso_%u.txt", pid);
-    
-    char pseudocode_path[512];
-    snprintf(pseudocode_path, sizeof(pseudocode_path), "%s/%s", memory_module->config->PATH_INSTRUCCIONES, pseudocode_filename);
+    // --- LÓGICA DE CARGA DE INSTRUCCIONES ---
+    char ruta_completa[512];
+    const char* path_a_usar = pseudocode_path;
+    if (strchr(pseudocode_path, '/') == NULL && strchr(pseudocode_path, '\\') == NULL) {
+        // Solo es un nombre, construir ruta completa
+        if (strstr(pseudocode_path, ".txt") == NULL) {
+            snprintf(ruta_completa, sizeof(ruta_completa), "%s/%s.txt", memory_module->config->PATH_INSTRUCCIONES, pseudocode_path);
+        } else {
+            snprintf(ruta_completa, sizeof(ruta_completa), "%s/%s", memory_module->config->PATH_INSTRUCCIONES, pseudocode_path);
+        }
+        path_a_usar = ruta_completa;
+    }
+    log_info(logger, "Cargando instrucciones para el proceso %u desde path: %s...", pid, path_a_usar);
     
     // Reservar memoria para el array de instrucciones
     process_tables->instructions = malloc(sizeof(Instruction) * MAX_INSTRUCTIONS);
@@ -264,8 +267,8 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     }
     
     // Llamar a la función de memory_instructions.c para leer el archivo
-    if (readInstructionsFromFile(pseudocode_path, process_tables->instructions, &process_tables->num_instructions, logger) != 0) {
-        log_error(logger, "No se pudieron cargar las instrucciones para el proceso %u desde %s", pid, pseudocode_path);
+    if (readInstructionsFromFile(path_a_usar, process_tables->instructions, &process_tables->num_instructions, logger) != 0) {
+        log_error(logger, "No se pudieron cargar las instrucciones para el proceso %u desde %s", pid, path_a_usar);
         // Si falla, deshacer toda la inicialización
         destroy_process_page_tables(process_tables);
         pthread_mutex_unlock(&memory_module->memory_mutex);

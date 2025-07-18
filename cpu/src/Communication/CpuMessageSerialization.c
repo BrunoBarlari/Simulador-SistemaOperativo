@@ -498,74 +498,74 @@ void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size) {
     }
 }
 // Deserialización de parámetros de memoria [Tamaño Pagina, Cantidad entradas, Cantidad de niveles de tablas]
-int deserialize_mem_params(t_cycle_process *process_context, t_mem_params *mem_params)
-{
-    t_paquete *paquete = malloc(sizeof(t_paquete));
-    if (!paquete)
-        return EXIT_FAILURE;
-    paquete->buffer = malloc(sizeof(t_buffer_V2));
-    if (!paquete->buffer)
-    {
-        free(paquete);
-        return EXIT_FAILURE;
-    }
+// int deserialize_mem_params(t_cycle_process *process_context, t_mem_params *mem_params)
+// {
+//     t_paquete *paquete = malloc(sizeof(t_paquete));
+//     if (!paquete)
+//         return EXIT_FAILURE;
+//     paquete->buffer = malloc(sizeof(t_buffer_V2));
+//     if (!paquete->buffer)
+//     {
+//         free(paquete);
+//         return EXIT_FAILURE;
+//     }
 
-    // Recibir el op_code
-    ssize_t bytes = recv(process_context->socket_memoria, &(paquete->op_code), sizeof(op_code_t), 0);
-    if (bytes <= 0)
-    {
-        log_error(process_context->logger, "Error al recibir op_code de memoria o conexión cerrada");
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
+//     // Recibir el op_code
+//     ssize_t bytes = recv(process_context->socket_memoria, &(paquete->op_code), sizeof(op_code_t), 0);
+//     if (bytes <= 0)
+//     {
+//         log_error(process_context->logger, "Error al recibir op_code de memoria o conexión cerrada");
+//         free(paquete->buffer);
+//         free(paquete);
+//         return EXIT_FAILURE;
+//     }
 
-    // Validar que el op_code sea MEM_PARAMETERS
-    if (paquete->op_code != MEM_PARAMETERS)
-    {
-        log_error(process_context->logger, "Error: el op_code recibido no es MEM_PARAMETERS");
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
+//     // Validar que el op_code sea MEM_PARAMETERS
+//     if (paquete->op_code != MEM_PARAMETERS)
+//     {
+//         log_error(process_context->logger, "Error: el op_code recibido no es MEM_PARAMETERS");
+//         free(paquete->buffer);
+//         free(paquete);
+//         return EXIT_FAILURE;
+//     }
 
-    // Recibir el tamaño del stream
-    bytes = recv(process_context->socket_memoria, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
-    if (bytes <= 0)
-    {
-        log_error(process_context->logger, "Error al recibir stream_size de memoria o conexión cerrada");
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
+//     // Recibir el tamaño del stream
+//     bytes = recv(process_context->socket_memoria, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
+//     if (bytes <= 0)
+//     {
+//         log_error(process_context->logger, "Error al recibir stream_size de memoria o conexión cerrada");
+//         free(paquete->buffer);
+//         free(paquete);
+//         return EXIT_FAILURE;
+//     }
 
-    // Recibir el stream
-    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
-    if (!paquete->buffer->stream)
-    {
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-    bytes = recv(process_context->socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0);
-    if (bytes <= 0)
-    {
-        log_error(process_context->logger, "Error al recibir stream de memoria o conexión cerrada");
-        free(paquete->buffer->stream);
-        free(paquete->buffer);
-        free(paquete);
-        return EXIT_FAILURE;
-    }
+//     // Recibir el stream
+//     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+//     if (!paquete->buffer->stream)
+//     {
+//         free(paquete->buffer);
+//         free(paquete);
+//         return EXIT_FAILURE;
+//     }
+//     bytes = recv(process_context->socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0);
+//     if (bytes <= 0)
+//     {
+//         log_error(process_context->logger, "Error al recibir stream de memoria o conexión cerrada");
+//         free(paquete->buffer->stream);
+//         free(paquete->buffer);
+//         free(paquete);
+//         return EXIT_FAILURE;
+//     }
 
-    // Deserializar los parámetros de memoria
-    uint8_t *stream = (uint8_t *)paquete->buffer->stream;
-    memcpy(&(mem_params->page_size), stream, sizeof(uint32_t));
-    memcpy(&(mem_params->entries_per_table), stream + sizeof(uint32_t), sizeof(uint32_t));
-    memcpy(&(mem_params->levels_of_tables), stream + 2 * sizeof(uint32_t), sizeof(uint32_t));
-    log_info(process_context->logger, "Parámetros de memoria recibidos: page_size=%d, entries_per_table=%d, levels_of_tables=%d",
-             mem_params->page_size, mem_params->entries_per_table, mem_params->levels_of_tables);
-    free(paquete->buffer->stream);
-    free(paquete->buffer);
-    free(paquete);
-    return EXIT_SUCCESS;
-}
+//     // Deserializar los parámetros de memoria
+//     uint8_t *stream = (uint8_t *)paquete->buffer->stream;
+//     memcpy(&(mem_params->page_size), stream, sizeof(uint32_t));
+//     memcpy(&(mem_params->entries_per_table), stream + sizeof(uint32_t), sizeof(uint32_t));
+//     memcpy(&(mem_params->levels_of_tables), stream + 2 * sizeof(uint32_t), sizeof(uint32_t));
+//     log_info(process_context->logger, "Parámetros de memoria recibidos: page_size=%d, entries_per_table=%d, levels_of_tables=%d",
+//              mem_params->page_size, mem_params->entries_per_table, mem_params->levels_of_tables);
+//     free(paquete->buffer->stream);
+//     free(paquete->buffer);
+//     free(paquete);
+//     return EXIT_SUCCESS;
+// }
