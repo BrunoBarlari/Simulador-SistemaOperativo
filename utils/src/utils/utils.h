@@ -72,11 +72,8 @@ typedef enum
     DES_SUSP_PROCESS=50,
     MEM_PARAMETERS=51,
     DESALOJO=52,
-    MMU_ADDRESS_TRANSLATION=53,
-    INIT_PROC_MEM=54,
-
-    // Add other operation codes here as needed
-
+    INIT_PROC_MEM=53,
+    MMU_ADDRESS_TRANSLATION = 54
 } op_code_t;
 
 typedef struct

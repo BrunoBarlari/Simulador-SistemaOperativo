@@ -11,7 +11,7 @@
 typedef struct {
     char operation[20];
     char operand1[50];
-    int operand2;
+    char operand2[50];
 } Instruction;
 
 typedef struct {

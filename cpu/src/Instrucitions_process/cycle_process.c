@@ -30,21 +30,21 @@ void * inst_goto(int jump, t_cycle_process* process_context)
     return NULL;
 }
 
-void * inst_io(char * dipositivo,int tiempo, t_cycle_process *process_context)
+void * inst_io(char * dipositivo,int tiempo, t_cycle_process *process_context) //Bloquea
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: IO - %s %d", process_context->PID, dipositivo, tiempo);
     serialize_io_instruction(process_context, dipositivo, tiempo);
     return NULL;
 }
 
-void * inst_init_proc(char* path, int tamaño, t_cycle_process *process_context)
+void * inst_init_proc(char* path, int tamaño, t_cycle_process *process_context) //No bloquea
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: INIT_PROC - %s %d", process_context->PID, path, tamaño);
-    serialize_init_proc(process_context->socket_memoria, path, tamaño, process_context->logger); 
+    serialize_init_proc(process_context->socket_dispatch, path, tamaño, process_context->logger); 
     return NULL;
 }
 
-void * inst_dump_memory(t_cycle_process *process_context)
+void * inst_dump_memory(t_cycle_process *process_context) //Bloquea
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: DUMP_MEMORY", process_context->PID);
     if (send_dump_memory(process_context) != EXIT_SUCCESS) {
@@ -55,7 +55,7 @@ void * inst_dump_memory(t_cycle_process *process_context)
     return NULL;
 }
 
-void * inst_exit(t_cycle_process *process_context)
+void * inst_exit(t_cycle_process *process_context) //Bloquea
 {   
     log_info(process_context->logger, "## PID: %d - Ejecutando: EXIT", process_context->PID);
     if(send_exit(process_context) != EXIT_SUCCESS) {
@@ -63,7 +63,7 @@ void * inst_exit(t_cycle_process *process_context)
         return NULL;
     }
     log_debug(process_context->logger, "Instrucción de salida enviada correctamente");
-    process_context->exit = true; // Marcar el proceso como terminado
+    process_context->process_returned = true; // Marcar el proceso como terminado
     return NULL;
 }
 

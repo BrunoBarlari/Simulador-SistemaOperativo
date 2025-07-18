@@ -44,9 +44,14 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
 {
   // TODO: Implementar cuando se defina la estructura process_recv
   uint32_t pid;
+  uint32_t pc;
   struct timespec actual;
   recv(socket_conexion, &pid, sizeof(uint32_t), 0);
+  recv(socket_conexion, &pc, sizeof(uint32_t), 0);
+
+  // Actualizar el PC del proceso 
   t_pcb *process = find_process_by_pid(pid);
+  process->pc = pc;
   log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process->pid);
   transition_state(process, BLOCKED, logger);
   remove_from_exec_queue_by_pid(pid);
@@ -88,12 +93,16 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
 static void handle_sys_io(int socket_conexion, t_log *logger)
 {
   struct timespec actual;
+  uint32_t pc;
   io_pre_received_t *io = deserialize_io_request(socket_conexion);
+  recv(socket_conexion, &pc, sizeof(uint32_t), 0);
   // Timpo final de cpu
 
   char *io_nombre = io->nombre;
   uint32_t time = io->time;
   t_pcb *process = find_process_by_pid(io->pid);
+
+  process->pc = pc; // Actualizar el PC del proceso
   
   log_info(logger, "## (%d) - Solicitó syscall: <IO>", process->pid);
   // clock_gettime(CLOCK_MONOTONIC, &actual);
@@ -108,11 +117,13 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
     transition_state(process, BLOCKED, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_blocked_queue(process);
-    log_info("Motivo de Bloqueo: '## (%i) - Bloqueado por IO: %s'", process->pid, io_nombre);
+    log_info(logger,"Motivo de Bloqueo: '## (%i) - Bloqueado por IO: %s'", process->pid, io_nombre);
 
     if (io_has_process_executing(io_nombre))
     {
+      printf("Ya hay un proceso ejecutando en la IO: %s\n", io_nombre);
       add_pcb_to_io_wait_queue(io_nombre, process, time);
+      return; // Si ya hay un proceso ejecutando en la IO, no hacemos nada más
     }
 
     else
@@ -146,6 +157,27 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   io_pre_received_t *io = deserialize_io_request(socket_conexion);
 
   t_pcb *process = find_process_by_pid(io->pid);
+  
+
+  if (io_has_waiting_processes(io->nombre))
+  {
+    printf("Hay procesos esperando en la IO: %s\n", io->nombre);
+    int socket = get_socket_by_io(io->nombre);
+    process_io_t *next_process = get_first_process_from_io(io->nombre);
+    if (socket != -1)
+      {
+        change_process_executing_by_socket(io->nombre, socket_conexion, next_process->pcb);
+        remove_first_process_from_io(io->nombre);
+        printf("Se envia el proceso %i a la IO: %s\n", next_process->pcb->pid, io->nombre);
+        serialize_io_time(next_process->time, next_process->pcb->pid, IO_MODULE, socket);
+      }
+  }
+  else
+  {
+    printf("No hay procesos esperando en la IO: %s\n", io->nombre);
+    change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
+  }
+
   if (process->state == BLOCKED)
   {
    
@@ -168,17 +200,6 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     printf("se hizo mal el bloqueo del proceso en algun lado");
   }
 
-  if (io_has_waiting_processes(io->nombre))
-  {
-    process_io_t *next_process = get_first_process_from_io(io->nombre);
-    change_process_executing_by_socket(io->nombre, socket_conexion, next_process->pcb);
-    remove_first_process_from_io(io->nombre);
-    serialize_io_time(next_process->time, next_process->pcb->pid, IO_MODULE, socket_conexion);
-  }
-  else
-  {
-    change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
-  }
   trigger_sts_post();
 }
 
@@ -349,7 +370,7 @@ void process_kernel_connections(void *args)
   t_conexion_args *conexion_args = (t_conexion_args *)args;
   t_log *logger = conexion_args->logger;
   int socket_conexion = conexion_args->socket_conexion;
-  t_kernel_config *config = NULL; // TODO: Obtener config de args si es necesario
+  t_kernel_config *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);; // TODO: Obtener config de args si es necesario
 
   free(conexion_args);
 

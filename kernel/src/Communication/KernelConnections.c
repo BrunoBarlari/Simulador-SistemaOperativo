@@ -15,6 +15,7 @@ void *listener_thread_routine(void *arg)
   t_listener_args *listener_args = (t_listener_args *)arg;
   int socket_escucha = listener_args->socket_escucha;
   t_log *logger = listener_args->logger;
+  
 
   log_debug(logger, "Hilo escuchador iniciado para socket %d", socket_escucha);
 
@@ -35,6 +36,7 @@ void *listener_thread_routine(void *arg)
 
       args_trabajador->logger = logger;
       args_trabajador->socket_conexion = socket_conexion_cliente;
+     
 
       int create_result = pthread_create(&working_thread, NULL, (void *)process_kernel_connections, (void *)args_trabajador);
 
@@ -111,6 +113,7 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   }
   args_dispatch->socket_escucha = g_socket_cpu_dispatch;
   args_dispatch->logger = logger;
+ 
 
   t_listener_args *args_interrupt = malloc(sizeof(t_listener_args));
   if (args_interrupt == NULL)
@@ -121,6 +124,7 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   }
   args_interrupt->socket_escucha = g_socket_cpu_interrupt;
   args_interrupt->logger = logger;
+  
 
   t_listener_args *args_io = malloc(sizeof(t_listener_args));
   if (args_io == NULL)
@@ -132,6 +136,8 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   }
   args_io->socket_escucha = g_socket_io;
   args_io->logger = logger;
+  
+  
 
   log_debug(logger, "Lanzando hilos escuchadores...");
   if (pthread_create(&thread_listener_dispatch, NULL, listener_thread_routine, (void *)args_dispatch) != 0)

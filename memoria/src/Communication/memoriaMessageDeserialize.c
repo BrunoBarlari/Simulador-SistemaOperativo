@@ -239,7 +239,17 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
 
     switch (op_code) {
         case NOOP:
+            // No hay datos adicionales
+            stream_size = 0;
+            stream = NULL;
+            break;
+
         case DUMP_MEMORY:
+            // No hay datos adicionales
+            stream_size = 0;
+            stream = NULL;
+            break;
+
         case EXIT_INSTRUCTION:
             // No hay datos adicionales
             stream_size = 0;
@@ -248,7 +258,7 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
 
         case WRITE: {
             // [direccion][tamaño][datos]
-            uint32_t address = instruction->operand1;
+            uint32_t address = atoi(instruction->operand1);
             uint32_t data_size = strlen(instruction->operand2) + 1;
             stream_size = sizeof(uint32_t) * 2 + data_size;
             stream = malloc(stream_size);
@@ -261,7 +271,7 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
         case READ: {
             // [direccion][tamaño]
             uint32_t address = instruction->operand1;
-            uint32_t size = instruction->operand2;
+            uint32_t size = atoi(instruction->operand2);
             stream_size = sizeof(uint32_t) * 2;
             stream = malloc(stream_size);
             memcpy(stream, &address, sizeof(uint32_t));
@@ -271,7 +281,7 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
 
         case GOTO: {
             // [PC]
-            uint32_t goto_PC = instruction->operand1;
+            uint32_t goto_PC = atoi(instruction->operand1);
             stream_size = sizeof(uint32_t);
             stream = malloc(stream_size);
             memcpy(stream, &goto_PC, sizeof(uint32_t));
@@ -281,7 +291,7 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
         case IO_INSTRUCTION: {
             // [device_size][device][time]
             uint32_t device_size = strlen(instruction->operand1) + 1;
-            uint32_t time = instruction->operand2;
+            uint32_t time = atoi(instruction->operand2);
             stream_size = sizeof(uint32_t) + device_size + sizeof(uint32_t);
             stream = malloc(stream_size);
             memcpy(stream, &device_size, sizeof(uint32_t));
@@ -293,7 +303,7 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
         case INIT_PROC: {
             // [path_size][path][file_size]
             uint32_t path_size = strlen(instruction->operand1) + 1;
-            uint32_t file_size = instruction->operand2;
+            uint32_t file_size = atoi(instruction->operand2);
             stream_size = sizeof(uint32_t) + path_size + sizeof(uint32_t);
             stream = malloc(stream_size);
             memcpy(stream, &path_size, sizeof(uint32_t));
@@ -321,10 +331,12 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
         free(stream); free(paquete->buffer); free(paquete);
         return EXIT_FAILURE;
     }
-    // Enviar stream si corresponde
-    if (stream_size > 0 && send(socket_connection, stream, stream_size, 0) <= 0) {
-        free(stream); free(paquete->buffer); free(paquete);
-        return EXIT_FAILURE;
+    // Enviar stream
+    if (stream_size > 0) {
+        if (send(socket_connection, paquete->buffer->stream, paquete->buffer->stream_size, 0) <= 0) {
+            free(stream); free(paquete->buffer); free(paquete);
+            return EXIT_FAILURE;
+        }
     }
 
     free(stream);

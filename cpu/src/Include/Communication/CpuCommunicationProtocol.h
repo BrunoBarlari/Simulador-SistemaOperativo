@@ -5,8 +5,8 @@
 #include "Include/Communication/CpuMessageSerialization.h"
 
 void * wait_interrupt(void* args);
-void * wait_process(void* args);
-void * wait_memory(void* args);
+//void * wait_process(void* args);
+//void * wait_memory(void* args);
 
 
 

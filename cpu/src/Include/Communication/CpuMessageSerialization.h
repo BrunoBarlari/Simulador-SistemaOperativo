@@ -4,13 +4,17 @@
 #include "Include/Instrucitions_process/cycle_process.h"
 #include "Include/Instrucitions_process/mmu_module.h"
 
-void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size);
-
 int deserialize_process(t_cycle_process *process_context);
+
+int deserialize_mem_params(t_cycle_process *process_context);
+
+int deserialize_mem_instruction(t_cycle_process *process_context);
 
 int serialize_send_inst_request(t_cycle_process *process_context);
 
-int deserialize_mem_instruction(t_cycle_process *process_context);
+void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size);
+
+void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size);
 
 int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger);
 
@@ -20,8 +24,7 @@ int send_dump_memory(t_cycle_process *process_context);
 
 int send_exit(t_cycle_process *process_context);
 
-int deserialize_mem_params(t_cycle_process *process_context);
+int send_process_to_kernel(t_cycle_process *process_context);
 
-void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size);
 
 #endif // CPU_MESSAGE_SERIALIZATION_H

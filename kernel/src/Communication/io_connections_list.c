@@ -247,7 +247,7 @@ bool io_has_waiting_processes(char *io_nombre)
         IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
         if (strcmp(io_device->nombre, io_nombre) == 0)
         {
-            if (io_device->processes_waiting_io != NULL && !list_is_empty(io_device->processes_waiting_io))
+            if (!list_is_empty(io_device->processes_waiting_io))
             {
                 return true; // Hay procesos esperando en este dispositivo IO
             }
