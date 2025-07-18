@@ -136,7 +136,7 @@ int main(int argc, char *argv[])
         }
         while (!process_context->process_returned && !process_context->conection_failed)
         {
-            sleep(10);
+            //sleep(10);
             log_debug(process_context->logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
             log_debug(process_context->logger, "Iniciando fetch...");
