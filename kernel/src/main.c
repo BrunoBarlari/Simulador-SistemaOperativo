@@ -22,7 +22,7 @@ int initial_size = 0;         // Tamaño del proceso inicial
 
 static bool _initialize_logger(t_log **logger)
 {
-    *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_TRACE);
+    *logger = log_create("Kernel.log", "Kernel", 1, LOG_LEVEL_INFO);
     if (!*logger)
     {
         perror("Error al crear el logger del Kernel");
@@ -156,7 +156,7 @@ static bool _validate_arguments(int argc, char *argv[], t_log *logger)
     // Validar tamaño del proceso
     char *endptr;
     initial_size = strtol(argv[2], &endptr, 10);
-    if (*endptr != '\0' || initial_size <= 0)
+    if (*endptr != '\0' || initial_size < 0)
     {
         log_error(logger, "El tamaño del proceso debe ser un número entero positivo");
         return false;

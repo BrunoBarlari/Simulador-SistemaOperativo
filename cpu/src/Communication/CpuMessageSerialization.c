@@ -53,6 +53,8 @@ int deserialize_process(t_cycle_process *process_context)
 
     log_info(process_context->logger, "PID recibido: %d - PC recibido: %d", process_context->PID, process_context->PC);
 
+    process_context->process_returned = false;
+
     free(paquete->buffer->stream);
     free(paquete->buffer);
     free(paquete);
@@ -313,7 +315,7 @@ int deserialize_mem_instruction(t_cycle_process *process_context)
     return EXIT_SUCCESS;
 }
 
-int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
+int serialize_init_proc(int socket_dispach, char *path, int size, t_log *logger)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
     if (!paquete)
@@ -345,7 +347,7 @@ int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
     memcpy(paquete->buffer->stream + offset, &size, sizeof(uint32_t));
 
     // Enviar op_code
-    if (send(socket_memoria, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
+    if (send(socket_dispach, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
     {
         free(paquete->buffer->stream);
         free(paquete->buffer);
@@ -353,7 +355,7 @@ int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
         return EXIT_FAILURE;
     }
     // Enviar tamaño del stream
-    if (send(socket_memoria, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    if (send(socket_dispach, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
     {
         free(paquete->buffer->stream);
         free(paquete->buffer);
@@ -361,7 +363,7 @@ int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
         return EXIT_FAILURE;
     }
     // Enviar stream
-    if (send(socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    if (send(socket_dispach, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
     {
         free(paquete->buffer->stream);
         free(paquete->buffer);
@@ -373,7 +375,7 @@ int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
     free(paquete->buffer);
     free(paquete);
 
-    log_info(logger, "INIT_PROC serializado y enviado a memoria: path='%s', size=%d", path, size);
+    log_info(logger, "INIT_PROC serializado y enviado al dispach: path='%s', size=%d", path, size);
 
     return EXIT_SUCCESS;
 }
@@ -435,6 +437,17 @@ int serialize_io_instruction(t_cycle_process *process_context, char *device, uin
         free(paquete);
         return EXIT_FAILURE;
     }
+    // Envio PC
+    if (send(process_context->socket_dispatch,&(process_context->PC), sizeof(uint32_t), 0) == -1)
+    {
+        log_error(process_context->logger, "Error al enviar PC a memoria");
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    process_context->process_returned = true; // Marcar que el proceso ha sido enviado
 
     free(paquete->buffer->stream);
     free(paquete->buffer);
@@ -475,7 +488,7 @@ int send_exit(t_cycle_process *process_context)
         log_error(process_context->logger, "SEND_EXIT: Error al enviar PID a CPU");
         return EXIT_FAILURE;
     }
-    log_info(process_context->logger, "EXIT_INSTRUCTION enviado a memoria");
+    log_debug(process_context->logger, "EXIT_INSTRUCTION enviado al kernel");
     return EXIT_SUCCESS;
 }
 

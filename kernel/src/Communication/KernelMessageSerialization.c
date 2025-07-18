@@ -329,7 +329,7 @@ t_process_recv *deserialize_process_recv(int socket_conection)
     return process;
 }
 
-io_pre_received_t *deserialize_io_request(socket_conexion)
+io_pre_received_t *deserialize_io_request(int socket_conexion)
 {
     io_pre_received_t *io = malloc(sizeof(io_pre_received_t));
     if (io == NULL)

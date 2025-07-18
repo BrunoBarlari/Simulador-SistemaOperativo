@@ -40,7 +40,7 @@ void * inst_io(char * dipositivo,int tiempo, t_cycle_process *process_context) /
 void * inst_init_proc(char* path, int tamaño, t_cycle_process *process_context) //No bloquea
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: INIT_PROC - %s %d", process_context->PID, path, tamaño);
-    serialize_init_proc(process_context->socket_memoria, path, tamaño, process_context->logger); 
+    serialize_init_proc(process_context->socket_dispatch, path, tamaño, process_context->logger); 
     return NULL;
 }
 

@@ -125,9 +125,11 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    log_debug(process_context->logger, "Iniciando modulo ciclo Instruccion...");
     while (!process_context->conection_failed)
     {
-        log_debug(process_context->logger, "Iniciando modulo ciclo Instruccion...");
+        // Esperar a recibir un proceso del dispatch
+        log_debug(process_context->logger, "Esperando recibir un proceso del dispatch...");
         if(deserialize_process(process_context) == EXIT_FAILURE)
         {
             log_error(process_context->logger, "Error al deserializar el proceso desde el dispatch");
