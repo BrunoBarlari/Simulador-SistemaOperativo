@@ -137,7 +137,6 @@ bool is_io_device_connected(char *nombre)
     for (int i = 0; i < list_size(ios_connected_list); i++)
     {
         IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
-        printf("Comparando IO: %s Tamaño: %d con %s Tamaño: %d\n", io_device->nombre, strlen(io_device->nombre), nombre, strlen(nombre)); // Debugging line
         if (strcmp(io_device->nombre, nombre) == 0)
         {
             return true;
