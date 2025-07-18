@@ -46,7 +46,7 @@ memory_module_t* create_memory_module(const char* config_path, t_log* logger);
 void destroy_memory_module(memory_module_t* memory_module);
 
 // Funciones para manejo de procesos
-bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process_size, t_log* logger);
+bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process_size, const char* pseudocode_path, t_log* logger);
 bool suspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger);
 bool desuspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger);
 bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger);

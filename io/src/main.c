@@ -67,7 +67,7 @@ int main(int argc, char *argv[])
         log_debug(logger_io, "Inicio de IO: ## PID: %i - Inicio de IO - Tiempo:%i", recv->pid, recv->time); // Segmentation fault
         usleep(recv->time * 1000);                                                                          // Simular el tiempo de IO
         log_debug(logger_io, "Finalización de IO: ## PID: %d - Fin de IO", recv->pid);
-        serialize_ended(recv->pid, nombre_io, 0, socket_kernel);
+        serialize_ended(recv->pid, nombre_io, 1, socket_kernel);
     }
 
     // handle_kernel_messages(logger_io,&socket_kernel);
