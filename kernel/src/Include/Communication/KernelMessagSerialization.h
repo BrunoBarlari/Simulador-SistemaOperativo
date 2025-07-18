@@ -40,5 +40,6 @@ void *serialize_io_time(uint32_t time, uint32_t pid, op_code_t op_code, int sock
 t_process_recv *deserialize_process_recv(int socket_conection);
 io_pre_received_t *deserialize_io_request(int socket_conexion);
 void *serialize_pid(op_code_t op_code, uint32_t pid, int socket_conexion);
+void *serialize_send_pseudocode(op_code_t op_code, uint32_t pid, char *pseudocodefile,uint32_t size ,int socket_conexion);
 
 #endif /* KERNEL_MESSAGE_SERIALIZATION_H_ */

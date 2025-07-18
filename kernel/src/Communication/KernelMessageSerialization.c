@@ -409,7 +409,7 @@ io_pre_received_t *deserialize_io_request(socket_conexion)
     return io;
 }
 
-void *serialize_send_pseudocode(op_code_t op_code, uint32_t pid, char *pseudocodefile, int socket_conexion)
+void *serialize_send_pseudocode(op_code_t op_code, uint32_t pid, char *pseudocodefile, uint32_t size, int socket_conexion)
 {
     uint32_t pseudocode_size = strlen(pseudocodefile) + 1; // +1 para null terminator
 
@@ -417,7 +417,7 @@ void *serialize_send_pseudocode(op_code_t op_code, uint32_t pid, char *pseudocod
     if (!buffer)
         return NULL;
 
-    buffer->stream_size = sizeof(uint32_t) + pseudocode_size + sizeof(uint32_t); // pid + pseudocode_size + pseudocodefile
+    buffer->stream_size = sizeof(uint32_t) + pseudocode_size + sizeof(uint32_t) + sizeof(uint32_t); // pid + pseudocode_size + pseudocodefile+ size
     buffer->offset = 0;
     buffer->stream = malloc(buffer->stream_size);
     if (!buffer->stream)
@@ -438,6 +438,9 @@ void *serialize_send_pseudocode(op_code_t op_code, uint32_t pid, char *pseudocod
 
     // Copiar pseudocodefile
     memcpy(buffer->stream + offset, pseudocodefile, pseudocode_size);
+    offset += pseudocode_size;
+
+    memcpy(buffer->stream + offset, &size, sizeof(uint32_t));
 
     // Empaquetar el buffer en un paquete
     t_message *paquete = malloc(sizeof(t_message));
