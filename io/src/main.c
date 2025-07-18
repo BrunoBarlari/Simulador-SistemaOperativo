@@ -31,7 +31,7 @@ int main(int argc, char *argv[])
     t_log *logger_io = log_create("io.log", "IO_Module", 1, LOG_LEVEL_TRACE);
 
     // Cargar configuración desde el archivo
-    t_io_config *config_io = cargar_configuracion_io("../src/configs.config", logger_io);
+    t_io_config *config_io = cargar_configuracion_io("src/configs.config", logger_io);
     if (config_io == NULL)
     {
         log_error(logger_io, "Error al cargar la configuración");
