@@ -1,6 +1,5 @@
 #include "Include/Communication/CpuMessageSerialization.h"
-#include "Include/Instrucitions_process/cycle_process.h"
-#include "Include/cpu_main.h"
+
 
 
 int deserialize_process(t_cycle_process *process_context)
@@ -45,7 +44,6 @@ int deserialize_process(t_cycle_process *process_context)
     }
 
     // Deserializar PID y PC 
-    sem_wait(&sem_execute_process);
     sem_wait(&sem_process_pid);
     memcpy(&(process_context->PID), paquete->buffer->stream, sizeof(uint32_t));
     sem_post(&sem_process_pid);
@@ -59,6 +57,60 @@ int deserialize_process(t_cycle_process *process_context)
 
     return EXIT_SUCCESS;
 }
+
+//Deserialización de parámetros de memoria [Tamaño Pagina, Cantidad entradas, Cantidad de niveles de tablas]
+int deserialize_mem_params(t_cycle_process *process_context) 
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete) return EXIT_FAILURE;
+    paquete->buffer = malloc(sizeof(t_buffer_V2));
+    if (!paquete->buffer) { free(paquete); return EXIT_FAILURE; }
+
+    // Recibir el op_code
+    ssize_t bytes = recv(process_context->socket_memoria, &(paquete->op_code), sizeof(op_code_t), 0);
+    if (bytes <= 0) {
+        log_error(process_context->logger, "Error al recibir op_code de memoria o conexión cerrada");
+        free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+    // Validar que el op_code sea MEM_PARAMETERS
+    if (paquete->op_code != MEM_PARAMETERS) {
+        log_error(process_context->logger, "Error: el op_code recibido no es MEM_PARAMETERS (%d)", paquete->op_code);
+        free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Recibir el tamaño del stream
+    bytes = recv(process_context->socket_memoria, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
+    if (bytes <= 0) {
+        log_error(process_context->logger, "Error al recibir stream_size de memoria o conexión cerrada");
+        free(paquete->buffer); 
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Recibir el stream
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream) { free(paquete->buffer); free(paquete); return EXIT_FAILURE; }
+    bytes = recv(process_context->socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0);
+    if (bytes <= 0) {
+        log_error(process_context->logger, "Error al recibir stream de memoria o conexión cerrada");
+        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Deserializar los parámetros de memoria
+    uint8_t *stream = (uint8_t *)paquete->buffer->stream;
+    memcpy(&(mem_params->page_size), stream, sizeof(uint32_t));
+    memcpy(&(mem_params->entries_per_table), stream + sizeof(uint32_t), sizeof(uint32_t));
+    memcpy(&(mem_params->levels_of_tables), stream + 2 * sizeof(uint32_t), sizeof(uint32_t));
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+    return EXIT_SUCCESS;
+}
+
 
 int serialize_send_inst_request(t_cycle_process *process_context)
 {
@@ -129,16 +181,23 @@ int deserialize_mem_instruction(t_cycle_process *process_context) {
         return EXIT_FAILURE;
     }
 
-    // Recibir el stream
-    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
-    if (!paquete->buffer->stream) { free(paquete->buffer); free(paquete); return EXIT_FAILURE; }
-    bytes = recv(process_context->socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0);
-    if (bytes <= 0) {
-        log_error(process_context->logger, "Error al recibir stream de memoria o conexión cerrada");
-        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
-        return EXIT_FAILURE;
+    // Validar tamaño stream, si es 0 no recibirlo
+    if (paquete->buffer->stream_size == 0) {
+        log_debug(process_context->logger, "Instrucción sin datos (stream_size = 0)");
+        paquete->buffer->stream = NULL;
+    }
+    else{
+        paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+        if (!paquete->buffer->stream) { free(paquete->buffer); free(paquete); return EXIT_FAILURE; }
+        bytes = recv(process_context->socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0);
+        if (bytes <= 0) {
+            log_error(process_context->logger, "Error al recibir stream de memoria o conexión cerrada");
+            free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
+            return EXIT_FAILURE;
+        }
     }
 
+    log_debug(process_context->logger, "Instrucción recibida: %d, tamaño del stream: %d", paquete->op_code, paquete->buffer->stream_size);
     // Deserializar y ejecutar la instrucción según el op_code
     uint8_t *stream = (uint8_t *)paquete->buffer->stream;
     switch (paquete->op_code) {
@@ -213,7 +272,6 @@ int deserialize_mem_instruction(t_cycle_process *process_context) {
 
     return EXIT_SUCCESS;
 }
-
 
 int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
 {
@@ -315,10 +373,11 @@ int send_dump_memory(t_cycle_process *process_context) {
         log_error(process_context->logger, "SEND_DUMP_MEMORY: Error al enviar SYS_DUMP_MEMORY a CPU");
         return EXIT_FAILURE;
     }
-    if (send(process_context->socket_dispatch, &process_context->PID, sizeof(uint32_t), 0) == -1) {
-        log_error(process_context->logger, "SEND_DUMP_MEMORY: Error al enviar PID a CPU");
+    if (send_process_to_kernel(process_context) == EXIT_FAILURE) {
+        log_error(process_context->logger, "SEND_DUMP_MEMORY: Error al enviar PID y PC a CPU");
         return EXIT_FAILURE;
     }
+    log_debug(process_context->logger, "SEND_DUMP_MEMORY: PID=%d, PC=%d", process_context->PID, process_context->PC);
     log_debug(process_context->logger, "DUMP_MEMORY_CPU enviado a CPU");
     return EXIT_SUCCESS;
 }
@@ -337,57 +396,37 @@ int send_exit(t_cycle_process *process_context) {
     return EXIT_SUCCESS;
 }
 
-//Deserialización de parámetros de memoria [Tamaño Pagina, Cantidad entradas, Cantidad de niveles de tablas]
-int deserialize_mem_params(t_cycle_process *process_context, t_mem_params *mem_params) 
-{
-    t_paquete *paquete = malloc(sizeof(t_paquete));
-    if (!paquete) return EXIT_FAILURE;
-    paquete->buffer = malloc(sizeof(t_buffer_V2));
-    if (!paquete->buffer) { free(paquete); return EXIT_FAILURE; }
+void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size) {
+    *size = sizeof(uint32_t) * (2 + req->levels); // pid + levels + entries
+    *buffer = malloc(*size);
 
-    // Recibir el op_code
-    ssize_t bytes = recv(process_context->socket_memoria, &(paquete->op_code), sizeof(op_code_t), 0);
-    if (bytes <= 0) {
-        log_error(process_context->logger, "Error al recibir op_code de memoria o conexión cerrada");
-        free(paquete->buffer); free(paquete);
+    uint32_t offset = 0;
+    memcpy(*buffer + offset, &req->pid, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    memcpy(*buffer + offset, &req->levels, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    for (uint32_t i = 0; i < req->levels; i++) {
+        memcpy(*buffer + offset, &req->entries[i], sizeof(uint32_t));
+        offset += sizeof(uint32_t);
+    }
+}
+
+int send_process_to_kernel(t_cycle_process *process_context) {
+
+    //Envio PID del proceso
+    if(send(process_context->socket_dispatch, &(process_context->PID), sizeof(uint32_t), 0) == -1) {
+        log_error(process_context->logger, "Error al enviar PID a Kernel");
         return EXIT_FAILURE;
     }
-
-    // Validar que el op_code sea MEM_PARAMETERS
-    if (paquete->op_code != MEM_PARAMETERS) {
-        log_error(process_context->logger, "Error: el op_code recibido no es MEM_PARAMETERS");
-        free(paquete->buffer); free(paquete);
+    //Envio PC del proceso
+    if(send(process_context->socket_dispatch, &(process_context->PC), sizeof(uint32_t), 0) == -1) {
+        log_error(process_context->logger, "Error al enviar PC a Kernel");
         return EXIT_FAILURE;
-    }
+    }  
+    
+    process_context->process_returned = true;
 
-    // Recibir el tamaño del stream
-    bytes = recv(process_context->socket_memoria, &(paquete->buffer->stream_size), sizeof(uint32_t), 0);
-    if (bytes <= 0) {
-        log_error(process_context->logger, "Error al recibir stream_size de memoria o conexión cerrada");
-        free(paquete->buffer); 
-        free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    // Recibir el stream
-    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
-    if (!paquete->buffer->stream) { free(paquete->buffer); free(paquete); return EXIT_FAILURE; }
-    bytes = recv(process_context->socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0);
-    if (bytes <= 0) {
-        log_error(process_context->logger, "Error al recibir stream de memoria o conexión cerrada");
-        free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
-        return EXIT_FAILURE;
-    }
-
-    // Deserializar los parámetros de memoria
-    uint8_t *stream = (uint8_t *)paquete->buffer->stream;
-    memcpy(&(mem_params->page_size), stream, sizeof(uint32_t));
-    memcpy(&(mem_params->entries_per_table), stream + sizeof(uint32_t), sizeof(uint32_t));
-    memcpy(&(mem_params->levels_of_tables), stream + 2 * sizeof(uint32_t), sizeof(uint32_t));
-    log_debug(process_context->logger, "Parámetros de memoria recibidos: page_size=%d, entries_per_table=%d, levels_of_tables=%d",
-              mem_params->page_size, mem_params->entries_per_table, mem_params->levels_of_tables);
-    free(paquete->buffer->stream);
-    free(paquete->buffer);
-    free(paquete);
     return EXIT_SUCCESS;
 }

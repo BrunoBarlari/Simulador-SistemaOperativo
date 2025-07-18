@@ -12,7 +12,8 @@ typedef struct
     uint32_t socket_interrupt;
     t_log *logger;
     bool interrupt_received;
-    bool exit;
+    bool process_returned;
+    bool conection_failed;
 } t_cycle_process;
 
 typedef struct
@@ -22,7 +23,6 @@ typedef struct
     uint32_t levels_of_tables;   // Cantidad de niveles de tablas
 } t_mem_params;
 
-// Declaro t_mem_params como variable global
 extern t_mem_params *mem_params;
 
 // Declaro variables TLB como variables globales
@@ -33,8 +33,7 @@ extern t_mem_params *mem_params;
 extern sem_t sem_process_pid;
 extern sem_t sem_process_interrupt_received;
 extern sem_t sem_interrupt_attended;
-extern sem_t sem_execute_process;
-extern sem_t sem_process_recieved;
+
 
 #endif
 // CPU_MAIN_H
