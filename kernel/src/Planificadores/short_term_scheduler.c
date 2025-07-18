@@ -10,9 +10,9 @@
  */
 static void execute_process_fifo(t_log *logger)
 {
-    log_info(logger, "STS: WAITING FOR SEMAPHORE");
+    log_debug(logger, "STS: WAITING FOR SEMAPHORE");
     wait_free_cpus();
-    log_info(logger, "STS: YA ESPERO FOR SEMAPHORE");
+    log_debug(logger, "STS: YA ESPERO FOR SEMAPHORE");
     t_pcb *process_to_execute = pop_from_ready_queue();
     if (process_to_execute == NULL)
     {
@@ -23,10 +23,10 @@ static void execute_process_fifo(t_log *logger)
     transition_state(process_to_execute, EXEC, logger);
     add_to_exec_queue(process_to_execute);
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
-    log_info(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
+    log_debug(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
 
     serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch); // No hay ninguna cpu conectada por lo que le pasa un NULL y tira exception
-    log_info(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+    log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
 }
 
 /**
@@ -47,14 +47,14 @@ static void execute_process_sjf(t_log *logger)
     remove_from_ready_queue_by_pid(process_to_execute->pid);
     add_to_exec_queue(process_to_execute);
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
-    log_info(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+    log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
 
     // Le manda a la cpu, agarrar el tiempo
 
     clock_gettime(CLOCK_REALTIME, &process_to_execute->cpu_init_time);
 
     serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
-    log_info(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida a las %ld.%09ld segundos\n", process_to_execute->pid, process_to_execute->cpu_init_time.tv_sec, process_to_execute->cpu_init_time.tv_nsec);
+    log_debug(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida a las %ld.%09ld segundos\n", process_to_execute->pid, process_to_execute->cpu_init_time.tv_sec, process_to_execute->cpu_init_time.tv_nsec);
 }
 
 /**
@@ -63,9 +63,11 @@ static void execute_process_sjf(t_log *logger)
  */
 static void execute_process_srt(t_log *logger)
 {
-    // Verificar si hay procesos disponibles en READY
+    // Esperar que se active cuando un proceso llega a la ready queue
 
-    //TODO: -----wait que se active cuando un proceso llega a la ready queue
+    trigger_sts_wait();
+
+    wait_ready_queue_updated();
 
     if (is_ready_queue_empty())
     {
@@ -82,13 +84,14 @@ static void execute_process_srt(t_log *logger)
     }
 
     // Verificar si hay CPUs libres
+    log_debug(logger, "BUSCO CPU LIBREEEEEEE");
     CPUs_conectadas_t *free_cpu = find_free_cpu(logger);
     if (free_cpu != NULL)
     {
         // Hay CPU libre, ejecutar directamente
         log_debug(logger, "STS: CPU libre disponible para proceso PID: %d", shortest_process->pid);
 
-        // TODO: wait_free_cpus();
+        // wait_free_cpus();
         transition_state(shortest_process, EXEC, logger);
         remove_from_ready_queue_by_pid(shortest_process->pid);
         add_to_exec_queue(shortest_process);
@@ -102,7 +105,7 @@ static void execute_process_srt(t_log *logger)
         // Enviar proceso a CPU
         serialize_send_process(shortest_process->pid, shortest_process->pc, SEND_PROCESS, free_cpu->socket_dispatch);
 
-        log_info(logger, "El proceso ID: %d está ejecutando en CPU con SRT", shortest_process->pid);
+        log_debug(logger, "El proceso ID: %d está ejecutando en CPU con SRT", shortest_process->pid);
     }
     else
     {
@@ -112,11 +115,12 @@ static void execute_process_srt(t_log *logger)
         // Buscar CPU con proceso que tenga mayor tiempo restante que el shortest_process
         CPUs_conectadas_t *cpu_to_preempt = find_cpu_with_longest_remaining_time(logger, shortest_process->estimated_burst);
 
+        log_debug(logger, "ENCONTRE LA CPU A DESALOJARRRRRRRR");
+
         if (cpu_to_preempt != NULL)
         {
             t_pcb *process_to_preempt = cpu_to_preempt->process_in_charge;
 
-            log_info(logger, "## (%d) - Desalojado por algoritmo SJF/SRT", process_to_preempt->pid);
 
             // Enviar PID del proceso a desalojar a través del socket de interrupción
             if (send(cpu_to_preempt->socket_interrupt, &process_to_preempt->pid, sizeof(uint32_t), 0) == -1)
@@ -129,25 +133,27 @@ static void execute_process_srt(t_log *logger)
                 return;
             }
 
+            // Esperar a que la CPU complete correctamente el desalojo
+            log_debug(logger, "STS: Esperando confirmación de desalojo del proceso PID: %d", process_to_preempt->pid);
+            wait_cpu_preemption_completed();
+            log_info(logger, "## (%d) - Desalojado por algoritmo SJF/SRT", process_to_preempt->pid);
+            log_debug(logger, "STS: Desalojo completado para proceso PID: %d", process_to_preempt->pid);
+
             // El proceso desalojado volverá a READY automáticamente cuando la CPU lo devuelva
             // y el nuevo proceso será ejecutado en la próxima iteración del planificador
 
             // Volver a encolar el proceso con menor tiempo para la próxima iteración
+            transition_state(shortest_process, EXEC, logger);
+            add_to_exec_queue(shortest_process);
+            cpu_to_preempt->process_in_charge = shortest_process;
+            serialize_send_process(shortest_process->pid, shortest_process->pc, SEND_PROCESS, cpu_to_preempt->socket_dispatch);
 
-            //TODO:  -----pensar si va un wait que se active cuando la cpu lo desaloje bien
-            cpu_to_preempt->process_in_charge = NULL;
-            //TODO: -----aca podriamos hacer que en vez de meterlo a la ready queue directamente lo mando a la cpu
-            add_to_ready_queue(shortest_process);
-
-            transition_state(process_to_preempt, READY, logger);
-            remove_from_exec_queue_by_pid(process_to_preempt->pid);
-            add_to_ready_queue(process_to_preempt);
-
-            log_info(logger, "STS: Interrupción enviada para desalojar proceso PID: %d", process_to_preempt->pid);
+            log_debug(logger, "STS: Interrupción enviada para desalojar proceso PID: %d", process_to_preempt->pid);
         }
         else
         {
             // No hay procesos que puedan ser desalojados, volver a encolar
+            // si no hay proceso que pueda ser desalojado, este proceso no deberia volver a preguntar hasta que se haga un
             add_to_ready_queue(shortest_process);
             log_debug(logger, "STS: No hay procesos que puedan ser desalojados para SRT");
         }
@@ -221,7 +227,7 @@ void *short_term_scheduler_loop(void *void_args)
 
     initialize_sts_connections(logger);
 
-    log_info(logger, "STS: Iniciado con algoritmo: %s", algoritmo_corto_plazo);
+    log_debug(logger, "STS: Iniciado con algoritmo: %s", algoritmo_corto_plazo);
 
     while (*(actual_args->kernel_running_flag))
     {
@@ -244,6 +250,6 @@ void *short_term_scheduler_loop(void *void_args)
         }
     }
 
-    log_info(logger, "STS: Finalizando planificador de corto plazo");
+    log_debug(logger, "STS: Finalizando planificador de corto plazo");
     return NULL;
 }

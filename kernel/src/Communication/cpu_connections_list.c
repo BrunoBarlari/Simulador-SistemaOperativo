@@ -142,7 +142,7 @@ CPUs_conectadas_t *find_free_cpu(t_log *logger)
             return cpu_entry; // CPU libre encontrada
         }
     }
-    log_error(logger, "find_free_cpu: No se encontró una CPU libre.");
+    // log_error(logger, "find_free_cpu: No se encontró una CPU libre.");
     return NULL; // No se encontró CPU libre
 }
 

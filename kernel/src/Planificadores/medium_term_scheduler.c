@@ -127,7 +127,7 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
         return false;
     }
 
-    log_info(logger, "MTS: Suspendiendo proceso PID: %d (BLOCKED -> SUSP_BLOCKED)", pid);
+    log_debug(logger, "MTS: Suspendiendo proceso PID: %d (BLOCKED -> SUSP_BLOCKED)", pid);
 
     // Comunicar con memoria para mover el proceso a SWAP
     serialize_pid(SUSP_PROCESS, pid, get_mem_socket());
@@ -154,7 +154,7 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
     // Desactivar el timer de suspensión
     process->suspension_timer_active = 0;
 
-    log_info(logger, "MTS: Proceso PID: %d suspendido exitosamente", pid);
+    log_debug(logger, "MTS: Proceso PID: %d suspendido exitosamente", pid);
 
     // Liberar memoria - activar LTS para posible admisión de procesos
     post_sem_memory_free();
@@ -206,9 +206,7 @@ void mts_notify_process_blocked(uint32_t pid)
         return;
     }
 
-    
-
-    // Activar el MTS para procesar este proceso
+        // Activar el MTS para procesar este proceso
     sem_post(&sem_mts_trigger);
 }
 
@@ -256,7 +254,7 @@ void *suspension_timer_thread(void *args)
     }
 
     // Suspender el proceso
-    log_info(logger, "MTS: Timeout alcanzado para proceso PID: %d. Iniciando suspensión...", pid);
+    log_debug(logger, "MTS: Timeout alcanzado para proceso PID: %d. Iniciando suspensión...", pid);
     suspend_process_to_swap(pid, logger);
 
     free(timer_args);
@@ -281,8 +279,8 @@ void *medium_term_scheduler_loop(void *args)
         return NULL;
     }
 
-    log_info(logger, "MTS: Planificador de Mediano Plazo iniciado");
-    log_info(logger, "MTS: Tiempo de suspensión configurado: %s ms", config->TIEMPO_SUSPENSION);
+    log_debug(logger, "MTS: Planificador de Mediano Plazo iniciado");
+    log_debug(logger, "MTS: Tiempo de suspensión configurado: %s ms", config->TIEMPO_SUSPENSION);
 
     // Bucle principal del MTS
     while (*kernel_running_flag)
@@ -293,7 +291,7 @@ void *medium_term_scheduler_loop(void *args)
         // Verificar si el kernel sigue ejecutándose
         if (!(*kernel_running_flag))
         {
-            log_info(logger, "MTS: Señal de finalización recibida");
+            log_debug(logger, "MTS: Señal de finalización recibida");
             break;
         }
 
@@ -303,7 +301,7 @@ void *medium_term_scheduler_loop(void *args)
         process_blocked_queue_for_timers(logger, config, kernel_running_flag);
     }
 
-    log_info(logger, "MTS: Planificador de Mediano Plazo finalizando");
+    log_debug(logger, "MTS: Planificador de Mediano Plazo finalizando");
 
     // Limpiar recursos
     destroy_mts_semaphore();

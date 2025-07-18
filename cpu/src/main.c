@@ -204,10 +204,13 @@ int main(int argc, char *argv[])
             if (process_context->interrupt_received)
             {
                 log_debug(logger, "Interrupción recibida. PID: %d", process_context->PID);
-                // Enviar PID y PC al kernel
-                send(socket_dispatch, &process_context->PID, sizeof(int), 0);
-                send(socket_dispatch, &process_context->PC, sizeof(int), 0);
-                log_debug(logger, "Enviando PID y PC al kernel");
+
+                // Enviar op_code DESALOJO y luego PID y PC al kernel
+                op_code_t desalojo_op = DESALOJO;
+                send(socket_dispatch, &desalojo_op, sizeof(op_code_t), 0);
+                send(socket_dispatch, &process_context->PID, sizeof(uint32_t), 0);
+                send(socket_dispatch, &process_context->PC, sizeof(uint32_t), 0);
+                log_debug(logger, "Enviando DESALOJO con PID: %d y PC: %d al kernel", process_context->PID, process_context->PC);
 
                 sem_wait(&sem_process_interrupt_received);
                 process_context->interrupt_received = false;

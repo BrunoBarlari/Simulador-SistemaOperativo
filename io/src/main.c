@@ -9,18 +9,26 @@
 #include "Include/IoCommunicationProtocol.h"
 #include "Include/IoConnections.h"
 #include "Include/io_config.h"
-//#include "../../kernel/src/Include/Communication/KernelMessagSerialization.h"
+// #include "../../kernel/src/Include/Communication/KernelMessagSerialization.h"
 
 // Function prototype for close_connections since it's not in utils.h
 void close_connections(t_log *logger, int socket, t_config *config);
 
 int main(int argc, char *argv[])
 {
-    char *nombre_io = "TECLADO"; // argv[1]
+    // Validar argumentos de línea de comandos
+    if (argc < 2)
+    {
+        fprintf(stderr, "Uso: %s <nombre_io>\n", argv[0]);
+        fprintf(stderr, "Ejemplo: %s TECLADO\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    char *nombre_io = argv[1];
     int socket_kernel;
     // char *path_config = argv[2];
 
-    t_log *logger_io = log_create("io.log", "IO_Module", 1, LOG_LEVEL_INFO);
+    t_log *logger_io = log_create("io.log", "IO_Module", 1, LOG_LEVEL_TRACE);
 
     // Cargar configuración desde el archivo
     t_io_config *config_io = cargar_configuracion_io("src/configs.config", logger_io);
@@ -31,7 +39,8 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    log_info(logger_io, "Configuración cargada. Conectando a Kernel en %s:%s", config_io->IP_KERNEL, config_io->PUERTO_KERNEL);
+    log_debug(logger_io, "Configuración cargada para dispositivo: %s", nombre_io);
+    log_debug(logger_io, "Conectando a Kernel en %s:%s", config_io->IP_KERNEL, config_io->PUERTO_KERNEL);
 
     //  TODO: Implementar manejo de señales para cierre limpio
 
@@ -45,21 +54,20 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    log_info(logger_io, "Handshake enviado al Kernel con nombre: %s", nombre_io); // TODO: cambiar teclado por lo que le pase por terminal
+    log_debug(logger_io, "Handshake enviado al Kernel con nombre: %s", nombre_io); // TODO: cambiar teclado por lo que le pase por terminal
 
     // TODO: hacer un recv que se quede a la espera de lo enviado por el kernel
 
-    log_info(logger_io, "Esperando solicitudes del Kernel...");
-
+    log_debug(logger_io, "Esperando solicitudes del Kernel...");
 
     while (1)
     {
-        io_pre_received_t *recv = deserialize_io_time(socket_kernel); //Error 
+        io_pre_received_t *recv = deserialize_io_time(socket_kernel); // Error
 
-        log_info(logger_io, "Inicio de IO: “## PID: %i - Inicio de IO - Tiempo:%i”", recv->pid, recv->time); //Segmentation fault 
-        usleep(recv->time*1000); // Simular el tiempo de IO
-        log_info(logger_io, "Finalización de IO: “## PID: %d - Fin de IO”", recv->pid);
-        serialize_ended(recv->pid, nombre_io, 0,socket_kernel);
+        log_debug(logger_io, "Inicio de IO: ## PID: %i - Inicio de IO - Tiempo:%i", recv->pid, recv->time); // Segmentation fault
+        usleep(recv->time * 1000);                                                                          // Simular el tiempo de IO
+        log_debug(logger_io, "Finalización de IO: ## PID: %d - Fin de IO", recv->pid);
+        serialize_ended(recv->pid, nombre_io, 0, socket_kernel);
     }
 
     // handle_kernel_messages(logger_io,&socket_kernel);
@@ -73,7 +81,7 @@ int main(int argc, char *argv[])
 // Función para cerrar conexiones
 void close_connections(t_log *logger, int socket, t_config *config)
 {
-    log_info(logger, "Cerrando conexiones...");
+    log_debug(logger, "Cerrando conexiones...");
     close(socket);
     if (config != NULL)
     {
