@@ -50,7 +50,8 @@ t_pcb *create_pcb(char *pseudocode_file, int size, t_kernel_config *config, t_lo
     // Asignar ID de tabla de páginas (será configurado por Memoria)
     new_pcb->table_page_id = UINT32_MAX;
 
-    log_debug(logger, "## %i Se crea el proceso - Estado: NEW", new_pcb->pid);
+    log_info(logger, "## %i Se crea el proceso - Estado: NEW", new_pcb->pid);
+    
     add_to_new_queue(new_pcb, logger);
 
     add_to_pcb_list(new_pcb);

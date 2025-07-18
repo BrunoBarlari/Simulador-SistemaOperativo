@@ -36,7 +36,7 @@ static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
 static void handle_sys_init_proc(int socket_conexion, t_kernel_config *config, t_log *logger)
 {
   t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-  log_debug(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid);
+  log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid);
   create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
 }
 
@@ -47,6 +47,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   struct timespec actual;
   recv(socket_conexion, &pid, sizeof(uint32_t), 0);
   t_pcb *process = find_process_by_pid(pid);
+  log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process->pid);
   transition_state(process, BLOCKED, logger);
   remove_from_exec_queue_by_pid(pid);
   add_to_blocked_queue(process);
@@ -58,7 +59,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   trigger_sts_post();
   post_free_cpus();
-  log_debug(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process->pid);
+  
 
   // send a memoria el pid
   serialize_pid(DUMP_MEMORY, pid, get_mem_socket());
@@ -93,15 +94,12 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   char *io_nombre = io->nombre;
   uint32_t time = io->time;
   t_pcb *process = find_process_by_pid(io->pid);
-
+  
+  log_info(logger, "## (%d) - Solicitó syscall: <IO>", process->pid);
   // clock_gettime(CLOCK_MONOTONIC, &actual);
   clock_gettime(CLOCK_REALTIME, &actual);
 
   process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
-
-  printf("Llegó a las  %ld.%09ld segundos\n", actual.tv_sec, actual.tv_nsec);
-
-  printf("EL TIEMPO QUE ESTUVO EN CPU ES DE: %i", process->last_real_burst);
 
   calculate_next_burst(process);
 
@@ -110,7 +108,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
     transition_state(process, BLOCKED, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_blocked_queue(process);
-    log_debug("Motivo de Bloqueo: '## (%i) - Bloqueado por IO: %s'", process->pid, io_nombre);
+    log_info("Motivo de Bloqueo: '## (%i) - Bloqueado por IO: %s'", process->pid, io_nombre);
 
     if (io_has_process_executing(io_nombre))
     {
@@ -150,6 +148,8 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   t_pcb *process = find_process_by_pid(io->pid);
   if (process->state == BLOCKED)
   {
+   
+    log_info(logger,"## (%i) finalizó IO y pasa a READY", process->pid);
     transition_state(process, READY, logger);
     remove_from_blocked_queue_by_pid(io->pid);
     add_to_ready_queue(process);
@@ -157,6 +157,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   }
   else if (process->state == SUSP_BLOCKED)
   {
+    log_info(logger,"## (%i) finalizó IO y pasa a SUSP_READY", process->pid);
     transition_state(process, SUSP_READY, logger);
     remove_from_susp_blocked_queue_by_pid(io->pid);
     add_to_susp_ready_queue(process);
@@ -271,14 +272,16 @@ static bool receive_op_code(int socket_conexion, op_code_t *op_code, t_log *logg
     log_error(logger, "Error al recibir el mensaje del cliente, desconectando en el socket %d...", socket_conexion);
     // meter un if y checkear si el socket que se desconectó es de una io y si no queda otra instancia de esa io liberar todos los proceso y si no mandarle los proceso a la siguiente instancia
 
-    handle_io_disconnection(socket_conexion);
+    handle_io_disconnection(socket_conexion,logger);
+
+    //wait();
 
     return false;
   }
   return true;
 }
 
-int handle_io_disconnection(int socket_conexion)
+int handle_io_disconnection(int socket_conexion, t_log *logger)
 {
   if (is_io_disconnected(socket_conexion))
   {
@@ -286,8 +289,9 @@ int handle_io_disconnection(int socket_conexion)
     char *io_nombre = malloc(strlen(nombre_original) + 1); // +1 para el '\0'
     strcpy(io_nombre, nombre_original);
     printf("EL DISPOSITIVO: %s SE DESCONECTÓ", io_nombre);
-    remove_process_and_io(socket_conexion);
+    //remove_process_and_io(socket_conexion,logger);
     printf("EL DISPOSITIVO: %s SE FUE ELIMINADO DE LA LISTA", io_nombre);
+    free(io_nombre);
   }
 }
 
@@ -353,11 +357,11 @@ void process_kernel_connections(void *args)
 
   while (socket_conexion != -1 && !is_exit_requested())
   {
-    // if (!receive_op_code(socket_conexion, &op_code, logger))
-    //{
-    // break;
-    //}
-    receive_op_code(socket_conexion, &op_code, logger);
+     if (!receive_op_code(socket_conexion, &op_code, logger))
+    {
+     break;
+    }
+    //receive_op_code(socket_conexion, &op_code, logger);
 
     process_message_by_opcode(op_code, socket_conexion, config, logger);
   }

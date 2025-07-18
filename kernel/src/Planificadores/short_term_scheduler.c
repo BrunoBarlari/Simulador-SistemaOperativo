@@ -121,7 +121,6 @@ static void execute_process_srt(t_log *logger)
         {
             t_pcb *process_to_preempt = cpu_to_preempt->process_in_charge;
 
-            log_debug(logger, "## (%d) - Desalojado por algoritmo SJF/SRT", process_to_preempt->pid);
 
             // Enviar PID del proceso a desalojar a través del socket de interrupción
             if (send(cpu_to_preempt->socket_interrupt, &process_to_preempt->pid, sizeof(uint32_t), 0) == -1)
@@ -137,6 +136,7 @@ static void execute_process_srt(t_log *logger)
             // Esperar a que la CPU complete correctamente el desalojo
             log_debug(logger, "STS: Esperando confirmación de desalojo del proceso PID: %d", process_to_preempt->pid);
             wait_cpu_preemption_completed();
+            log_info(logger, "## (%d) - Desalojado por algoritmo SJF/SRT", process_to_preempt->pid);
             log_debug(logger, "STS: Desalojo completado para proceso PID: %d", process_to_preempt->pid);
 
             // El proceso desalojado volverá a READY automáticamente cuando la CPU lo devuelva

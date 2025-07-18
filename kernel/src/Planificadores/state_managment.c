@@ -455,7 +455,7 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
     }
     else
     {
-        log_info(logger, "Finalizando proceso PID: %d", pcb->pid);
+        log_info(logger, "## (%i) - Finaliza el proceso", pcb->pid);
         print_pcb_metrics(pcb, logger);
         remove_process_by_pid(pcb->pid, logger); // Corrected to use pcb->pid
         trigger_lts_post();

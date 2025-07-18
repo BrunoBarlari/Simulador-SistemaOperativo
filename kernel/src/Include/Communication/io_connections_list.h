@@ -55,7 +55,7 @@ void change_process_executing_by_socket(char *io_nombre, int socket, t_pcb *pcb)
 char *get_io_name_by_socket(int socket);
 int get_amount_of_ios_connected(char *io_nombre);
 bool is_io_disconnected(int socket);
-void remove_process_and_io(int socket);
+void remove_process_and_io(int socket,t_log *logger);
 void remove_io_from_list(int socket);
 int check_if_process_waiting_list_is_null(int socket);
 int check_process_in_charge_is_null(int socket);
