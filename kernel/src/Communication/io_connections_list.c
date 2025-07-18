@@ -197,9 +197,7 @@ bool io_has_process_executing(char *io_nombre)
             found_any_device = true;
 
             // Si algún dispositivo IO con este nombre no tiene procesos esperando O no tiene proceso en ejecución, retornar false
-            if (io_device->processes_waiting_io == NULL ||
-                list_is_empty(io_device->processes_waiting_io) ||
-                io_device->process_in_charge == NULL)
+            if (io_device->process_in_charge == NULL)
             {
                 return false;
             }
