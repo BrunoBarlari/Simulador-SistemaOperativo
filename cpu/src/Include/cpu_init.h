@@ -13,7 +13,7 @@ void * iniatilize_cache_params(int max_entries, int page_size, const char* algor
 int handshake_with_dispatch(int cpu_id, t_cycle_process *process_context);
 int handshake_with_interrupt(int cpu_id, t_cycle_process *process_context);
 int handshake_with_memory(t_cycle_process *process_context);
-int throw_threads(t_cycle_process *process_context);
+//int throw_threads(t_cycle_process *process_context);
 
 
 
