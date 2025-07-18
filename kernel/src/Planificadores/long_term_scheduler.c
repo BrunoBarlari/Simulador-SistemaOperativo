@@ -42,8 +42,10 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
         log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d admitido. Moviendo a READY.",
                   process_to_admit->pid);
 
+        remove_from_new_queue_by_pid(process_to_admit->pid);         
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        serialize_send_pseudocode(INIT_PROC_MEM, process_to_admit->pid, process_to_admit->pseudocode_file, get_mem_socket());
         trigger_sts_post();
 
         log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY.",
@@ -94,8 +96,10 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
         log_debug(logger, "LTS: PMCP (NEW) - Proceso PID: %d admitido. Moviendo a READY.",
                   process_to_admit->pid);
 
+        remove_from_new_queue_by_pid(process_to_admit->pid);
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        serialize_send_pseudocode(INIT_PROC_MEM, process_to_admit->pid, process_to_admit->pseudocode_file, get_mem_socket());
         trigger_sts_post();
 
         log_debug(logger, "LTS: PMCP (NEW) - Proceso PID: %d movido a READY.",

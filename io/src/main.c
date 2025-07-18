@@ -16,7 +16,15 @@ void close_connections(t_log *logger, int socket, t_config *config);
 
 int main(int argc, char *argv[])
 {
-    char *nombre_io = "TECLADO"; // argv[1]
+    // Validar argumentos de línea de comandos
+    if (argc < 2)
+    {
+        fprintf(stderr, "Uso: %s <nombre_io>\n", argv[0]);
+        fprintf(stderr, "Ejemplo: %s TECLADO\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    char *nombre_io = argv[1];
     int socket_kernel;
     // char *path_config = argv[2];
 
@@ -31,8 +39,8 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    log_debug(logger_io, "PRUEBAAA DE LOOOOGS, EL PROFE SE LA COME");
-    log_debug(logger_io, "Configuración cargada. Conectando a Kernel en %s:%s", config_io->IP_KERNEL, config_io->PUERTO_KERNEL);
+    log_debug(logger_io, "Configuración cargada para dispositivo: %s", nombre_io);
+    log_debug(logger_io, "Conectando a Kernel en %s:%s", config_io->IP_KERNEL, config_io->PUERTO_KERNEL);
 
     //  TODO: Implementar manejo de señales para cierre limpio
 
