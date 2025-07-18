@@ -19,6 +19,9 @@ real_memory_space_t* create_real_memory_space(uint32_t total_size, uint32_t page
     memory_space->total_size = total_size;
     memory_space->page_size = page_size;
     memory_space->frame_count = total_size / page_size;
+    if (total_size % page_size != 0) {
+        memory_space->frame_count++; // Asegurar que haya un marco para el resto
+    }
     
     // Crear bitmap de marcos
     memory_space->frame_bitmap = calloc(memory_space->frame_count, sizeof(bool));
@@ -66,12 +69,8 @@ bool read_memory_byte(real_memory_space_t* memory_space, uint32_t physical_addre
         return false;
     }
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
     *value = memory_ptr[physical_address];
-    
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     
     return true;
 }
@@ -87,12 +86,8 @@ bool write_memory_byte(real_memory_space_t* memory_space, uint32_t physical_addr
         return false;
     }
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
     memory_ptr[physical_address] = value;
-    
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     
     return true;
 }
@@ -110,12 +105,8 @@ bool read_memory_page(real_memory_space_t* memory_space, uint32_t frame_number, 
     
     uint32_t start_address = get_frame_start_address(frame_number, memory_space->page_size);
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
     memcpy(buffer, memory_ptr + start_address, memory_space->page_size);
-    
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     
     return true;
 }
@@ -133,12 +124,8 @@ bool write_memory_page(real_memory_space_t* memory_space, uint32_t frame_number,
     
     uint32_t start_address = get_frame_start_address(frame_number, memory_space->page_size);
     
-    pthread_mutex_lock(&memory_space->memory_mutex);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
     memcpy(memory_ptr + start_address, data, memory_space->page_size);
-    
-    pthread_mutex_unlock(&memory_space->memory_mutex);
     
     return true;
 }
@@ -154,4 +141,56 @@ uint32_t get_frame_from_address(uint32_t physical_address, uint32_t page_size) {
 bool is_valid_physical_address(real_memory_space_t* memory_space, uint32_t physical_address) {
     if (memory_space == NULL) return false;
     return physical_address < memory_space->total_size;
+}
+
+
+
+
+// Funciones de gestión de marcos centralizadas
+bool is_frame_allocated(real_memory_space_t* memory_space, uint32_t frame_number) {
+    if (memory_space == NULL) return false;
+    return (frame_number < memory_space->frame_count) ? memory_space->frame_bitmap[frame_number] : false;
+}
+
+void allocate_frame(real_memory_space_t* memory_space, uint32_t frame_number) {
+    if (memory_space == NULL) return;
+    if (frame_number < memory_space->frame_count) {
+        memory_space->frame_bitmap[frame_number] = true;
+    }
+}
+
+void free_frame(real_memory_space_t* memory_space, uint32_t frame_number) {
+    if (memory_space == NULL) return;
+    if (frame_number < memory_space->frame_count) {
+        memory_space->frame_bitmap[frame_number] = false;
+    }
+}
+
+uint32_t find_free_frame(real_memory_space_t* memory_space) {
+    if (memory_space == NULL) return UINT32_MAX;
+    
+    uint32_t free_frame = UINT32_MAX;
+    
+    for (uint32_t i = 0; i < memory_space->frame_count; i++) {
+        if (!memory_space->frame_bitmap[i]) {
+            free_frame = i;
+            break;
+        }
+    }
+    
+    return free_frame;
+}
+
+uint32_t get_available_frames_count(real_memory_space_t* memory_space) {
+    if (memory_space == NULL) return 0;
+    
+    uint32_t available_count = 0;
+    
+    for (uint32_t i = 0; i < memory_space->frame_count; i++) {
+        if (!memory_space->frame_bitmap[i]) {
+            available_count++;
+        }
+    }
+    
+    return available_count;
 }
