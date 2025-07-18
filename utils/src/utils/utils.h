@@ -74,7 +74,6 @@ typedef enum
     DESALOJO=52,
     INIT_PROC_MEM=53,
     MMU_ADDRESS_TRANSLATION = 54
-    // Add other operation codes here as needed
 } op_code_t;
 
 typedef struct

@@ -20,6 +20,7 @@ void handle_instruction_request(int socket_connection, t_log* logger);
 void handle_read_memory(int socket_connection, t_log* logger);
 void handle_write_memory(int socket_connection, t_log* logger);
 void handle_mmu_translation(int socket_conexion, t_log* logger);
+void handle_init_proc_mem(int socket_connection, t_log* logger);
 
 // Funciones auxiliares para enviar respuestas
 void send_memory_parameters(int socket_connection, memory_module_t* memory_module, t_log* logger);

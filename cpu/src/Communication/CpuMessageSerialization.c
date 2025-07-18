@@ -215,7 +215,6 @@ int deserialize_mem_instruction(t_cycle_process *process_context)
         free(paquete);
         return EXIT_FAILURE;
     }
-
     // Validar tamaño stream, si es 0 no recibirlo
     if (paquete->buffer->stream_size == 0) {
         log_debug(process_context->logger, "Instrucción sin datos (stream_size = 0)");
