@@ -21,7 +21,7 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
               process_to_check->pid, process_to_check->size);
 
     // Solicitar espacio en memoria
-    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket());
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket(), ASK_FOR_SPACE);
 
     if (deserialize_recv_ask_for_space(get_mem_socket()))
     {
@@ -77,7 +77,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
     log_debug(logger, "LTS: PMCP (NEW) - Verificando proceso PID: %d con tamaño %i",
               process_to_check->pid, process_to_check->size);
 
-    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket(),ASK_FOR_SPACE);
 
     if (deserialize_recv_ask_for_space(get_mem_socket()))
     {
@@ -155,28 +155,33 @@ static bool process_new_queue(const char *algoritmo_ingreso, t_log *logger)
 
 static bool try_admit_process_fifo_from_susp_ready(t_log *logger)
 {
+    printf("[DEBUG] LTS: FIFO (SUSP_READY) - Verificando cola SUSP_READY\n");
     t_pcb *process_to_check = peek_from_susp_ready_queue();
     if (process_to_check == NULL)
     {
         return false;
     }
 
-    log_debug(logger, "LTS: FIFO (SUSP_READY) - Verificando proceso PID: %d con tamaño %i",
+    log_info(logger, "LTS: FIFO (SUSP_READY) - Verificando proceso PID: %d con tamaño %i",
               process_to_check->pid, process_to_check->size);
 
     // Solicitar espacio en memoria
-    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket());
-
+    printf("socket a memoria",get_mem_socket());
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket(),DES_SUSP_PROCESS);
+    printf("[DEBUG] LTS: FIFO (SUSP_READY) - Enviando solicitud de espacio en memoria para PID: %d\n", process_to_check->pid);
+    
     if (deserialize_recv_ask_for_space(get_mem_socket()))
     {
-        set_global_memory_space(true);
+        set_global_memory_space_susp(true);
     }
     else
     {
-        set_global_memory_space(false);
+        set_global_memory_space_susp(false);
     }
 
-    bool memory_available = get_global_memory_space();
+    bool memory_available = get_global_memory_space_susp();
+
+    printf("[DEBUG] LTS: FIFO (SUSP_READY) - Espacio en memoria disponible: %s\n", memory_available ? "Sí" : "No");
 
     if (memory_available)
     {
@@ -212,18 +217,18 @@ static bool try_admit_process_pmcp_from_susp_ready(t_log *logger)
     log_debug(logger, "LTS: PMCP (SUSP_READY) - Verificando proceso PID: %d con tamaño %i",
               process_to_check->pid, process_to_check->size);
 
-    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket());
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket(),DES_SUSP_PROCESS);
 
     if (deserialize_recv_ask_for_space(get_mem_socket()))
     {
-        set_global_memory_space(true);
+        set_global_memory_space_susp(true);
     }
     else
     {
-        set_global_memory_space(false);
+        set_global_memory_space_susp(false);
     }
 
-    bool memory_available = get_global_memory_space();
+    bool memory_available = get_global_memory_space_susp();
 
     if (memory_available)
     {
@@ -336,7 +341,7 @@ void *long_term_scheduler_loop(void *void_args)
         if (admitted_process)
         {
             log_debug(logger, "LTS: Proceso admitido. Re-activando LTS para posible admisión adicional.");
-            // trigger_lts_post();
+            trigger_lts_post();
         }
     }
 

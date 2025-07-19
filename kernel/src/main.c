@@ -7,6 +7,7 @@
 #include "Include/Communication/KernelConnections.h"
 #include "Include/Communication/KernelCommunicationProtocol.h"
 #include "Include/Communication/KernelMessagSerialization.h"
+#include "Include/Communication/KernelSignalHandler.h"
 #include "Include/kernel_structure.h"
 #include "utils/utils.h"
 #include "Include/start_kernel.h"
@@ -109,6 +110,39 @@ static void _cleanup_resources(int socket_mem, t_kernel_config *config, t_log *l
 {
     log_debug(logger, "Iniciando limpieza de recursos...");
 
+    // Señalizar a todos los hilos que deben terminar
+    kernel_main_loop_running = false;
+
+    // Despertar a todos los planificadores que puedan estar esperando en semáforos
+    sem_post(&sem_lts_start_signal);
+    trigger_lts_post();
+    trigger_sts_post();
+
+    // Dar tiempo para que los hilos procesen la señal de finalización
+    usleep(100000); // 100ms
+
+    // Esperar a que terminen los hilos planificadores si fueron creados
+    if (lts_thread_id != 0)
+    {
+        log_debug(logger, "Esperando finalización del hilo LTS...");
+        pthread_join(lts_thread_id, NULL);
+        log_debug(logger, "Hilo LTS terminado");
+    }
+
+    if (sts_thread_id != 0)
+    {
+        log_debug(logger, "Esperando finalización del hilo STS...");
+        pthread_join(sts_thread_id, NULL);
+        log_debug(logger, "Hilo STS terminado");
+    }
+
+    if (mts_thread_id != 0)
+    {
+        log_debug(logger, "Esperando finalización del hilo MTS...");
+        pthread_join(mts_thread_id, NULL);
+        log_debug(logger, "Hilo MTS terminado");
+    }
+
     // Cerrar socket de memoria
     if (socket_mem != -1)
     {
@@ -122,6 +156,11 @@ static void _cleanup_resources(int socket_mem, t_kernel_config *config, t_log *l
         destruir_configuracion_kernel(config);
         log_debug(logger, "Configuración del Kernel liberada");
     }
+
+    // Liberar recursos del sistema de planificadores si fueron inicializados
+    destroy_state_queues_and_mutexes(logger);
+    sem_destroy(&sem_lts_start_signal);
+    sem_destroy(&global_sem_lts_trigger);
 
     // Cerrar logger
     if (logger)

@@ -130,7 +130,7 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
     log_info(logger, "MTS: Suspendiendo proceso PID: %d (BLOCKED -> SUSP_BLOCKED)", pid);
 
     // Comunicar con memoria para mover el proceso a SWAP
-    serialize_pid(SUSPEND_PROCESS, pid, get_mem_socket());
+    serialize_pid2(SUSPEND_PROCESS, pid, get_mem_socket());
     
 
     // Esperar respuesta de memoria
@@ -155,11 +155,13 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
     // Desactivar el timer de suspensión
     process->suspension_timer_active = 0;
 
-    log_debug(logger, "MTS: Proceso PID: %d suspendido exitosamente", pid);
+    log_info(logger, "MTS: Proceso PID: %d suspendido exitosamente", pid);
 
     // Liberar memoria - activar LTS para posible admisión de procesos
-    post_sem_memory_free();
     trigger_lts_post();
+    post_sem_memory_free();
+    post_sem_memory_space();
+    
 
     return true;
 }
@@ -181,10 +183,25 @@ static void process_blocked_queue_for_timers(t_log *logger, t_kernel_config *con
 
     uint32_t suspension_time = atoi(config->TIEMPO_SUSPENSION);
 
-    // Necesitamos recorrer toda la cola BLOCKED para verificar procesos sin timer
-    // Como no tenemos una función para iterar, usaremos peek para ver si hay procesos
+    // Obtener una copia segura del proceso para evitar use-after-free
     t_pcb *process = peek_from_blocked_queue();
-    if (process && !process->suspension_timer_active)
+
+    // Verificar que el proceso aún existe y es válido antes de acceder a sus campos
+    if (!process)
+    {
+        log_debug(logger, "MTS: No hay procesos válidos en la cola BLOCKED");
+        return;
+    }
+
+    // Verificar que el proceso sigue en estado BLOCKED antes de procesar
+    if (process->state != BLOCKED)
+    {
+        log_debug(logger, "MTS: Proceso ya no está en BLOCKED, omitiendo");
+        return;
+    }
+
+    // Solo procesar si no tiene timer activo
+    if (!process->suspension_timer_active)
     {
         log_debug(logger, "MTS: Iniciando timer para proceso PID: %d", process->pid);
         start_suspension_timer(process->pid, suspension_time, logger, kernel_running_flag);
@@ -207,7 +224,7 @@ void mts_notify_process_blocked(uint32_t pid)
         return;
     }
 
-        // Activar el MTS para procesar este proceso
+    // Activar el MTS para procesar este proceso
     sem_post(&sem_mts_trigger);
 }
 

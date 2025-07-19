@@ -196,6 +196,8 @@ void post_free_cpus(void);
 t_pcb *pop_smallest_cpu_time_from_ready_queue();
 void remove_process_by_pid(uint32_t pid, t_log *logger);
 void add_to_pcb_list(t_pcb *pcb);
+void set_global_memory_space_susp(bool space_available);
+bool get_global_memory_space_susp();
 
 /**@}*/
 

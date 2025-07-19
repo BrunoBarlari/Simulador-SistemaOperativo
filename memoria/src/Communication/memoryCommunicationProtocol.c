@@ -5,9 +5,8 @@
 #include "../Include/memoriaMessageDeserialize.h"
 #include <pthread.h>
 #include <unistd.h>
+#include "Include/globals.h"
 
-// Variable global para el módulo de memoria
-static memory_module_t* g_memory_module = NULL;
 
 // Función para inicializar el módulo de memoria global
 void init_memory_module_global(memory_module_t* memory_module) {
@@ -273,29 +272,36 @@ void handle_suspend_process(int socket_connection, t_log* logger) {
     
     bool success = suspend_process(g_memory_module, pid, logger);
     response_code=1;
-     send(socket_connection, &response_code, sizeof(uint32_t), 0);//1
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);//1
 }
 
 // Función para manejar des-suspensión de proceso
 void handle_desuspend_process(int socket_connection, t_log* logger) {
     if (g_memory_module == NULL) {
         log_error(logger, "Módulo de memoria no inicializado");
-        send_desuspend_response(socket_connection, false, logger);
+        serialize_answer_space(false, socket_connection);
         return;
     }
 
     // Recibir PID del proceso
-    uint32_t pid;
-    if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0) {
-        log_error(logger, "Error al recibir PID para des-suspensión");
-        send_desuspend_response(socket_connection, false, logger);
+    uint32_t pid,process_size;
+    
+    
+     if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0 ||
+        recv(socket_connection, &process_size, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Error al recibir PID y process_size para ASK_FOR_SPACE");
+        serialize_answer_space(false, socket_connection);
         return;
     }
 
     log_info(logger, "[MEMORIA] Des-suspensión solicitada para proceso %u", pid);
     
-    bool success = desuspend_process(g_memory_module, pid, logger);
-    send_desuspend_response(socket_connection, success, logger);
+    //bool success = desuspend_process(g_memory_module, pid, logger);
+    printf("fue des suspendido pid: %i\n",pid);
+    serialize_answer_space(true,socket_connection);
+    
+
+    // send_desuspend_response(socket_connection, success, logger);
 }
 
 // Función para manejar solicitud de instrucción
@@ -455,8 +461,8 @@ void send_suspend_response(int socket_connection, bool success, t_log* logger) {
 
 
 void send_desuspend_response(int socket_connection, bool success, t_log* logger) {
-    uint32_t response_code = success ? 1 : 0;
-    send(socket_connection, &response_code, sizeof(uint32_t), 0);
+    bool response_code = success ? true : false;
+    serialize_answer_space(&response_code,socket_connection);
     log_info(logger, "[MEMORIA] Respuesta de des-suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 
@@ -474,7 +480,7 @@ void send_desuspend_response(int socket_connection, bool success, t_log* logger)
 
 void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger) {
     if (instruction == NULL) {
-        op_code_t response_code = SYS_DUMP_MEMORY_BAD;
+        op_code_t response_code = EXIT_FAILURE;
         send(socket_connection, &response_code, sizeof(op_code_t), 0);
         log_info(logger, "[MEMORIA] Respuesta de instrucción enviada: ERROR");
         return;

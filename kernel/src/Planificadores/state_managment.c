@@ -33,6 +33,7 @@ static sem_t process_ended;
 
 // Variable global para controlar el espacio de memoria disponible
 static bool global_memory_space_available;
+static bool global_memory_space_available_susp;
 static sem_t sem_memory_space; // Semáforo para controlar el espacio de memoria disponible
 static sem_t sem_memory_free;  // Semáforo para controlar la liberación de memoria
 
@@ -1200,9 +1201,19 @@ void set_global_memory_space(bool space_available)
     global_memory_space_available = space_available;
 }
 
+void set_global_memory_space_susp(bool space_available)
+{
+    global_memory_space_available_susp = space_available;
+}
+
 bool get_global_memory_space()
 {
     return global_memory_space_available;
+}
+
+bool get_global_memory_space_susp()
+{
+    return global_memory_space_available_susp;
 }
 
 // ================================================================================

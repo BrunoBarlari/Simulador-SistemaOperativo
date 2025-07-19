@@ -12,9 +12,10 @@
 #include "Include/memory_structure.h"
 #include "Include/Communication/memoryConnections.h"
 #include "Include/Communication/memoryCommunicationProtocol.h"
+#include "Include/globals.h"
 
 // Variables globales
-static memory_module_t* g_memory_module = NULL;
+memory_module_t* g_memory_module = NULL;
 static t_log* g_logger = NULL;
 static int g_server_socket = -1;
 static bool g_server_running = true;
