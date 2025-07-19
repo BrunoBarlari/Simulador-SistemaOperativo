@@ -18,7 +18,7 @@ void * inst_write(int direccion,char* datos, t_cycle_process *process_context)
     uint32_t tamanio = strlen(datos);
 
     // Buscar en caché
-    void* contenido_pagina = cache_leer(process_context->PID, nro_pagina);
+    void* contenido_pagina = cache_read(process_context->PID, nro_pagina);
 
     if (contenido_pagina != NULL) {
         // HIT de caché
@@ -26,7 +26,7 @@ void * inst_write(int direccion,char* datos, t_cycle_process *process_context)
 
         // Escribo los datos directamente en la caché
         memcpy(contenido_pagina + desplazamiento, datos, tamanio);
-        cache_marcar_modificada(process_context->PID, nro_pagina);
+        cache_mark_modified(process_context->PID, nro_pagina);
         log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
         return NULL;
 
@@ -48,19 +48,19 @@ void * inst_write(int direccion,char* datos, t_cycle_process *process_context)
         }
 
         // 4. Enviar pedido de lectura de página completa a memoria
-        if (!serialize_read_page_from_mem(process_context, inicio_pagina_virtual, buffer_pagina)) {
+        if (!serialize_read_page_from_mem(process_context, inicio_pagina_virtual, mem_params->page_size)) {
             log_error(process_context->logger, "PID: %d - Error al leer página completa desde Memoria", process_context->PID);
             free(buffer_pagina);
             return NULL;
         }
  
         // 5. Cargar en caché
-        cache_cargar(process_context->PID, nro_pagina, buffer_pagina, false);
+        cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false);
         log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
 
         // 6. Escribir en caché
         memcpy(buffer_pagina + desplazamiento, datos, tamanio);
-        cache_marcar_modificada(process_context->PID, nro_pagina);
+        cache_mark_modified(process_context->PID, nro_pagina);
 
         free(buffer_pagina); // la caché internamente hace malloc
 
