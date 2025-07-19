@@ -107,11 +107,13 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   clock_gettime(CLOCK_REALTIME, &actual);
 
   process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
-
+  printf("la concha de tu hermana");
   calculate_next_burst(process);
 
+  printf("El proceso %d está solicitando IO: %s por %d ms\n", process->pid, io_nombre, time);
   if (is_io_device_connected(io_nombre))
   {
+    printf("El dispositivo IO: %s está conectado\n", io_nombre);
     transition_state(process, BLOCKED, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_blocked_queue(process);
@@ -119,9 +121,8 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
     if (io_has_process_executing(io_nombre))
     {
-     
+      printf("El dispositivo IO: %s tiene un proceso en ejecución\n", io_nombre);
       add_pcb_to_io_wait_queue(io_nombre, process, time);
-     
     }
 
     else
@@ -131,7 +132,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
       if (socket != -1)
       {
         change_process_executing_by_socket(io_nombre, socket, process);
-        
+
         serialize_io_time(time, process->pid, IO_MODULE, socket);
       }
       else
@@ -142,9 +143,12 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   }
   else
   {
+    printf("El dispositivo IO: %s no está conectado, el proceso %d no puede continuar\n", io_nombre, process->pid);
     transition_state(process, EXIT, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_exit_queue(process, logger);
+    trigger_sts_post();
+    post_free_cpus();
   }
 
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
@@ -161,12 +165,12 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 
   if (io_has_waiting_processes(io->nombre))
   {
-   
+
     int socket = get_socket_by_io(io->nombre);
     process_io_t *next_process = get_first_process_from_io(io->nombre);
     if (socket_conexion != -1)
     {
-     
+
       change_process_executing_by_socket(io->nombre, socket_conexion, next_process->pcb);
       remove_first_process_from_io(io->nombre);
 
@@ -175,8 +179,6 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   }
   else
   {
-   
-   
   }
 
   if (process->state == BLOCKED)
@@ -198,7 +200,6 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   }
   else
   {
-   
   }
 
   trigger_sts_post();
@@ -311,7 +312,7 @@ int handle_io_disconnection(int socket_conexion, t_log *logger)
     char *io_nombre = malloc(strlen(nombre_original) + 1); // +1 para el '\0'
     strcpy(io_nombre, nombre_original);
     printf("EL DISPOSITIVO: %s SE DESCONECTÓ", io_nombre);
-    remove_process_and_io(socket_conexion,logger);
+    remove_process_and_io(socket_conexion, logger);
     printf("EL DISPOSITIVO: %s SE FUE ELIMINADO DE LA LISTA", io_nombre);
     free(io_nombre);
   }
