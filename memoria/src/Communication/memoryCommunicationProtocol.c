@@ -70,7 +70,7 @@ void memory_process_connections(void *args)
             handle_process_exit(socket_conexion, logger);
             break;
 
-        case SUSP_PROCESS:
+        case SUSPEND_PROCESS:
             log_info(logger, "[DEBUG] Procesando SUSP_PROCESS");
             handle_suspend_process(socket_conexion, logger);
             break;
@@ -245,24 +245,35 @@ void handle_process_exit(int socket_connection, t_log* logger) {
 
 // Función para manejar suspensión de proceso
 void handle_suspend_process(int socket_connection, t_log* logger) {
+    uint32_t response_code = 1; // 1 para éxito, 0 para error
     if (g_memory_module == NULL) {
         log_error(logger, "Módulo de memoria no inicializado");
-        send_suspend_response(socket_connection, false, logger);
+        response_code=0;
+        send(socket_connection, &response_code, sizeof(uint32_t), 0); // 0
         return;
     }
-
-    // Recibir PID del proceso
     uint32_t pid;
-    if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0) {
+
+    uint32_t stream_size;
+    recv(socket_connection, &stream_size, sizeof(uint32_t), 0);
+ 
+    recv(socket_connection,&pid, sizeof(uint32_t),0);
+    // Recibir PID del proceso
+    
+    
+    log_info(logger, "me llegó el pid: %i",pid);
+    if (pid < 0) {
         log_error(logger, "Error al recibir PID para suspensión");
-        send_suspend_response(socket_connection, false, logger);
+        response_code=0;
+        send(socket_connection, &response_code, sizeof(uint32_t), 0); //0
         return;
     }
 
-    log_info(logger, "[MEMORIA] Suspensión solicitada para proceso %u", pid);
+    log_info(logger, "[MEMORIA] Suspensión solicitada para proceso %i", pid);
     
     bool success = suspend_process(g_memory_module, pid, logger);
-    send_suspend_response(socket_connection, success, logger);
+    response_code=1;
+     send(socket_connection, &response_code, sizeof(uint32_t), 0);//1
 }
 
 // Función para manejar des-suspensión de proceso

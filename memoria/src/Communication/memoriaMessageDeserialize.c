@@ -122,6 +122,8 @@ int serialize_memory_parameters(int socket_connection, memory_module_t* memory_m
     
 }
 
+
+
 // int serialize_instruction(int socket_connection, Instruction* inst, op_code_t op_code, t_log* logger) {
 //     if (!inst) return EXIT_FAILURE;
 

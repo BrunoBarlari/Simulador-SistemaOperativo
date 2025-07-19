@@ -12,4 +12,5 @@ int serialize_instruction(int socket_connection, Instruction* inst, op_code_t op
 void serialize_answer_space(bool answer, int socket_connection);
 t_mmu_request* deserialize_mmu_request(int socket, t_log* logger);
 
+
 #endif /* MEMORIA_MESSAGE_DESERIALIZATION_H_ */ 

@@ -127,10 +127,11 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
         return false;
     }
 
-    log_debug(logger, "MTS: Suspendiendo proceso PID: %d (BLOCKED -> SUSP_BLOCKED)", pid);
+    log_info(logger, "MTS: Suspendiendo proceso PID: %d (BLOCKED -> SUSP_BLOCKED)", pid);
 
     // Comunicar con memoria para mover el proceso a SWAP
-    serialize_pid(SUSP_PROCESS, pid, get_mem_socket());
+    serialize_pid(SUSPEND_PROCESS, pid, get_mem_socket());
+    
 
     // Esperar respuesta de memoria
     uint32_t response;
@@ -140,7 +141,7 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
         return false;
     }
 
-    if (response != 1)
+    if (response == 0)
     { // Asumiendo que 1 = éxito
         log_error(logger, "MTS: Memoria falló al suspender proceso PID: %d", pid);
         return false;
@@ -225,7 +226,7 @@ void *suspension_timer_thread(void *args)
     log_debug(logger, "MTS: Timer iniciado para proceso PID: %d (%d ms)", pid, suspension_time_ms);
 
     // Esperar el tiempo de suspensión
-    usleep(suspension_time_ms * 1000); // usleep toma microsegundos
+    usleep(suspension_time_ms); // usleep toma microsegundos
 
     // Verificar si el kernel sigue ejecutándose
     if (!(*kernel_running_flag))

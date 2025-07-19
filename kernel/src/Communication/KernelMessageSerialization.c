@@ -198,7 +198,7 @@ void *serialize_pid(op_code_t op_code, uint32_t pid, int socket_conexion)
     if (!buffer)
         return NULL;
 
-    buffer->stream_size = sizeof(op_code_t) + sizeof(uint32_t); // op_code + pid
+    buffer->stream_size = sizeof(uint32_t); // Solo el PID
     buffer->offset = 0;
     buffer->stream = malloc(buffer->stream_size);
     if (!buffer->stream)
@@ -208,11 +208,8 @@ void *serialize_pid(op_code_t op_code, uint32_t pid, int socket_conexion)
     }
 
     uint32_t offset = 0;
-    memcpy(buffer->stream + offset, &op_code, sizeof(op_code_t));
-    offset += sizeof(op_code_t);
     memcpy(buffer->stream + offset, &pid, sizeof(uint32_t));
 
-    // Empaquetar el buffer en un paquete
     t_message *paquete = malloc(sizeof(t_message));
     if (!paquete)
     {
@@ -221,9 +218,10 @@ void *serialize_pid(op_code_t op_code, uint32_t pid, int socket_conexion)
         return NULL;
     }
 
+    paquete->op_code = op_code;
     paquete->buffer = buffer;
 
-    void *to_send = malloc(buffer->stream_size + sizeof(uint32_t));
+    void *to_send = malloc(sizeof(op_code_t) + sizeof(uint32_t) + buffer->stream_size);
     if (!to_send)
     {
         free(buffer->stream);
@@ -233,11 +231,15 @@ void *serialize_pid(op_code_t op_code, uint32_t pid, int socket_conexion)
     }
 
     offset = 0;
-    memcpy(to_send + offset, &(paquete->buffer->stream_size), sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-    memcpy(to_send + offset, paquete->buffer->stream, buffer->stream_size);
+    memcpy(to_send + offset, &(paquete->op_code), sizeof(op_code_t));
+    offset += sizeof(op_code_t);
 
-    if (send(socket_conexion, to_send, buffer->stream_size + sizeof(uint32_t), 0) == -1)
+    memcpy(to_send + offset, &(buffer->stream_size), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    memcpy(to_send + offset, buffer->stream, buffer->stream_size);
+
+    if (send(socket_conexion, to_send, sizeof(op_code_t) + sizeof(uint32_t) + buffer->stream_size, 0) == -1)
     {
         free(to_send);
         free(buffer->stream);
@@ -251,7 +253,7 @@ void *serialize_pid(op_code_t op_code, uint32_t pid, int socket_conexion)
     free(buffer);
     free(paquete);
 
-    return 0;
+    return (void *)1;
 }
 
 // deserializa mensaje que recibe nombre del pseucodifico y tamaño del proceso (el tamanio del nombre,el char* nombre,y un int tamanio proceso)char *deserialize_send_IoName(int socket_conection)
