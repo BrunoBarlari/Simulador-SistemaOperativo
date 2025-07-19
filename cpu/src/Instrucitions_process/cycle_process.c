@@ -11,31 +11,63 @@ void * inst_noop(t_cycle_process *process_context)
 
 void * inst_write(int direccion,char* datos, t_cycle_process *process_context)
 {
-    log_info(process_context->logger, "## PID: %d - Ejecutando: WRITE - %d %s", process_context->PID, direccion, datos);
+     log_info(process_context->logger, "## PID: %d - Ejecutando: WRITE - %d %s", process_context->PID, direccion, datos);
     // Hago la traduccion de la direccion 
-    uint32_t address = address_traductor(direccion, process_context);
-    log_debug(process_context->logger, "## PID: %d - Dirección traducida: %d", process_context->PID, address);
-    // Envio write a memoria
-    if(serialize_write_to_mem(process_context, address, strlen(datos), datos) == EXIT_FAILURE) {
-        log_error(process_context->logger, "Error al enviar WRITE a memoria");
+    uint32_t nro_pagina = calcular_nro_pagina(direccion);
+    uint32_t desplazamiento = calcular_desplazamiento(direccion);
+    uint32_t tamanio = strlen(datos);
+
+    // Buscar en caché
+    void* contenido_pagina = cache_leer(process_context->PID, nro_pagina);
+
+    if (contenido_pagina != NULL) {
+        // HIT de caché
+        log_info(process_context->logger, "PID: %d - Cache Hit - Página: %u", process_context->PID, nro_pagina);
+
+        // Escribo los datos directamente en la caché
+        memcpy(contenido_pagina + desplazamiento, datos, tamanio);
+        cache_marcar_modificada(process_context->PID, nro_pagina);
+        log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
         return NULL;
-    }
-    //Esperar señal de ok
-    char * respuesta = malloc(2);
-    if (recv(process_context->socket_memoria, respuesta, 2, 0) == -1) {
-        log_error(process_context->logger, "Error al recibir respuesta de memoria");
-        free(respuesta);
+
+    } else {
+        //MISS de caché
+        log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
+
+        // 1. Obtener marco físico con MMU
+        uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
+
+        // 2. Obtener inicio de página (alineado)
+        uint32_t inicio_pagina_virtual = direccion_fisica - desplazamiento;
+
+        // 3. Reservar buffer y pedir página completa
+        void* buffer_pagina = malloc(mem_params->page_size);
+        if (!buffer_pagina) {
+            log_error(process_context->logger, "PID: %d - Error al alocar memoria para leer página", process_context->PID);
+            return NULL;
+        }
+
+        // 4. Enviar pedido de lectura de página completa a memoria
+        if (!serialize_read_page_from_mem(process_context, inicio_pagina_virtual, buffer_pagina)) {
+            log_error(process_context->logger, "PID: %d - Error al leer página completa desde Memoria", process_context->PID);
+            free(buffer_pagina);
+            return NULL;
+        }
+ 
+        // 5. Cargar en caché
+        cache_cargar(process_context->PID, nro_pagina, buffer_pagina, false);
+        log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
+
+        // 6. Escribir en caché
+        memcpy(buffer_pagina + desplazamiento, datos, tamanio);
+        cache_marcar_modificada(process_context->PID, nro_pagina);
+
+        free(buffer_pagina); // la caché internamente hace malloc
+
+        log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
         return NULL;
+
     }
-    if(strncmp(respuesta, "OK", 2) != 0) {
-        log_error(process_context->logger, "Respuesta de memoria no es OK: %s", respuesta);
-        free(respuesta);
-        return NULL;
-    }
-    log_debug(process_context->logger, "Respuesta de memoria OK");
-    log_debug(process_context->logger, "## PID: %d - WRITE ejecutado correctamente", process_context->PID);
-    free(respuesta);
-    return NULL;
 }
 
 void * inst_read(int direccion,int tamaño ,t_cycle_process *process_context)

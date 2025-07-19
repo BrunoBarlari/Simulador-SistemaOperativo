@@ -5,6 +5,8 @@
 #include "Include/Communication/CpuMessageSerialization.h"
 #include "Include/cpu_main.h"
 #include "Include/Instrucitions_process/mmu_module.h"
+#include "Include/Instrucitions_process/mmu_module.h"
+#include "Include/Instrucitions_process/cache_module.h"
 
 void * inst_noop(t_cycle_process *process_context);
 void * inst_write(int direccion,char* datos, t_cycle_process *process_context);

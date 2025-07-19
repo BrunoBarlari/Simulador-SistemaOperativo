@@ -499,6 +499,71 @@ int serialize_mmu_request(uint32_t* entradas, uint32_t niveles, t_cycle_process*
     return (int)marco;
 }
 
+int serialize_read_page_from_mem(t_cycle_process *process_context, uint32_t page_number, uint32_t page_size)
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete)
+        return EXIT_FAILURE;
+
+    paquete->op_code = READ;
+    paquete->buffer = malloc(sizeof(t_buffer_V2));
+    if (!paquete->buffer)
+    {
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Serializar PID, page_number y page_size
+    paquete->buffer->stream_size = sizeof(uint32_t) * 3;
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream)
+    {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    memcpy(paquete->buffer->stream, &(process_context->PID), sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + sizeof(uint32_t), &page_number, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t), &page_size, sizeof(uint32_t));
+
+    // Enviar op_code
+    if (send(process_context->socket_memoria, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+    
+    // Enviar tamaño del stream
+    if (send(process_context->socket_memoria, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+    
+    // Enviar stream
+    if (send(process_context->socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    log_debug(process_context->logger, "Instrucción READ enviada: PID=%d, page_number=%d, page_size=%d", 
+              process_context->PID, page_number, page_size);
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return EXIT_SUCCESS;
+}
+
 int serialize_io_instruction(t_cycle_process *process_context, char *device, uint32_t time)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));

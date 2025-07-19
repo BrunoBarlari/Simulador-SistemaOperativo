@@ -361,18 +361,18 @@ void handle_write_memory(int socket_connection, t_log* logger) {
     }
 
     // Recibir PID, dirección virtual, tamaño y datos
-    uint32_t *pid = NULL, *virtual_address = NULL, *size = NULL;
-    char *value = NULL;
+    uint32_t *pid, virtual_address, size;
+    uint8_t *value;
     if (deserialize_write(socket_connection, &pid, &virtual_address, &size, &value, logger) == EXIT_FAILURE) {
         log_error(logger, "Error al recibir datos para escritura de memoria");
         send_write_response(socket_connection, false, logger);
         return;
     }
 
-    log_info(logger, "## PID: %u - Escritura - Tamaño: %u", *pid, *size);
-
-    bool success = write_memory(g_memory_module, *pid, *virtual_address, *value, logger);
-
+    log_info(logger, "## PID: %u - Escritura - Tamaño: %u", pid, size);
+    
+    bool success = write_memory(g_memory_module, pid, virtual_address, value, logger);
+    
     send_write_response(socket_connection, success, logger);
 }
 

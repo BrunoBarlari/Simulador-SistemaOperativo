@@ -40,10 +40,10 @@ uint32_t obtener_marco_memoria(uint32_t nro_pagina, t_cycle_process* process_con
     return marco;
 }
 
-uint32_t address_traductor(uint32_t direccion_logica, t_cycle_process* process_context) {
-    uint32_t nro_pagina = calcular_nro_pagina(direccion_logica);
-    uint32_t desplazamiento = calcular_desplazamiento(direccion_logica);
+uint32_t address_traductor(uint32_t nro_pagina, uint32_t desplazamiento, t_cycle_process* process_context) {
+    
     uint32_t marco;
+
 
     if(tlb_enabled()){
         marco = tlb_buscar(process_context->PID, nro_pagina, process_context->logger);

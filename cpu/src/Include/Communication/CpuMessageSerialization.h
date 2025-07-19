@@ -20,6 +20,8 @@ int serialize_init_proc(int socket_memoria, char *path, int size, t_log *logger)
 
 int serialize_io_instruction(t_cycle_process *process_context, char *device, uint32_t time);
 
+int serialize_read_page_from_mem(t_cycle_process *process_context, uint32_t page_number, uint32_t page_size);
+
 int send_dump_memory(t_cycle_process *process_context);
 
 int send_exit(t_cycle_process *process_context);
