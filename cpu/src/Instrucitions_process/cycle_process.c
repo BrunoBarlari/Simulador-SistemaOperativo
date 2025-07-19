@@ -12,6 +12,29 @@ void * inst_noop(t_cycle_process *process_context)
 void * inst_write(int direccion,char* datos, t_cycle_process *process_context)
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: WRITE - %d %s", process_context->PID, direccion, datos);
+    // Hago la traduccion de la direccion 
+    uint32_t address = address_traductor(direccion, process_context);
+    log_debug(process_context->logger, "## PID: %d - Dirección traducida: %d", process_context->PID, address);
+    // Envio write a memoria
+    if(serialize_write_to_mem(process_context, address, strlen(datos), datos) == EXIT_FAILURE) {
+        log_error(process_context->logger, "Error al enviar WRITE a memoria");
+        return NULL;
+    }
+    //Esperar señal de ok
+    char * respuesta = malloc(2);
+    if (recv(process_context->socket_memoria, respuesta, 2, 0) == -1) {
+        log_error(process_context->logger, "Error al recibir respuesta de memoria");
+        free(respuesta);
+        return NULL;
+    }
+    if(strncmp(respuesta, "OK", 2) != 0) {
+        log_error(process_context->logger, "Respuesta de memoria no es OK: %s", respuesta);
+        free(respuesta);
+        return NULL;
+    }
+    log_debug(process_context->logger, "Respuesta de memoria OK");
+    log_debug(process_context->logger, "## PID: %d - WRITE ejecutado correctamente", process_context->PID);
+    free(respuesta);
     return NULL;
 }
 

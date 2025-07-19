@@ -361,21 +361,18 @@ void handle_write_memory(int socket_connection, t_log* logger) {
     }
 
     // Recibir PID, dirección virtual, tamaño y datos
-    uint32_t pid, virtual_address, size;
-    uint8_t value;
-    if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0 ||
-        recv(socket_connection, &virtual_address, sizeof(uint32_t), 0) <= 0 ||
-        recv(socket_connection, &size, sizeof(uint32_t), 0) <= 0 ||
-        recv(socket_connection, &value, sizeof(uint8_t), 0) <= 0) {
+    uint32_t *pid = NULL, *virtual_address = NULL, *size = NULL;
+    char *value = NULL;
+    if (deserialize_write(socket_connection, &pid, &virtual_address, &size, &value, logger) == EXIT_FAILURE) {
         log_error(logger, "Error al recibir datos para escritura de memoria");
         send_write_response(socket_connection, false, logger);
         return;
     }
 
-    log_info(logger, "## PID: %u - Escritura - Tamaño: %u", pid, size);
-    
-    bool success = write_memory(g_memory_module, pid, virtual_address, value, logger);
-    
+    log_info(logger, "## PID: %u - Escritura - Tamaño: %u", *pid, *size);
+
+    bool success = write_memory(g_memory_module, *pid, *virtual_address, *value, logger);
+
     send_write_response(socket_connection, success, logger);
 }
 
@@ -398,7 +395,7 @@ void handle_mmu_translation(int socket_connection, t_log* logger) {
         return;
     }
 
-    t_mmu_request* request = deserialize_mmu_request(socket_connection, logger);
+    t_mmu_request* request = deserialize_mmu_request(socket_connection, logger, g_memory_module);
     if (!request) {
         log_error(logger, "Error al deserializar request de MMU");
         uint32_t marco_invalido = UINT32_MAX;
@@ -411,6 +408,8 @@ void handle_mmu_translation(int socket_connection, t_log* logger) {
     free(request->entries);
     free(request);
 }
+
+
 
 // Funciones auxiliares para enviar respuestas
 
@@ -441,18 +440,6 @@ void send_desuspend_response(int socket_connection, bool success, t_log* logger)
     log_info(logger, "[MEMORIA] Respuesta de des-suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 
-// void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger) {
-//     if (instruction == NULL) {
-//         op_code_t response_code = SYS_DUMP_MEMORY_BAD;
-//         send(socket_connection, &response_code, sizeof(op_code_t), 0);
-//         log_info(logger, "[MEMORIA] Respuesta de instrucción enviada: ERROR");
-//         return;
-//     }
-//     // Enviar instrucción
-//     send(socket_connection, instruction, sizeof(Instruction), 0);
-//     log_info(logger, "[MEMORIA] Instrucción enviada: %s", instruction->operation);
-// }
-
 void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger) {
     if (instruction == NULL) {
         op_code_t response_code = SYS_DUMP_MEMORY_BAD;
@@ -482,7 +469,6 @@ void send_instruction_response(int socket_connection, Instruction* instruction, 
         log_error(logger, "[MEMORIA] Fallo al enviar instrucción");
     }
 }
-
 
 void send_read_response(int socket_connection, uint8_t value, bool success, t_log* logger) {
     op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
@@ -535,17 +521,7 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
             return;
         }
 
-        entrada = &tabla_actual->entries[entrada_idx];
-
-        if (!entrada->present) {
-            log_error(logger, "Entrada %u del nivel %u no está presente", entrada_idx, i);
-            uint32_t marco_invalido = UINT32_MAX;
-            send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
-            return;
-        }
-
         if (i < request->levels - 1) {
-            // Validamos existencia de subtabla antes de acceder
             if (tabla_actual->subtables == NULL || tabla_actual->subtables[entrada_idx] == NULL) {
                 log_error(logger, "Subtabla faltante en nivel %u, entrada %u", i, entrada_idx);
                 uint32_t marco_invalido = UINT32_MAX;
@@ -553,10 +529,131 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
                 return;
             }
             tabla_actual = tabla_actual->subtables[entrada_idx];
+        } else {
+            entrada = &tabla_actual->entries[entrada_idx];
         }
     }
 
+    if (!entrada) {
+        log_error(logger, "Entrada final no encontrada");
+        uint32_t marco_invalido = UINT32_MAX;
+        send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+        return;
+    }
+
+    if (!entrada->present) {
+        log_info(logger, "PID %u - Página no presente. Intentando traer desde SWAP...", request->pid);
+
+        uint32_t swap_offset = entrada->frame_number; // Se guardó en swap_out
+        uint32_t page_size = g_memory_module->real_memory->page_size;
+
+        uint32_t marco = find_free_frame(g_memory_module->real_memory);
+        if (marco == UINT32_MAX) {
+            log_error(logger, "No hay marcos libres para traer página desde SWAP");
+            uint32_t marco_invalido = UINT32_MAX;
+            send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+            return;
+        }
+
+        void* buffer = malloc(page_size);
+        if (!buffer) {
+            log_error(logger, "Fallo al reservar buffer para SWAP");
+            free_frame(g_memory_module->real_memory, marco);
+            uint32_t marco_invalido = UINT32_MAX;
+            send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+            return;
+        }
+
+        bool ok = read_page_from_swap(
+            g_memory_module->swap_memory,
+            request->pid,
+            swap_offset,
+            buffer,
+            page_size,
+            atoi(g_memory_module->config->RETARDO_SWAP),
+            logger
+        );
+
+        if (!ok) {
+            log_error(logger, "Fallo lectura de página desde SWAP para PID %u - Offset %u", request->pid, swap_offset);
+            free(buffer);
+            free_frame(g_memory_module->real_memory, marco);
+            uint32_t marco_invalido = UINT32_MAX;
+            send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+            return;
+        }
+
+        ok = write_memory_page(g_memory_module->real_memory, marco, buffer, logger);
+        free(buffer);
+
+        if (!ok) {
+            log_error(logger, "Fallo escritura de página desde SWAP a marco %u", marco);
+            free_frame(g_memory_module->real_memory, marco);
+            uint32_t marco_invalido = UINT32_MAX;
+            send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+            return;
+        }
+
+        entrada->frame_number = marco;
+        entrada->present = true;
+        entrada->dirty = false;
+
+        log_info(logger, "Página cargada desde SWAP al marco %u (PID %u)", marco, request->pid);
+    }
+
     uint32_t marco = entrada->frame_number;
-    log_info(logger, "Traducción completa - PID: %u - Marco: %u", request->pid, marco);
+
+    // Calcular número de página para log
+    uint32_t numero_pagina = 0;
+    for (uint32_t i = 0; i < request->levels; i++) {
+        numero_pagina *= atoi(g_memory_module->config->ENTRADAS_POR_TABLA);
+        numero_pagina += request->entries[i];
+    }
+
+    log_debug(logger, "PID: %u - OBTENER MARCO - Página: %u - Marco: %u", request->pid, numero_pagina, marco);
+    log_debug(logger, "PID: %u - *** MARCO (send_mmu) ***: %u", request->pid, marco);
     send(socket_connection, &marco, sizeof(uint32_t), 0);
 }
+
+
+
+// void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* logger) {
+//     process_page_tables_t* tablas = find_process_tables(g_memory_module, request->pid);
+//     if (!tablas) {
+//         log_error(logger, "PID %d no encontrado en tablas", request->pid);
+//         uint32_t marco_invalido = UINT32_MAX;
+//         send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+//         return;
+//     }
+//     page_table_t* tabla_actual = tablas->root_table;
+//     page_table_entry_t* entrada = NULL;
+//     for (uint32_t i = 0; i < request->levels; i++) {
+//         uint32_t entrada_idx = request->entries[i];
+//         if (entrada_idx >= tabla_actual->entry_count) {
+//             log_error(logger, "Entrada %u inválida en nivel %u", entrada_idx, i);
+//             uint32_t marco_invalido = UINT32_MAX;
+//             send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+//             return;
+//         }
+//         entrada = &tabla_actual->entries[entrada_idx];
+//         if (!entrada->present) {
+//             log_error(logger, "Entrada %u del nivel %u no está presente", entrada_idx, i);
+//             uint32_t marco_invalido = UINT32_MAX;
+//             send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+//             return;
+//         }
+//         if (i < request->levels - 1) {
+//             if (tabla_actual->subtables == NULL || tabla_actual->subtables[entrada_idx] == NULL) {
+//                 log_error(logger, "Subtabla faltante en nivel %u, entrada %u", i, entrada_idx);
+//                 uint32_t marco_invalido = UINT32_MAX;
+//                 send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
+//                 return;
+//             }
+//             tabla_actual = tabla_actual->subtables[entrada_idx];
+//         }
+//     }
+//     uint32_t marco = entrada->frame_number;
+//     log_debug(logger, "PID: %u - *** MARCO (send_mmu) ***: %u", marco);
+//     log_info(logger, "Traducción completa - PID: %u - Marco: %u", request->pid, marco);
+//     send(socket_connection, &marco, sizeof(uint32_t), 0);
+// }

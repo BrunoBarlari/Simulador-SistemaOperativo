@@ -115,6 +115,75 @@ int deserialize_mem_params(t_cycle_process *process_context)
     return EXIT_SUCCESS;
 }
 
+// Serializacion intruccion write
+
+int serialize_write_to_mem(t_cycle_process *process_context, uint32_t write_address, uint32_t write_data_size, char *write_data)
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete)
+        return EXIT_FAILURE;
+
+    paquete->op_code = WRITE;
+    paquete->buffer = malloc(sizeof(t_buffer_V2));
+    if (!paquete->buffer)
+    {
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Serializar PID, write_address y write_data_size
+    paquete->buffer->stream_size = sizeof(uint32_t) * 3 + write_data_size;
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream)
+    {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+    //Serializar PID, write_address y write_data_size
+
+    memcpy(paquete->buffer->stream, &process_context->PID, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + sizeof(uint32_t), &write_address, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + 2 * sizeof(uint32_t), &write_data_size, sizeof(uint32_t));
+    memcpy(paquete->buffer->stream + 3 * sizeof(uint32_t), write_data, write_data_size);
+
+    // Enviar op_code
+    if (send(process_context->socket_memoria, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+    
+    // Enviar tamaño del stream
+    if (send(process_context->socket_memoria, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+    
+    // Enviar stream
+    if (send(process_context->socket_memoria, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    log_debug(process_context->logger, "Instrucción WRITE enviada: PID=%d, write_address=%d, write_data_size=%d", 
+              process_context->PID, write_address, write_data_size);
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return EXIT_SUCCESS;
+}
+
 
 int serialize_send_inst_request(t_cycle_process *process_context)
 {
@@ -380,6 +449,56 @@ int serialize_init_proc(int socket_dispach, char *path, int size, t_log *logger)
     return EXIT_SUCCESS;
 }
 
+int serialize_mmu_request(uint32_t* entradas, uint32_t niveles, t_cycle_process* process_context) {
+    // Serializa y envía el request MMU, espera y recibe el marco
+    uint32_t size = sizeof(uint32_t) + sizeof(uint32_t) * niveles; // PID + entries
+    void* buffer = malloc(size);
+    if (!buffer) {
+        log_error(process_context->logger, "Fallo al reservar memoria para MMU request");
+        return -1;
+    }
+
+    uint32_t offset = 0;
+    memcpy(buffer + offset, &process_context->PID, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(buffer + offset, entradas, sizeof(uint32_t) * niveles);
+
+    op_code_t op = MMU_ADDRESS_TRANSLATION;
+
+    // Enviar op_code
+    if (send(process_context->socket_memoria, &op, sizeof(op_code_t), 0) <= 0) {
+        log_error(process_context->logger, "Fallo al enviar op_code a Memoria");
+        free(buffer);
+        return -1;
+    }
+
+    // Enviar tamaño del stream
+    if (send(process_context->socket_memoria, &size, sizeof(uint32_t), 0) <= 0) {
+        log_error(process_context->logger, "Fallo al enviar tamaño del mensaje a Memoria");
+        free(buffer);
+        return -1;
+    }
+
+    // Enviar payload serializado
+    if (send(process_context->socket_memoria, buffer, size, 0) <= 0) {
+        log_error(process_context->logger, "Fallo al enviar payload a Memoria");
+        free(buffer);
+        return -1;
+    }
+
+    free(buffer);
+
+    // Recibir respuesta (marco)
+    uint32_t marco;
+    int bytes = recv(process_context->socket_memoria, &marco, sizeof(uint32_t), MSG_WAITALL);
+    if (bytes <= 0) {
+        log_error(process_context->logger, "Fallo al recibir marco desde Memoria");
+        return -1;
+    }
+
+    return (int)marco;
+}
+
 int serialize_io_instruction(t_cycle_process *process_context, char *device, uint32_t time)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
@@ -490,23 +609,6 @@ int send_exit(t_cycle_process *process_context)
     }
     log_debug(process_context->logger, "EXIT_INSTRUCTION enviado al kernel");
     return EXIT_SUCCESS;
-}
-
-void serialize_mmu_request(t_mmu_request* req, void** buffer, uint32_t* size) {
-    *size = sizeof(uint32_t) * (2 + req->levels); // pid + levels + entries
-    *buffer = malloc(*size);
-
-    uint32_t offset = 0;
-    memcpy(*buffer + offset, &req->pid, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-
-    memcpy(*buffer + offset, &req->levels, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-
-    for (uint32_t i = 0; i < req->levels; i++) {
-        memcpy(*buffer + offset, &req->entries[i], sizeof(uint32_t));
-        offset += sizeof(uint32_t);
-    }
 }
 
 int send_process_to_kernel(t_cycle_process *process_context) {
