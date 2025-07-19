@@ -56,6 +56,10 @@ static dump_callback_data_t* g_dump_callback_data = NULL;
 // Variable global para el PID a buscar en los predicados
 static uint32_t g_search_pid = 0;
 
+// Variables globales para traverse_page_tables
+uint32_t g_traverse_levels = 0;
+uint32_t g_traverse_entries_per_table = 0;
+
 // Predicados para eliminación segura por PID
 static bool _tables_pid_match(void* element) {
     process_page_tables_t* tables = (process_page_tables_t*)element;
@@ -300,47 +304,24 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     return true;
 }
 
-void suspend_page_callback(page_table_entry_t* entry) {
+void suspend_page_callback(page_table_entry_t* entry, uint32_t page_number) {
     if (g_suspend_callback_data == NULL) return;
-    
     if (entry->present) {
-        // Leer página de memoria y escribir en SWAP
         void* page_data = malloc(g_suspend_callback_data->page_size);
         if (page_data == NULL) {
             log_error(g_suspend_callback_data->logger, "Error al alocar memoria para página del proceso %u", g_suspend_callback_data->pid);
             return;
         }
-        
         if (read_memory_page(g_suspend_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_suspend_callback_data->logger)) {
             int swap_delay = atoi(g_suspend_callback_data->memory_module->config->RETARDO_SWAP);
-            // Calcular número de página virtual
-            // Se asume que el callback tiene acceso a la página virtual actual (por diseño de traverse_page_tables)
-            // Si no, habría que modificar traverse_page_tables para pasar el número de página virtual
-            uint32_t page_size = g_suspend_callback_data->page_size;
-            uint32_t page_number = 0;
-            if (entry->present) {
-                // Buscar el número de página virtual correspondiente a esta entrada
-                // traverse_page_tables debe proveerlo, pero si no, no es posible obtenerlo aquí directamente
-                // Por ahora, asumimos que traverse_page_tables puede ser modificado para pasar el número de página virtual
-            }
-            // Por compatibilidad, usamos el frame_number como antes si no se puede obtener el número de página virtual
-            // CORRECTO: Debe ser page_number
-            // INCORRECTO: entry->frame_number
-            // Aquí, como workaround, calculamos el número de página virtual a partir del entry y la tabla
-            // Pero en la implementación real, traverse_page_tables debe proveer el número de página virtual
-            // Por ahora, llamamos a write_page_to_swap con page_number = entry->frame_number (esto debe corregirse en traverse_page_tables)
-            if (write_page_to_swap(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number, page_data, g_suspend_callback_data->page_size, swap_delay, g_suspend_callback_data->logger)) {
-                // Guardar el offset real en el archivo SWAP
-                swap_entry_t* swap_entry = find_swap_entry(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number);
+            if (write_page_to_swap(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, page_number, page_data, g_suspend_callback_data->page_size, swap_delay, g_suspend_callback_data->logger)) {
+                swap_entry_t* swap_entry = find_swap_entry(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, page_number);
                 if (swap_entry != NULL) {
                     entry->swap_offset = swap_entry->offset;
                 }
-                // Marcar página como no presente y liberar marco
                 entry->present = false;
                 free_frame(g_suspend_callback_data->memory_module->real_memory, entry->frame_number);
                 g_suspend_callback_data->pages_suspended++;
-                // Actualizar métrica amount_swaped
-                // Buscar la métrica del proceso
                 ProcessMetrics* metrics = NULL;
                 for (int i = 0; i < list_size(g_suspend_callback_data->memory_module->process_metrics); i++) {
                     ProcessMetrics* m = list_get(g_suspend_callback_data->memory_module->process_metrics, i);
@@ -354,7 +335,6 @@ void suspend_page_callback(page_table_entry_t* entry) {
                 }
             }
         }
-        
         free(page_data);
     }
 }
@@ -373,7 +353,9 @@ bool suspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger
     
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
     
-    // Usar traverse_page_tables para recorrer todas las páginas del proceso
+    g_traverse_levels = process_tables->levels;
+    g_traverse_entries_per_table = process_tables->entries_per_table;
+    
     suspend_callback_data_t callback_data = {
         .memory_module = memory_module,
         .pid = pid,
@@ -396,18 +378,14 @@ bool suspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger
     return true;
 }
 
-void desuspend_page_callback(page_table_entry_t* entry) {
+void desuspend_page_callback(page_table_entry_t* entry, uint32_t page_number) {
     if (g_desuspend_callback_data == NULL) return;
-    
     if (!entry->present) {
-        // Buscar marco libre
         uint32_t frame = find_free_frame(g_desuspend_callback_data->memory_module->real_memory);
         if (frame == UINT32_MAX) {
             log_error(g_desuspend_callback_data->logger, "No hay marcos libres para restaurar proceso %u", g_desuspend_callback_data->pid);
             return;
         }
-        
-        // Leer página desde SWAP
         void* page_data = malloc(g_desuspend_callback_data->page_size);
         if (page_data == NULL) {
             log_error(g_desuspend_callback_data->logger, "Error al alocar memoria para restaurar página del proceso %u", g_desuspend_callback_data->pid);
@@ -415,22 +393,12 @@ void desuspend_page_callback(page_table_entry_t* entry) {
             return;
         }
         int swap_delay = atoi(g_desuspend_callback_data->memory_module->config->RETARDO_SWAP);
-        // Calcular número de página virtual (ver comentario en suspend_page_callback)
-        uint32_t page_size = g_desuspend_callback_data->page_size;
-        uint32_t page_number = 0;
-        if (!entry->present) {
-            // traverse_page_tables debería proveer el número de página virtual
-        }
-        // Por compatibilidad, usamos entry->frame_number como antes si no se puede obtener el número de página virtual
-        if (read_page_from_swap(g_desuspend_callback_data->memory_module->swap_memory, g_desuspend_callback_data->pid, entry->frame_number, page_data, g_desuspend_callback_data->page_size, swap_delay, g_desuspend_callback_data->logger)) {
+        if (read_page_from_swap(g_desuspend_callback_data->memory_module->swap_memory, g_desuspend_callback_data->pid, page_number, page_data, g_desuspend_callback_data->page_size, swap_delay, g_desuspend_callback_data->logger)) {
             if (write_memory_page(g_desuspend_callback_data->memory_module->real_memory, frame, page_data, g_desuspend_callback_data->logger)) {
-                // Actualizar entrada de tabla de páginas
                 entry->frame_number = frame;
                 entry->present = true;
                 entry->dirty = false;
                 g_desuspend_callback_data->pages_restored++;
-                // Actualizar métrica amount_principal_memory_used
-                // Buscar la métrica del proceso
                 ProcessMetrics* metrics = NULL;
                 for (int i = 0; i < list_size(g_desuspend_callback_data->memory_module->process_metrics); i++) {
                     ProcessMetrics* m = list_get(g_desuspend_callback_data->memory_module->process_metrics, i);
@@ -444,7 +412,6 @@ void desuspend_page_callback(page_table_entry_t* entry) {
                 }
             }
         }
-        
         free(page_data);
     }
 }
@@ -463,7 +430,9 @@ bool desuspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logg
     
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
     
-    // Usar traverse_page_tables para recorrer todas las páginas del proceso
+    g_traverse_levels = process_tables->levels;
+    g_traverse_entries_per_table = process_tables->entries_per_table;
+    
     desuspend_callback_data_t callback_data = {
         .memory_module = memory_module,
         .pid = pid,
@@ -486,9 +455,8 @@ bool desuspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logg
     return true;
 }
 
-void finish_page_callback(page_table_entry_t* entry) {
+void finish_page_callback(page_table_entry_t* entry, uint32_t page_number) {
     if (g_finish_callback_data == NULL) return;
-    
     if (entry->present) {
         free_frame(g_finish_callback_data->memory_module->real_memory, entry->frame_number);
         g_finish_callback_data->frames_freed++;
@@ -507,6 +475,9 @@ bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger)
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
+    
+    g_traverse_levels = process_tables->levels;
+    g_traverse_entries_per_table = process_tables->entries_per_table;
     
     // Liberar marcos de memoria usando traverse_page_tables
     finish_callback_data_t callback_data = {
@@ -625,16 +596,13 @@ bool read_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_
 
 bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, uint8_t value, t_log* logger) {
     if (memory_module == NULL) return false;
-    
     pthread_mutex_lock(&memory_module->memory_mutex);
-    
     process_page_tables_t* process_tables = find_process_tables(memory_module, pid);
     if (process_tables == NULL) {
         log_error(logger, "Proceso %u no encontrado para escritura de memoria", pid);
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
-    
     int delay = atoi(memory_module->config->RETARDO_MEMORIA);
     uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, delay, logger);
     if (physical_address == 0) {
@@ -642,10 +610,9 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
-    
     usleep(delay * 1000);
+    log_info(logger, "WRITE: PID=%u, virtual_address=%u, physical_address=%u, value=0x%02X", pid, virtual_address, physical_address, value);
     bool success = write_memory_byte(memory_module->real_memory, physical_address, value, logger);
-    
     // Marcar página como dirty
     if (success) {
         page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger);
@@ -667,7 +634,6 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
             update_metric(metrics, "written", 1);
         }
     }
-    
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return success;
 }
@@ -731,17 +697,15 @@ bool write_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uin
     return success;
 }
 
-void dump_page_callback(page_table_entry_t* entry) {
+void dump_page_callback(page_table_entry_t* entry, uint32_t page_number) {
     if (g_dump_callback_data == NULL) return;
-    
     if (entry->present) {
-        // Leer página de memoria y escribir en archivo de dump
+        // Leer página de memoria real y escribir en archivo de dump
         void* page_data = malloc(g_dump_callback_data->page_size);
         if (page_data == NULL) {
             log_error(g_dump_callback_data->logger, "Error al alocar memoria para dump de página del proceso %u", g_dump_callback_data->pid);
             return;
         }
-        
         if (read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_dump_callback_data->logger)) {
             fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
             g_dump_callback_data->total_size += g_dump_callback_data->page_size;
@@ -761,6 +725,9 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
+    
+    g_traverse_levels = process_tables->levels;
+    g_traverse_entries_per_table = process_tables->entries_per_table;
     
     // Crear nombre de archivo con timestamp
     time_t now = time(NULL);

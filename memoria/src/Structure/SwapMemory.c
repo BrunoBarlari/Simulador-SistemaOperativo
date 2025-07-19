@@ -101,6 +101,15 @@ bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_
         return false;
     }
     
+    // Log de contenido de la página (hexadecimal, primeros 32 bytes)
+    char hexbuf[128] = {0};
+    int max_bytes = page_size < 32 ? page_size : 32;
+    const unsigned char* pdata = (const unsigned char*)page_data;
+    for (int i = 0; i < max_bytes; i++) {
+        sprintf(hexbuf + i*3, "%02X ", pdata[i]);
+    }
+    log_info(logger, "Contenido de página a swap (PID=%u, Page=%u): %s...", pid, page_number, hexbuf);
+    
     // Buscar si ya existe una entrada para esta página
     swap_entry_t* existing_entry = find_swap_entry(swap_memory, pid, page_number);
     

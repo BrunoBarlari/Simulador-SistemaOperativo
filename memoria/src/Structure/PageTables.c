@@ -248,23 +248,35 @@ page_table_entry_t* get_page_table_entry(process_page_tables_t* tables, uint32_t
     return &current_table->entries[final_index];
 }
 
-// Función auxiliar para recorrer recursivamente las tablas de páginas
-void traverse_page_tables(page_table_t* table, void (*callback_function)(page_table_entry_t*)) {
+// Nueva firma recursiva interna
+static void traverse_page_tables_internal(page_table_t* table, void (*callback_function)(page_table_entry_t*, uint32_t), uint32_t page_base, uint32_t levels, uint32_t entries_per_table, uint32_t current_level) {
     if (table == NULL || callback_function == NULL) return;
-    
     if (table->is_leaf) {
-        // Tabla de nivel más bajo - recorrer entradas
         for (uint32_t i = 0; i < table->entry_count; i++) {
             if (table->entries[i].present) {
-                callback_function(&table->entries[i]);
+                uint32_t page_number = page_base + i;
+                callback_function(&table->entries[i], page_number);
             }
         }
     } else {
-        // Tabla de nivel intermedio - recorrer subtables recursivamente
+        uint32_t next_level = current_level + 1;
+        uint32_t subtable_size = 1;
+        for (uint32_t l = next_level; l < levels; l++) subtable_size *= entries_per_table;
         for (uint32_t i = 0; i < table->entry_count; i++) {
             if (table->subtables[i] != NULL) {
-                traverse_page_tables(table->subtables[i], callback_function);
+                traverse_page_tables_internal(table->subtables[i], callback_function, page_base + i * subtable_size, levels, entries_per_table, next_level);
             }
         }
     }
+}
+
+// Nueva API pública
+void traverse_page_tables(page_table_t* table, void (*callback_function)(page_table_entry_t*, uint32_t page_number)) {
+    if (table == NULL || callback_function == NULL) return;
+    // Para obtener levels y entries_per_table, asumimos que la tabla raíz tiene esos datos
+    // (en la práctica, estos deberían pasarse como argumentos o estar en una estructura mayor)
+    // Aquí asumimos 2 niveles y 256 entradas por tabla como ejemplo, pero lo correcto es parametrizarlo
+    extern uint32_t g_traverse_levels;
+    extern uint32_t g_traverse_entries_per_table;
+    traverse_page_tables_internal(table, callback_function, 0, g_traverse_levels, g_traverse_entries_per_table, 0);
 }

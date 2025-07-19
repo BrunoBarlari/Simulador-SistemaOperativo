@@ -116,17 +116,21 @@ bool write_memory_page(real_memory_space_t* memory_space, uint32_t frame_number,
         log_error(logger, "Parámetros inválidos para escritura de página");
         return false;
     }
-    
     if (frame_number >= memory_space->frame_count) {
         log_error(logger, "Número de marco inválido: %u >= %u", frame_number, memory_space->frame_count);
         return false;
     }
-    
     uint32_t start_address = get_frame_start_address(frame_number, memory_space->page_size);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
+    // Log de contenido a escribir (hexadecimal, primeros 32 bytes)
+    char hexbuf[128] = {0};
+    int max_bytes = memory_space->page_size < 32 ? memory_space->page_size : 32;
+    const unsigned char* pdata = (const unsigned char*)data;
+    for (int i = 0; i < max_bytes; i++) {
+        sprintf(hexbuf + i*3, "%02X ", pdata[i]);
+    }
+    log_info(logger, "Escribiendo en marco %u: %s...", frame_number, hexbuf);
     memcpy(memory_ptr + start_address, data, memory_space->page_size);
-    
     return true;
 }
 

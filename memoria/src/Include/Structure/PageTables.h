@@ -47,7 +47,7 @@ bool set_page_table_entry(process_page_tables_t* tables, uint32_t virtual_addres
 page_table_entry_t* get_page_table_entry(process_page_tables_t* tables, uint32_t virtual_address, t_log* logger);
 
 // Función para recorrer recursivamente las tablas de páginas
-void traverse_page_tables(page_table_t* table, void (*callback_function)(page_table_entry_t*));
+void traverse_page_tables(page_table_t* table, void (*callback_function)(page_table_entry_t*, uint32_t page_number));
 
 // Funciones auxiliares
 void init_frame_bitmap(uint32_t frame_count);

@@ -60,12 +60,12 @@ void memory_process_connections(void *args)
             handle_ask_for_space(socket_conexion, logger);
             break;
 
-        case SYS_DUMP_MEMORY:
-            log_info(logger, "[DEBUG] Procesando SYS_DUMP_MEMORY");
+        case DUMP_MEMORY:
+            log_info(logger, "[DEBUG] Procesando DUMP_MEMORY");
             handle_memory_dump(socket_conexion, logger);
             break;
 
-        case SYS_EXIT:
+        case EXIT_INSTRUCTION:
             log_info(logger, "[DEBUG] Procesando SYS_EXIT");
             handle_process_exit(socket_conexion, logger);
             break;
@@ -362,20 +362,25 @@ void handle_write_memory(int socket_connection, t_log* logger) {
 
     // Recibir PID, dirección virtual, tamaño y datos
     uint32_t pid, virtual_address, size;
-    uint8_t value;
     if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0 ||
         recv(socket_connection, &virtual_address, sizeof(uint32_t), 0) <= 0 ||
-        recv(socket_connection, &size, sizeof(uint32_t), 0) <= 0 ||
-        recv(socket_connection, &value, sizeof(uint8_t), 0) <= 0) {
+        recv(socket_connection, &size, sizeof(uint32_t), 0) <= 0) {
         log_error(logger, "Error al recibir datos para escritura de memoria");
         send_write_response(socket_connection, false, logger);
         return;
     }
 
-    log_info(logger, "## PID: %u - Escritura - Tamaño: %u", pid, size);
-    
-    bool success = write_memory(g_memory_module, pid, virtual_address, value, logger);
-    
+    char* buffer = malloc(size);
+    if (recv(socket_connection, buffer, size, 0) <= 0) {
+        log_error(logger, "Error al recibir buffer de datos para escritura de memoria");
+        free(buffer);
+        send_write_response(socket_connection, false, logger);
+        return;
+    }
+
+    log_info(logger, "## PID: %u - Escritura - Tamaño: %u - VirtualAddress: %u - Buffer: '%.*s'", pid, size, virtual_address, size, buffer);
+    bool success = write_memory_page_virtual(g_memory_module, pid, virtual_address, buffer, logger);
+    free(buffer);
     send_write_response(socket_connection, success, logger);
 }
 
@@ -415,13 +420,13 @@ void handle_mmu_translation(int socket_connection, t_log* logger) {
 // Funciones auxiliares para enviar respuestas
 
 void send_dump_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? SYS_DUMP_MEMORY_OK : SYS_DUMP_MEMORY_BAD;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+    uint32_t response_code = success ? 1 : 0;
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de memory dump enviada: %s", success ? "OK" : "ERROR");
 }
 
 void send_exit_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = MEMORY_ENDED_PROCESS;
+    uint32_t response_code = 1;
     send(socket_connection, &response_code, sizeof(op_code_t), 0);
     
     uint32_t success_uint = success ? 1 : 0;
@@ -430,14 +435,17 @@ void send_exit_response(int socket_connection, bool success, t_log* logger) {
 }
 
 void send_suspend_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+
+    uint32_t response_code = success ? 1 : 0;
+    log_info(logger, "[MEMORIA] Enviando respuesta de suspensión - success: %d", response_code);
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 
+
 void send_desuspend_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+    uint32_t response_code = success ? 1 : 0;
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de des-suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 
