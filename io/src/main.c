@@ -63,11 +63,19 @@ int main(int argc, char *argv[])
     while (1)
     {
         io_pre_received_t *recv = deserialize_io_time(socket_kernel); // Error
+        if (!recv)
+        {
+            log_error(logger_io, "Error al deserializar mensaje del Kernel");
+            break;
+        }
 
         log_debug(logger_io, "Inicio de IO: ## PID: %i - Inicio de IO - Tiempo:%i", recv->pid, recv->time); // Segmentation fault
-        usleep(recv->time);                                                                          // Simular el tiempo de IO
+        usleep(recv->time);                                                                                 // Simular el tiempo de IO
         log_debug(logger_io, "Finalización de IO: ## PID: %d - Fin de IO", recv->pid);
         serialize_ended(recv->pid, nombre_io, 1, socket_kernel);
+
+        // Liberar memoria del mensaje recibido
+        free_io_pre_received(recv);
     }
 
     // handle_kernel_messages(logger_io,&socket_kernel);
