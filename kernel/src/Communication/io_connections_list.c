@@ -134,6 +134,10 @@ bool is_io_device_connected(char *nombre)
         return false;
     }
 
+    if(nombre == NULL){
+        return false; // No se puede buscar un dispositivo IO con nombre NULL
+    }
+
     for (int i = 0; i < list_size(ios_connected_list); i++)
     {
         IOs_conectados_t *io_device = (IOs_conectados_t *)list_get(ios_connected_list, i);
@@ -375,7 +379,7 @@ void remove_process_and_io(int socket,t_log *logger)
             }
 
             // PASO 4: Eliminar el dispositivo IO de la lista
-            io_device->nombre=NULL;
+            io_device->nombre="VACIO";
             io_device->socket=-7;
             
             return; // Terminamos después de procesar el dispositivo encontrado

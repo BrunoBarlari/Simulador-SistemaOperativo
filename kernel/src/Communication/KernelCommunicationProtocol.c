@@ -107,11 +107,13 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   clock_gettime(CLOCK_REALTIME, &actual);
 
   process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
-
+  printf("la concha de tu hermana");
   calculate_next_burst(process);
 
+  printf("El proceso %d está solicitando IO: %s por %d ms\n", process->pid, io_nombre, time);
   if (is_io_device_connected(io_nombre))
   {
+    printf("El dispositivo IO: %s está conectado\n", io_nombre);
     transition_state(process, BLOCKED, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_blocked_queue(process);
@@ -119,7 +121,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
     if (io_has_process_executing(io_nombre))
     {
-
+      printf("El dispositivo IO: %s tiene un proceso en ejecución\n", io_nombre);
       add_pcb_to_io_wait_queue(io_nombre, process, time);
     }
 
@@ -141,9 +143,12 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   }
   else
   {
+    printf("El dispositivo IO: %s no está conectado, el proceso %d no puede continuar\n", io_nombre, process->pid);
     transition_state(process, EXIT, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_exit_queue(process, logger);
+    trigger_sts_post();
+    post_free_cpus();
   }
 
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
@@ -260,14 +265,6 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
 
   // Actualizar el PC del proceso
   process->pc = pc;
-
-  //struct timespec actual; 
-
- // clock_gettime(CLOCK_REALTIME, &actual);
-
- // process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
-
-  //calculate_next_burst(process);
 
   // Cambiar el estado del proceso a READY
   transition_state(process, READY, logger);
