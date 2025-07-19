@@ -289,7 +289,7 @@ void transition_state(t_pcb *pcb, t_process_state new_state, t_log *logger) // T
         // Cambiar el estado
         pcb->state = new_state;
         log_info(logger, "Cambio de Estado: “## (%i) Pasa del estado %s al estado %s”",
-                  pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
+                 pcb->pid, process_state_to_string(old_state), process_state_to_string(pcb->state));
 
         // Actualizar contadores de estado DESPUÉS de cambiar el estado
         update_state_metrics(pcb);
@@ -374,7 +374,7 @@ void remove_process_by_pid(uint32_t pid, t_log *logger)
 
 void add_to_new_queue(t_pcb *pcb, t_log *logger)
 {
-   
+
     pthread_mutex_lock(&mutex_new);
     queue_push(NEW_queue, pcb);
     pthread_mutex_unlock(&mutex_new);
@@ -439,7 +439,7 @@ void add_to_susp_blocked_queue(t_pcb *pcb)
 
 void add_to_exit_queue(t_pcb *pcb, t_log *logger)
 {
-   uint32_t answer;
+    uint32_t answer;
 
     pthread_mutex_lock(&mutex_exit);
     queue_push(EXIT_queue, pcb);
@@ -1220,15 +1220,15 @@ void post_cpu_preemption_completed()
 }
 
 /**
- * @brief Calcula la diferencia en milisegundos entre dos timespec
+ * @brief Calcula la diferencia en nanosegundos entre dos timespec
  *
  * Esta función calcula la diferencia de tiempo entre dos struct timespec
- * y retorna el resultado en milisegundos como uint32_t. Es utilizada para
+ * y retorna el resultado en nanosegundos como uint32_t. Es utilizada para
  * calcular el tiempo real de CPU que utilizó un proceso.
  *
  * @param start Tiempo de inicio
  * @param end Tiempo de finalización
- * @return uint32_t Diferencia en milisegundos
+ * @return uint32_t Diferencia en nanosegundos
  *
  * @note Si end es menor que start, retorna 0
  * @note Maneja correctamente el overflow de nanosegundos
@@ -1251,10 +1251,16 @@ uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end)
         diff_nsec += 1000000000L; // 1 segundo en nanosegundos
     }
 
-    // Convertir a milisegundos
-    uint32_t diff_ms = (uint32_t)(diff_sec * 1000 + diff_nsec / 1000000);
+    // Convertir a nanosegundos totales
+    uint64_t total_nsec = (uint64_t)(diff_sec * 1000000000L + diff_nsec);
 
-    return diff_ms;
+    // Verificar overflow para uint32_t y truncar si es necesario
+    if (total_nsec > UINT32_MAX)
+    {
+        return UINT32_MAX;
+    }
+
+    return (uint32_t)total_nsec;
 }
 
 // void log_sem(t_log logger){

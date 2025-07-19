@@ -119,9 +119,8 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
     if (io_has_process_executing(io_nombre))
     {
-     
+
       add_pcb_to_io_wait_queue(io_nombre, process, time);
-     
     }
 
     else
@@ -131,7 +130,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
       if (socket != -1)
       {
         change_process_executing_by_socket(io_nombre, socket, process);
-        
+
         serialize_io_time(time, process->pid, IO_MODULE, socket);
       }
       else
@@ -161,12 +160,12 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
 
   if (io_has_waiting_processes(io->nombre))
   {
-   
+
     int socket = get_socket_by_io(io->nombre);
     process_io_t *next_process = get_first_process_from_io(io->nombre);
     if (socket_conexion != -1)
     {
-     
+
       change_process_executing_by_socket(io->nombre, socket_conexion, next_process->pcb);
       remove_first_process_from_io(io->nombre);
 
@@ -175,8 +174,6 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   }
   else
   {
-   
-   
   }
 
   if (process->state == BLOCKED)
@@ -198,7 +195,6 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   }
   else
   {
-   
   }
 
   trigger_sts_post();
@@ -265,6 +261,14 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
   // Actualizar el PC del proceso
   process->pc = pc;
 
+  //struct timespec actual; 
+
+ // clock_gettime(CLOCK_REALTIME, &actual);
+
+ // process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
+
+  //calculate_next_burst(process);
+
   // Cambiar el estado del proceso a READY
   transition_state(process, READY, logger);
   remove_from_exec_queue_by_pid(pid);
@@ -311,7 +315,7 @@ int handle_io_disconnection(int socket_conexion, t_log *logger)
     char *io_nombre = malloc(strlen(nombre_original) + 1); // +1 para el '\0'
     strcpy(io_nombre, nombre_original);
     printf("EL DISPOSITIVO: %s SE DESCONECTÓ", io_nombre);
-    remove_process_and_io(socket_conexion,logger);
+    remove_process_and_io(socket_conexion, logger);
     printf("EL DISPOSITIVO: %s SE FUE ELIMINADO DE LA LISTA", io_nombre);
     free(io_nombre);
   }
