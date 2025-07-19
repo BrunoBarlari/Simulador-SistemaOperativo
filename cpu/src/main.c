@@ -27,7 +27,6 @@ int main(int argc, char *argv[])
     int socket_interrupt;
     int socket_memoria;
     int cpu_id = 2; // ID de la CPU, se puede modificar según sea necesario
-    int test_mode_kernel = 0; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
     op_code_t op_code_desalojo = DESALOJO;
 
 
@@ -144,28 +143,19 @@ int main(int argc, char *argv[])
             log_debug(process_context->logger, "Iniciando fetch...");
             // Enviar PID y PC a la memoria
             log_debug(process_context->logger, "Iniciando Decode");
-            if (test_mode_kernel != 1)
+            if (serialize_send_inst_request(process_context))
             {
-                if (serialize_send_inst_request(process_context))
-                {
-                    log_error(process_context->logger, "Error al serializar el proceso para la memoria");
-                    break;
-                }
-                process_context->PC++;
-                if (deserialize_mem_instruction(process_context) != EXIT_SUCCESS)
-                {
-                    log_error(process_context->logger, "Error al deserializar el proceso desde la memoria");
-                    process_context->conection_failed = true;
-                    break;
-                }
+                log_error(process_context->logger, "Error al serializar el proceso para la memoria");
+                break;
             }
-            else
+            process_context->PC++;
+            if (deserialize_mem_instruction(process_context) != EXIT_SUCCESS)
             {
-                process_context->PC++;
-                log_debug(process_context->logger, "Modo de prueba simular intrucciones");
-                log_debug(process_context->logger, "Iniciando Execute...");
-                inst_io("TECLADO", 5000, process_context);
+                log_error(process_context->logger, "Error al deserializar el proceso desde la memoria");
+                process_context->conection_failed = true;
+                break;
             }
+       
             // Checkear si hay interrupción
             log_debug(process_context->logger, "Iniciando CheckInterrupt...");
             sem_wait(&sem_process_interrupt_received);

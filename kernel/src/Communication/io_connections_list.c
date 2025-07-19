@@ -74,7 +74,7 @@ void remove_first_process_from_io(char *io_nombre)
             if (io_device->processes_waiting_io != NULL && !list_is_empty(io_device->processes_waiting_io))
             {
                 process_io_t *pcb = list_remove(io_device->processes_waiting_io, 0);
-                free(pcb); // Liberar el PCB si ya no se necesita
+                //free(pcb); // Liberar el PCB si ya no se necesita
             }
             return; // Se removio el primer proceso de la lista de espera del dispositivo IO
         }
@@ -132,6 +132,10 @@ bool is_io_device_connected(char *nombre)
     if (ios_connected_list == NULL || list_is_empty(ios_connected_list))
     {
         return false;
+    }
+
+    if(nombre == NULL){
+        return false; // No se puede buscar un dispositivo IO con nombre NULL
     }
 
     for (int i = 0; i < list_size(ios_connected_list); i++)
@@ -197,9 +201,7 @@ bool io_has_process_executing(char *io_nombre)
             found_any_device = true;
 
             // Si algún dispositivo IO con este nombre no tiene procesos esperando O no tiene proceso en ejecución, retornar false
-            if (io_device->processes_waiting_io == NULL ||
-                list_is_empty(io_device->processes_waiting_io) ||
-                io_device->process_in_charge == NULL)
+            if (io_device->process_in_charge == NULL)
             {
                 return false;
             }
@@ -377,7 +379,7 @@ void remove_process_and_io(int socket,t_log *logger)
             }
 
             // PASO 4: Eliminar el dispositivo IO de la lista
-            io_device->nombre=NULL;
+            io_device->nombre="VACIO";
             io_device->socket=-7;
             
             return; // Terminamos después de procesar el dispositivo encontrado

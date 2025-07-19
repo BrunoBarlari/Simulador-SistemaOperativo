@@ -121,7 +121,6 @@ static void execute_process_srt(t_log *logger)
         {
             t_pcb *process_to_preempt = cpu_to_preempt->process_in_charge;
 
-
             // Enviar PID del proceso a desalojar a través del socket de interrupción
             if (send(cpu_to_preempt->socket_interrupt, &process_to_preempt->pid, sizeof(uint32_t), 0) == -1)
             {
@@ -146,6 +145,12 @@ static void execute_process_srt(t_log *logger)
             transition_state(shortest_process, EXEC, logger);
             add_to_exec_queue(shortest_process);
             cpu_to_preempt->process_in_charge = shortest_process;
+            struct timespec actual;
+
+            clock_gettime(CLOCK_REALTIME, &actual);
+
+            shortest_process->cpu_init_time = actual;
+
             serialize_send_process(shortest_process->pid, shortest_process->pc, SEND_PROCESS, cpu_to_preempt->socket_dispatch);
 
             log_debug(logger, "STS: Interrupción enviada para desalojar proceso PID: %d", process_to_preempt->pid);

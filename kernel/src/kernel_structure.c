@@ -213,7 +213,7 @@ void print_pcb_metrics(t_pcb *pcb, t_log *logger)
         }
     }
 
-    log_debug(logger,
+    log_info(logger,
               "## (%d) - Métricas de estado: "
               "NEW (%d) (%llu ms), "
               "READY (%d) (%llu ms), "
