@@ -637,7 +637,7 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
     
     int delay = atoi(memory_module->config->RETARDO_MEMORIA);
     uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, delay, logger);
-    if (physical_address == 0) {
+    if (physical_address == -1) {
         log_error(logger, "Error al traducir dirección virtual %u para proceso %u", virtual_address, pid);
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;

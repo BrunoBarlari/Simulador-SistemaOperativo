@@ -10,6 +10,7 @@
 #include "Include/Communication/CpuMessageSerialization.h"
 #include "Include/Instrucitions_process/cycle_process.h"
 #include "Include/cpu_init.h"
+#include "Include/Instrucitions_process/tlb_module.h"
 
 
 sem_t sem_process_pid;
@@ -109,6 +110,23 @@ int main(int argc, char *argv[])
         destruir_configuracion_cpu(config);
         log_destroy(logger);
         return EXIT_FAILURE;
+    }
+
+    //Inicializo TLB
+    if(config->ENTRADAS_TLB != NULL && atoi(config->ENTRADAS_TLB) > 0) {
+        tlb_max_entries = atoi(config->ENTRADAS_TLB);
+        if (strcmp(config->REEMPLAZO_TLB, "FIFO") == 0) {
+            tlb_init(tlb_max_entries, FIFO);
+        } else if (strcmp(config->REEMPLAZO_TLB, "LRU") == 0) {
+            tlb_init(tlb_max_entries, LRU);
+        } else {
+            log_error(logger, "Algoritmo de reemplazo de TLB no válido: %s", config->REEMPLAZO_TLB);
+            destruir_configuracion_cpu(config);
+            log_destroy(logger);
+            return EXIT_FAILURE;
+        }
+    } else {
+        log_debug(logger, "TLB deshabilitada");
     }
 
     //Inicializo los parámetros de la caché
