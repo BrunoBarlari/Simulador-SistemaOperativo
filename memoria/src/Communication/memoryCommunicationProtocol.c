@@ -60,7 +60,7 @@ void memory_process_connections(void *args)
             handle_ask_for_space(socket_conexion, logger);
             break;
 
-        case SYS_DUMP_MEMORY:
+        case DUMP_MEMORY:
             log_info(logger, "[DEBUG] Procesando SYS_DUMP_MEMORY");
             handle_memory_dump(socket_conexion, logger);
             break;
@@ -421,8 +421,8 @@ void send_dump_response(int socket_connection, bool success, t_log* logger) {
 }
 
 void send_exit_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = MEMORY_ENDED_PROCESS;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+    uint32_t response_code = MEMORY_ENDED_PROCESS;
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     
     uint32_t success_uint = success ? 1 : 0;
     send(socket_connection, &success_uint, sizeof(uint32_t), 0);
@@ -430,14 +430,14 @@ void send_exit_response(int socket_connection, bool success, t_log* logger) {
 }
 
 void send_suspend_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+    uint32_t response_code = success ? 1 : 0;
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 
 void send_desuspend_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+    uint32_t response_code = success ? 1 : 0;
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de des-suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 

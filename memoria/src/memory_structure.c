@@ -226,6 +226,7 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
             pthread_mutex_unlock(&memory_module->memory_mutex);
             return false;
         }
+        allocate_frame(memory_module->real_memory, frame);
         allocated_frames[frames_allocated++] = frame;
         uint32_t virtual_address = page * page_size;
         if (!set_page_table_entry(process_tables, virtual_address, frame, true, logger)) {

@@ -88,13 +88,19 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
     transition_state(process, READY, logger);
     remove_from_blocked_queue_by_pid(pid);
     add_to_ready_queue(process);
+    trigger_sts_post();
+    post_free_cpus();
   }
   else if (process->state == SUSP_BLOCKED)
   {
     transition_state(process, SUSP_READY, logger);
     remove_from_susp_blocked_queue_by_pid(pid);
     add_to_susp_ready_queue(process);
+    trigger_sts_post();
+    post_free_cpus();
   }
+  trigger_sts_post();
+  post_free_cpus();
 }
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
@@ -190,7 +196,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     return;
   }
 
-  log_info(logger, "## (%i) finalizó IO y pasa a READY", io->pid);
+  
   t_pcb *process = find_process_by_pid(io->pid);
   change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
 
@@ -219,6 +225,16 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     transition_state(process, READY, logger);
     remove_from_blocked_queue_by_pid(io->pid);
     add_to_ready_queue(process);
+    trigger_sts_post();
+  }
+
+   if (process && process->state == SUSP_BLOCKED)
+  {
+
+    log_info(logger, "## (%i) finalizó IO y pasa a SUSP_READY", process->pid);
+    transition_state(process, SUSP_READY, logger);
+    remove_from_susp_blocked_queue_by_pid(io->pid);
+    add_to_susp_ready_queue(process);
     trigger_sts_post();
   }
 
@@ -391,7 +407,7 @@ void process_kernel_connections(void *args)
   t_conexion_args *conexion_args = (t_conexion_args *)args;
   t_log *logger = conexion_args->logger;
   int socket_conexion = conexion_args->socket_conexion;
-  t_kernel_config *config = cargar_configuracion_kernel("src/Communication/configs.config", logger);
+  t_kernel_config *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);
   ; // TODO: Obtener config de args si es necesario
 
   free(conexion_args);

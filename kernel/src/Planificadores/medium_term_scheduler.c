@@ -140,7 +140,7 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
         return false;
     }
 
-    if (response != 1)
+    if (response == 0)
     { // Asumiendo que 1 = éxito
         log_error(logger, "MTS: Memoria falló al suspender proceso PID: %d", pid);
         return false;
@@ -157,8 +157,10 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
     log_debug(logger, "MTS: Proceso PID: %d suspendido exitosamente", pid);
 
     // Liberar memoria - activar LTS para posible admisión de procesos
-    post_sem_memory_free();
+   
     trigger_lts_post();
+    post_sem_memory_space();
+    post_sem_memory_free();
 
     return true;
 }
@@ -240,7 +242,7 @@ void *suspension_timer_thread(void *args)
     log_debug(logger, "MTS: Timer iniciado para proceso PID: %d (%d ms)", pid, suspension_time_ms);
 
     // Esperar el tiempo de suspensión
-    usleep(suspension_time_ms * 1000); // usleep toma microsegundos
+    usleep(suspension_time_ms); // usleep toma microsegundos
 
     // Verificar si el kernel sigue ejecutándose
     if (!(*kernel_running_flag))
