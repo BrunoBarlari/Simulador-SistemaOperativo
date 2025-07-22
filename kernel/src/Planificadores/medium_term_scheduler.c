@@ -130,16 +130,20 @@ static bool suspend_process_to_swap(uint32_t pid, t_log *logger)
     log_debug(logger, "MTS: Suspendiendo proceso PID: %d (BLOCKED -> SUSP_BLOCKED)", pid);
 
     // Comunicar con memoria para mover el proceso a SWAP
+    memory_mutex_lock();
     serialize_pid(SUSP_PROCESS, pid, get_mem_socket());
+    memory_mutex_unlock();
 
     // Esperar respuesta de memoria
     uint32_t response;
+    memory_mutex_lock();
     if (recv(get_mem_socket(), &response, sizeof(uint32_t), 0) == 0)
     {
+        memory_mutex_unlock();
         log_error(logger, "MTS: Error al recibir respuesta de memoria para suspensión PID: %d", pid);
         return false;
     }
-
+    memory_mutex_unlock();
     if (response == 0)
     { // Asumiendo que 1 = éxito
         log_error(logger, "MTS: Memoria falló al suspender proceso PID: %d", pid);

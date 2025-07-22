@@ -51,6 +51,8 @@ pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_exit;
 pthread_mutex_t mutex_pcb_list;
 
+pthread_mutex_t memory_communication;
+
 // ================================================================================
 // FUNCIONES DE INICIALIZACIÓN Y DESTRUCCIÓN
 // ================================================================================
@@ -1143,6 +1145,14 @@ void trigger_process_ended_wait()
 void trigger_process_ended_post()
 {
     sem_post(&process_ended);
+}
+
+void memory_mutex_lock(){
+    pthread_mutex_lock(&memory_communication);
+}
+
+void memory_mutex_unlock(){
+    pthread_mutex_unlock(&memory_communication);
 }
 
 // ================================================================================

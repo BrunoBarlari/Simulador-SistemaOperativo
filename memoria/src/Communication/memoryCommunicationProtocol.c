@@ -156,7 +156,7 @@ void handle_init_proc_mem(int socket_connection, t_log* logger) {
     log_info(logger, "[MEMORIA] INIT_PROC_MEM recibido: PID=%u, path=%s, size=%u", pid, path, process_size);
 
     // Inicializar el proceso
-    bool response = init_process(g_memory_module, pid, process_size, path, logger);
+    uint32_t response = init_process(g_memory_module, pid, process_size, path, logger);
     if (response) {
         log_info(logger, "[MEMORIA] Proceso %u inicializado exitosamente (INIT_PROC_MEM)", pid);
     } else {
@@ -190,7 +190,14 @@ void handle_ask_for_space(int socket_connection, t_log* logger) {
     uint32_t page_size = atoi(g_memory_module->config->TAM_PAGINA);
     uint32_t required_frames = (process_size + page_size - 1) / page_size;
     uint32_t available_frames = get_available_frames_count(g_memory_module->real_memory);
-    bool response = (available_frames >= required_frames);
+    uint32_t response; 
+    if((available_frames >= required_frames)){
+        response=1;
+    }
+    else{
+        response=0;
+    }
+    
 
     log_info(logger, "[MEMORIA] ASK_FOR_SPACE: page_size=%u, required_frames=%u, available_frames=%u", 
              page_size, required_frames, available_frames);

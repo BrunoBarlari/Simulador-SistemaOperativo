@@ -125,30 +125,14 @@ void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int s
     return (void *)1; // Retornar algo diferente a NULL para indicar éxito
 }
 
-bool deserialize_recv_ask_for_space(int socket_conection)
+uint32_t deserialize_recv_ask_for_space(int socket_conection)
 {
-    op_code_t op_code;
 
-    // 1. Recibir el código de operación de la respuesta.
-    ssize_t bytes_recibidos = recv(socket_conection, &op_code, sizeof(op_code_t), MSG_WAITALL);
-    if (bytes_recibidos <= 0)
+    uint32_t success;
+   
+    if (recv(socket_conection, &success, sizeof(uint32_t), MSG_WAITALL) < 0)
     {
-        return false; // Error o desconexión
-    }
-
-    // 2. Verificar que la respuesta sea del tipo esperado.
-    if (op_code != ANSWER_SPACE)
-    {
-        // Loggear error de protocolo
-        return false;
-    }
-
-    bool success;
-    // 3. Recibir la respuesta booleana.
-    bytes_recibidos = recv(socket_conection, &success, sizeof(bool), MSG_WAITALL);
-    if (bytes_recibidos <= 0)
-    {
-        return false; // Error o desconexión
+        return 0; // Error o desconexión
     }
 
     return success;
