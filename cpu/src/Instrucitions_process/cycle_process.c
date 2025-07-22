@@ -9,70 +9,138 @@ void * inst_noop(t_cycle_process *process_context)
     return NULL;
 }
 
-void * inst_write(int direccion,char* datos, t_cycle_process *process_context)
+void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
 {
-     log_info(process_context->logger, "## PID: %d - Ejecutando: WRITE - %d %s", process_context->PID, direccion, datos);
-    // Hago la traduccion de la direccion 
+    log_info(process_context->logger, "## PID: %d - Ejecutando: WRITE - %d %s", process_context->PID, direccion, datos);
+
     uint32_t nro_pagina = calcular_nro_pagina(direccion);
     uint32_t desplazamiento = calcular_desplazamiento(direccion);
     uint32_t tamanio = strlen(datos);
 
-    // Buscar en caché
+    // --- Si la caché está deshabilitada: escribir directamente en memoria ---
+    if (!cache_is_enabled()) {
+        uint32_t direccion_fisica = address_traductor(nro_pagina * mem_params->page_size + desplazamiento, process_context);
+
+        if (serialize_write_to_mem(process_context, direccion_fisica, tamanio, datos) == EXIT_FAILURE) {
+            log_error(process_context->logger, "Error al enviar WRITE directo a memoria");
+            return NULL;
+        }
+
+        // Esperar OK de Memoria
+        char* respuesta = malloc(2);
+        if (recv(process_context->socket_memoria, respuesta, 2, 0) == -1 || strncmp(respuesta, "OK", 2) != 0) {
+            log_error(process_context->logger, "Error o respuesta inválida de Memoria en WRITE directo");
+            free(respuesta);
+            return NULL;
+        }
+
+        log_debug(process_context->logger, "PID: %d - WRITE directo ejecutado correctamente", process_context->PID);
+        free(respuesta);
+        return NULL;
+    }
+
+    // --- Si la caché está habilitada ---
     void* contenido_pagina = cache_read(process_context->PID, nro_pagina);
 
     if (contenido_pagina != NULL) {
         // HIT de caché
         log_info(process_context->logger, "PID: %d - Cache Hit - Página: %u", process_context->PID, nro_pagina);
-
-        // Escribo los datos directamente en la caché
         memcpy(contenido_pagina + desplazamiento, datos, tamanio);
         cache_mark_modified(process_context->PID, nro_pagina);
         log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
         return NULL;
+    }
 
-    } else {
-        //MISS de caché
-        log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
+    // MISS de caché
+    log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
+    uint32_t direccion_fisica = address_traductor(nro_pagina * mem_params->page_size + desplazamiento, process_context);
+    uint32_t inicio_pagina_virtual = direccion_fisica - desplazamiento;
 
-        // 1. Obtener marco físico con MMU
-        uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
+    void* buffer_pagina = malloc(mem_params->page_size);
+    if (!buffer_pagina) {
+        log_error(process_context->logger, "PID: %d - Error al alocar memoria para leer página", process_context->PID);
+        return NULL;
+    }
 
-        // 2. Obtener inicio de página (alineado)
+    if (!serialize_read_page_from_mem(process_context, inicio_pagina_virtual, mem_params->page_size)) {
+        log_error(process_context->logger, "PID: %d - Error al leer página completa desde Memoria", process_context->PID);
+        free(buffer_pagina);
+        return NULL;
+    }
+
+    // Cargar en caché y luego escribir sobre esa copia
+    cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false);
+    log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
+
+    void* pagina_en_cache = cache_read(process_context->PID, nro_pagina);
+    if (!pagina_en_cache) {
+        log_error(process_context->logger, "PID: %d - Error al acceder a la página recién cargada en caché", process_context->PID);
+        free(buffer_pagina);
+        return NULL;
+    }
+
+    memcpy(pagina_en_cache + desplazamiento, datos, tamanio);
+    cache_mark_modified(process_context->PID, nro_pagina);
+    log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
+
+    free(buffer_pagina);
+    return NULL;
+}
+
+
+void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
+{
+    log_info(process_context->logger, "## PID: %d - Ejecutando: READ - %d %d", process_context->PID, direccion, tamanio);
+    uint32_t nro_pagina = calcular_nro_pagina(direccion);
+    uint32_t desplazamiento = calcular_desplazamiento(direccion);
+    
+    if (cache_is_enabled()) {
+        // Si la caché está habilitada
+        void* contenido_pagina = cache_read(process_context->PID, nro_pagina);
+        
+        if (contenido_pagina != NULL) {
+            // HIT de caché
+            log_info(process_context->logger, "PID: %d - Cache Hit - Página: %u", process_context->PID, nro_pagina);
+            void* datos_leidos = malloc(tamanio);
+            memcpy(datos_leidos, contenido_pagina + desplazamiento, tamanio);
+            log_debug(process_context->logger, "PID: %d - Cache Read - Página: %u, Datos: %s", process_context->PID, nro_pagina, (char*)datos_leidos);
+            return datos_leidos;
+        }
+        // MISS de caché
+        log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);  
+        uint32_t direccion_fisica = address_traductor(nro_pagina * mem_params->page_size + desplazamiento, process_context);
         uint32_t inicio_pagina_virtual = direccion_fisica - desplazamiento;
 
-        // 3. Reservar buffer y pedir página completa
         void* buffer_pagina = malloc(mem_params->page_size);
         if (!buffer_pagina) {
             log_error(process_context->logger, "PID: %d - Error al alocar memoria para leer página", process_context->PID);
             return NULL;
         }
 
-        // 4. Enviar pedido de lectura de página completa a memoria
         if (!serialize_read_page_from_mem(process_context, inicio_pagina_virtual, mem_params->page_size)) {
             log_error(process_context->logger, "PID: %d - Error al leer página completa desde Memoria", process_context->PID);
             free(buffer_pagina);
             return NULL;
         }
- 
-        // 5. Cargar en caché
+
+        // Cargar en caché y luego escribir sobre esa copia
         cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false);
         log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
 
-        // 6. Escribir en caché
-        memcpy(buffer_pagina + desplazamiento, datos, tamanio);
+        void* pagina_en_cache = cache_read(process_context->PID, nro_pagina);
+        if (!pagina_en_cache) {
+            log_error(process_context->logger, "PID: %d - Error al acceder a la página recién cargada en caché", process_context->PID);
+            free(buffer_pagina);
+            return NULL;
+        }
+
+        memcpy(pagina_en_cache + desplazamiento, datos, tamanio);
         cache_mark_modified(process_context->PID, nro_pagina);
-
-        free(buffer_pagina); // la caché internamente hace malloc
-
         log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
+
+        free(buffer_pagina);
         return NULL;
-
     }
-}
-
-void * inst_read(int direccion,int tamaño ,t_cycle_process *process_context)
-{
-    log_info(process_context->logger, "## PID: %d - Ejecutando: READ - %d %d", process_context->PID, direccion, tamaño);
     return NULL;
 }
 
@@ -92,7 +160,7 @@ void * inst_io(char * dipositivo,int tiempo, t_cycle_process *process_context) /
     return NULL;
 }
 
-void * inst_init_proc(char* path, int tamaño, t_cycle_process *process_context) //No bloquea
+void * inst_init_proc(char* path, int tamanio, t_cycle_process *process_context) //No bloquea
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: INIT_PROC - %s %d", process_context->PID, path, tamaño);
     serialize_init_proc(process_context->socket_dispatch, path, tamaño, process_context->logger); 

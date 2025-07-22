@@ -26,7 +26,6 @@ void cache_init(int max_entries, int page_size, const char* algoritmo) {
 
 // Buscar una página en la caché
 cache_entry_t* cache_find_page(int pid, uint32_t page) {
-    if (!cache_enabled) return NULL;
     for (int i = 0; i < cache_max_entries; i++) {
         if (cache[i].content && cache[i].pid == pid && cache[i].page == page) {
             cache[i].use = true;
@@ -38,7 +37,6 @@ cache_entry_t* cache_find_page(int pid, uint32_t page) {
 
 // Cargar una página en la caché (reemplazo si es necesario)
 void cache_load_page(int pid, uint32_t page, void* content, bool modified) {
-    if (!cache_enabled) return;
     // Buscar espacio libre
     for (int i = 0; i < cache_max_entries; i++) {
         if (!cache[i].content) {
@@ -111,7 +109,6 @@ void cache_write(int pid, uint32_t pagina, void* datos) {
 
 // Al desalojar un proceso, escribir todas las páginas modificadas en memoria y limpiar la caché
 void cache_evict_process(int pid) {
-    if (!cache_enabled) return;
     for (int i = 0; i < cache_max_entries; i++) {
         if (cache[i].content && cache[i].pid == pid) {
             if (cache[i].modified) {
@@ -125,7 +122,6 @@ void cache_evict_process(int pid) {
 
 // Limpiar toda la caché
 void cache_clear() {
-    if (!cache_enabled) return;
     for (int i = 0; i < cache_max_entries; i++) {
         if (cache[i].content) {
             free(cache[i].content);
@@ -134,10 +130,16 @@ void cache_clear() {
     }
 }
 
-// --- Funciones auxiliares a implementar según tu arquitectura ---
-
 // Escribir una página en memoria principal (debe implementarse según tu protocolo)
-void cache_mem_write(int pid, uint32_t pagina, void* content) {
-    // Implementar: enviar WRITE a memoria con dirección física y datos
-    // Ejemplo: enviar_write_a_memoria(pid, pagina, content);
+int cache_mem_write(int pid, uint32_t pagina, void* content) {
+    if(send_write_to_mem(pid, pagina, content, cache_page_size) == EXIT_FAILURE) {
+        log_error("CACHE: Error al escribir en memoria: PID=%d, Página=%u", pid, pagina);
+        return EXIT_FAILURE;
+    }
+    log_info("CACHE: Página escrita en memoria: PID=%d, Página=%u", pid, pagina);
+    return EXIT_SUCCESS;
+}
+
+bool cache_is_enabled() {
+    return cache_enabled;
 }

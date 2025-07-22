@@ -690,3 +690,34 @@ int send_process_to_kernel(t_cycle_process *process_context) {
     process_context->process_returned = true;
     return EXIT_SUCCESS;
 }
+
+
+int send_write_to_mem(t_cycle_process *process_context, uint32_t write_address, uint32_t write_data_size, char *write_data)
+{
+    if (serialize_write_to_mem(process_context, write_address, write_data_size, write_data) != EXIT_SUCCESS)
+    {
+        log_error(process_context->logger, "Error al serializar WRITE a memoria");
+        return EXIT_FAILURE;
+    }
+    log_debug(process_context->logger, "WRITE serializado y enviado: PID=%d, write_address=%d, write_data_size=%d", 
+              process_context->PID, write_address, write_data_size);
+    // Esperar respuesta de memoria (op_code y stream_size)
+    op_code_t response_op_code;
+    ssize_t bytes = recv(process_context->socket_memoria, &response_op_code, sizeof(op_code_t), 0);
+    if (bytes <= 0)
+    {
+        log_error(process_context->logger, "Error al recibir respuesta de memoria o conexión cerrada");
+        return EXIT_FAILURE;
+    }
+    if (response_op_code != WRITE_OK)
+    {
+        log_error(process_context->logger, "Error: respuesta de memoria no es WRITE_OK (%d)", response_op_code);
+        return EXIT_FAILURE;
+    }
+    else
+    {
+        log_debug(process_context->logger, "Respuesta de memoria recibida: WRITE_OK");
+    }
+    
+    return EXIT_SUCCESS;
+}

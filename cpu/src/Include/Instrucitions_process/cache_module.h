@@ -2,6 +2,7 @@
 #define CACHE_MODULE_H
 
 #include "Include/cpu_main.h"
+#include "Include/Communication/CpuMessageSerialization.h"
 
 // Estructura de una entrada de caché de páginas
 typedef struct {
@@ -20,7 +21,7 @@ void cache_init(int max_entries, int page_size, const char* algoritmo);
 int cache_substitution();
 
 // Escribe una página en memoria desde la caché
-void cache_mem_write(int pid, uint32_t pagina, void* content);
+int cache_mem_write(int pid, uint32_t pagina, void* content);
 
 // Busca una página en la caché, devuelve puntero a la entrada o NULL
 void* cache_read(int pid, uint32_t page);
@@ -39,5 +40,8 @@ void cache_evict_process(int pid);
 
 // Limpia toda la caché
 void cache_clear(void);
+
+// Verifica si la caché está habilitada
+bool cache_is_enabled();
 
 #endif // CACHE_MODULE_H

@@ -73,7 +73,9 @@ typedef enum
     MEM_PARAMETERS=51,
     DESALOJO=52,
     INIT_PROC_MEM=53,
-    MMU_ADDRESS_TRANSLATION = 54
+    MMU_ADDRESS_TRANSLATION = 54,
+    WRITE_OK = 55,
+    WRITE_BAD = 56
 } op_code_t;
 
 typedef struct
