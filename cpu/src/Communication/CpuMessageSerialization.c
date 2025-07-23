@@ -384,6 +384,7 @@ int deserialize_mem_instruction(t_cycle_process *process_context)
     return EXIT_SUCCESS;
 }
 
+
 int serialize_init_proc(int socket_dispach, char *path, int size, t_log *logger)
 {
     t_paquete *paquete = malloc(sizeof(t_paquete));
@@ -719,5 +720,27 @@ int send_write_to_mem(t_cycle_process *process_context, uint32_t write_address, 
         log_debug(process_context->logger, "Respuesta de memoria recibida: WRITE_OK");
     }
     
+    return EXIT_SUCCESS;
+}
+
+int receive_page_content(t_cycle_process *process_context, uint32_t page_size, char **page_content)
+{
+    // Recibir el contenido de la página
+    *page_content = malloc(page_size);
+    if (!*page_content)
+    {
+        log_error(process_context->logger, "Error al reservar memoria para el contenido de la página");
+        return EXIT_FAILURE;
+    }
+
+    ssize_t bytes = recv(process_context->socket_memoria, *page_content, page_size, 0);
+    if (bytes <= 0)
+    {
+        log_error(process_context->logger, "Error al recibir el contenido de la página o conexión cerrada");
+        free(*page_content);
+        return EXIT_FAILURE;
+    }
+
+    log_debug(process_context->logger, "Contenido de la página recibido: tamaño=%d", page_size);
     return EXIT_SUCCESS;
 }

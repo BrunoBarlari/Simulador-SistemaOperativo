@@ -108,16 +108,19 @@ void cache_write(int pid, uint32_t pagina, void* datos) {
 }
 
 // Al desalojar un proceso, escribir todas las páginas modificadas en memoria y limpiar la caché
-void cache_evict_process(int pid) {
+int cache_clear_process(int pid) {
     for (int i = 0; i < cache_max_entries; i++) {
         if (cache[i].content && cache[i].pid == pid) {
             if (cache[i].modified) {
-                cache_mem_write(cache[i].pid, cache[i].page, cache[i].content);
+                if(cache_mem_write(cache[i].pid, cache[i].page, cache[i].content) == EXIT_FAILURE) {
+                    return EXIT_FAILURE; // Indica error al escribir en memoria
+                }
             }
             free(cache[i].content);
             cache[i].content = NULL;
         }
     }
+    return EXIT_SUCCESS; // Indica que se ha limpiado correctamente
 }
 
 // Limpiar toda la caché
@@ -133,10 +136,8 @@ void cache_clear() {
 // Escribir una página en memoria principal (debe implementarse según tu protocolo)
 int cache_mem_write(int pid, uint32_t pagina, void* content) {
     if(send_write_to_mem(pid, pagina, content, cache_page_size) == EXIT_FAILURE) {
-        log_error("CACHE: Error al escribir en memoria: PID=%d, Página=%u", pid, pagina);
         return EXIT_FAILURE;
     }
-    log_info("CACHE: Página escrita en memoria: PID=%d, Página=%u", pid, pagina);
     return EXIT_SUCCESS;
 }
 

@@ -19,7 +19,7 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
 
     // --- Si la caché está deshabilitada: escribir directamente en memoria ---
     if (!cache_is_enabled()) {
-        uint32_t direccion_fisica = address_traductor(nro_pagina * mem_params->page_size + desplazamiento, process_context);
+        uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
 
         if (serialize_write_to_mem(process_context, direccion_fisica, tamanio, datos) == EXIT_FAILURE) {
             log_error(process_context->logger, "Error al enviar WRITE directo a memoria");
@@ -53,7 +53,7 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
 
     // MISS de caché
     log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
-    uint32_t direccion_fisica = address_traductor(nro_pagina * mem_params->page_size + desplazamiento, process_context);
+    uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
     uint32_t inicio_pagina_virtual = direccion_fisica - desplazamiento;
 
     void* buffer_pagina = malloc(mem_params->page_size);
@@ -108,7 +108,7 @@ void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
         }
         // MISS de caché
         log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);  
-        uint32_t direccion_fisica = address_traductor(nro_pagina * mem_params->page_size + desplazamiento, process_context);
+        uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
         uint32_t inicio_pagina_virtual = direccion_fisica - desplazamiento;
 
         void* buffer_pagina = malloc(mem_params->page_size);
@@ -123,21 +123,15 @@ void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
             return NULL;
         }
 
+        receive_page_content(process_context, mem_params->page_size, &buffer_pagina);
+
         // Cargar en caché y luego escribir sobre esa copia
         cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false);
-        log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
+        log_debug(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
 
-        void* pagina_en_cache = cache_read(process_context->PID, nro_pagina);
-        if (!pagina_en_cache) {
-            log_error(process_context->logger, "PID: %d - Error al acceder a la página recién cargada en caché", process_context->PID);
-            free(buffer_pagina);
-            return NULL;
-        }
-
-        memcpy(pagina_en_cache + desplazamiento, datos, tamanio);
-        cache_mark_modified(process_context->PID, nro_pagina);
-        log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
-
+        // Página leída
+        log_debug(process_context->logger, "PID: %d - Página leída desde caché: %u", process_context->PID, nro_pagina);
+        
         free(buffer_pagina);
         return NULL;
     }
@@ -157,13 +151,14 @@ void * inst_io(char * dipositivo,int tiempo, t_cycle_process *process_context) /
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: IO - %s %d", process_context->PID, dipositivo, tiempo);
     serialize_io_instruction(process_context, dipositivo, tiempo);
+    
     return NULL;
 }
 
 void * inst_init_proc(char* path, int tamanio, t_cycle_process *process_context) //No bloquea
 {
-    log_info(process_context->logger, "## PID: %d - Ejecutando: INIT_PROC - %s %d", process_context->PID, path, tamaño);
-    serialize_init_proc(process_context->socket_dispatch, path, tamaño, process_context->logger); 
+    log_info(process_context->logger, "## PID: %d - Ejecutando: INIT_PROC - %s %d", process_context->PID, path, tamanio);
+    serialize_init_proc(process_context->socket_dispatch, path, tamanio, process_context->logger); 
     return NULL;
 }
 
@@ -190,3 +185,19 @@ void * inst_exit(t_cycle_process *process_context) //Bloquea
     return NULL;
 }
 
+// Limpia las entradas de caché y TLB para un proceso específico
+int clear_process_entries(t_cycle_process *process_context) {
+    if (cache_is_enabled()) {
+        log_debug(process_context->logger, "PID: %d - Limpiando entradas de caché para el PID", process_context->PID);
+        if (cache_clear_process(process_context->PID) == EXIT_FAILURE) {
+            log_error(process_context->logger, "Error al limpiar la caché para el PID %d", process_context->PID);
+            return EXIT_FAILURE;
+        }
+    }
+    if (tlb_is_enabled()) {
+        log_debug(process_context->logger, "PID: %d - Limpiando entradas de TLB para el PID", process_context->PID);
+        tlb_clear_pid(process_context->PID);
+    }
+    log_debug(process_context->logger, "PID: %d - Entradas de caché y TLB limpiadas correctamente", process_context->PID);
+    return EXIT_SUCCESS;
+}

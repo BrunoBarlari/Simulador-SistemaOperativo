@@ -189,7 +189,7 @@ int main(int argc, char *argv[])
                 send_process_to_kernel(process_context);
                 log_debug(process_context->logger, "Enviando PID y PC al kernel: PID=%d, PC=%d", process_context->PID, process_context->PC);
                 process_context->interrupt_received = false;
-
+                process_context->process_returned = true; // Marcar el proceso como terminado
                 // Aviso al hilo de interrupciones que la interrupción ha sido atendida
                 sem_post(&sem_interrupt_attended);
             }
@@ -198,6 +198,17 @@ int main(int argc, char *argv[])
                 log_debug(process_context->logger, "No hay interrupción");
             }
             sem_post(&sem_process_interrupt_received);
+            // Checkear si el proceso se desalojó
+            if (process_context->process_returned)
+            {
+                if (clear_process_entries(process_context) == EXIT_FAILURE)
+                {
+                    log_error(process_context->logger, "Error al limpiar entradas de caché y TLB para el PID %d", process_context->PID);
+                    process_context->conection_failed = true;
+                    break;
+                }
+                log_debug(process_context->logger, "Entradas de caché y TLB limpiadas correctamente para el PID %d", process_context->PID);
+            }
         }
     }
     // Liberar recursos

@@ -36,7 +36,7 @@ void cache_load_page(int pid, uint32_t page, void* content, bool modified);
 void cache_mark_modified(int pid, uint32_t page);
 
 // Desaloja todas las páginas de un proceso (escribe las modificadas en memoria)
-void cache_evict_process(int pid);
+int cache_clear_process(int pid);
 
 // Limpia toda la caché
 void cache_clear(void);
