@@ -130,7 +130,7 @@ uint32_t deserialize_recv_ask_for_space(int socket_conection)
 
     uint32_t success;
    
-    if (recv(socket_conection, &success, sizeof(uint32_t), MSG_WAITALL) < 0)
+    if (recv(socket_conection, &success, sizeof(uint32_t), 0) < 0)
     {
         return 0; // Error o desconexión
     }

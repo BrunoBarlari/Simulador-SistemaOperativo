@@ -65,7 +65,7 @@ void memory_process_connections(void *args)
             handle_memory_dump(socket_conexion, logger);
             break;
 
-        case SYS_EXIT:
+        case EXIT_INSTRUCTION:
             log_info(logger, "[DEBUG] Procesando SYS_EXIT");
             handle_process_exit(socket_conexion, logger);
             break;
