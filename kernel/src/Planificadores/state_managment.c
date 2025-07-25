@@ -428,6 +428,8 @@ void add_to_susp_ready_queue(t_pcb *pcb)
     pthread_mutex_unlock(&mutex_susp_ready);
 
     sem_post(&sem_susp_ready_process_count);
+    sem_post(&sem_lts_trigger);
+    
 }
 
 void add_to_susp_blocked_queue(t_pcb *pcb)
@@ -544,6 +546,8 @@ t_pcb *remove_from_blocked_queue_by_pid(int pid)
         }
     }
     pthread_mutex_unlock(&mutex_blocked);
+
+    mts_cancel_suspension_timer(pid);
 
     if (pcb != NULL)
         sem_wait(&sem_blocked_process_count);

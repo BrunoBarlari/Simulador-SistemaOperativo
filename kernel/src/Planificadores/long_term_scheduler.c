@@ -82,7 +82,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
               process_to_check->pid, process_to_check->size);
 
     memory_mutex_lock();
-    serialize_ask_for_space(process_to_check->size, ASK_FOR_SPACE, get_mem_socket());
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket());
     
 
     uint32_t success;
