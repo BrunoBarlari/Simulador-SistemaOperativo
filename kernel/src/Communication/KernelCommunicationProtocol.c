@@ -74,22 +74,22 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   post_free_cpus();
 
   // send a memoria el pid
-  memory_mutex_lock();
-  serialize_pid(DUMP_MEMORY, pid, get_mem_socket());
-  memory_mutex_unlock();
+ 
+  serialize_pid(DUMP_MEMORY, pid, get_mem_socket_dump());
+ 
 
   uint32_t answer;
-  memory_mutex_lock();
-  if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+ 
+  if (recv(get_mem_socket_dump(), &answer, sizeof(uint32_t), 0) == 0)
   {
-    memory_mutex_unlock();
+    
     transition_state(process, EXIT, logger);
     remove_from_blocked_queue_by_pid(pid);
     add_to_exit_queue(process, logger);
   }
   else if (process->state == BLOCKED)
   {
-    memory_mutex_unlock();
+    
     transition_state(process, READY, logger);
     remove_from_blocked_queue_by_pid(pid);
     add_to_ready_queue(process);
@@ -98,7 +98,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   }
   else if (process->state == SUSP_BLOCKED)
   {
-    memory_mutex_unlock();
+  
     transition_state(process, SUSP_READY, logger);
     remove_from_susp_blocked_queue_by_pid(pid);
     add_to_susp_ready_queue(process);
@@ -259,6 +259,10 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
   remove_from_exec_queue_by_pid(pid);
   add_to_exit_queue(process, logger);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+
+
+
+  
   trigger_sts_post(); // VER SI ESTE VA
   post_free_cpus();
   log_debug(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
@@ -362,7 +366,7 @@ int handle_io_disconnection(int socket_conexion, t_log *logger)
 static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
                                       t_kernel_config *config, t_log *logger)
 {
-  int mem_socket = get_mem_socket();
+  int mem_socket = get_mem_socket_exit();
 
   switch (op_code)
   {

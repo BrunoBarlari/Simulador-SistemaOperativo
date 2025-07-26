@@ -8,14 +8,16 @@
 static int g_socket_cpu_dispatch = -1;
 static int g_socket_cpu_interrupt = -1;
 static int g_socket_io = -1;
-static int g_socket_mem = -1;
+static int lts_g_socket_mem = -1;
+static int mts_g_socket_mem = -1;
+static int exit_g_socket_mem = -1;
+static int dump_g_socket_mem = -1;
 
 void *listener_thread_routine(void *arg)
 {
   t_listener_args *listener_args = (t_listener_args *)arg;
   int socket_escucha = listener_args->socket_escucha;
   t_log *logger = listener_args->logger;
-  
 
   log_debug(logger, "Hilo escuchador iniciado para socket %d", socket_escucha);
 
@@ -36,7 +38,6 @@ void *listener_thread_routine(void *arg)
 
       args_trabajador->logger = logger;
       args_trabajador->socket_conexion = socket_conexion_cliente;
-     
 
       int create_result = pthread_create(&working_thread, NULL, (void *)process_kernel_connections, (void *)args_trabajador);
 
@@ -113,7 +114,6 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   }
   args_dispatch->socket_escucha = g_socket_cpu_dispatch;
   args_dispatch->logger = logger;
- 
 
   t_listener_args *args_interrupt = malloc(sizeof(t_listener_args));
   if (args_interrupt == NULL)
@@ -124,7 +124,6 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   }
   args_interrupt->socket_escucha = g_socket_cpu_interrupt;
   args_interrupt->logger = logger;
-  
 
   t_listener_args *args_io = malloc(sizeof(t_listener_args));
   if (args_io == NULL)
@@ -136,8 +135,6 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   }
   args_io->socket_escucha = g_socket_io;
   args_io->logger = logger;
-  
-  
 
   log_debug(logger, "Lanzando hilos escuchadores...");
   if (pthread_create(&thread_listener_dispatch, NULL, listener_thread_routine, (void *)args_dispatch) != 0)
@@ -174,7 +171,7 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   return 0;
 }
 
-int create_mem_socket(t_log *logger, t_kernel_config *config)
+int create_mem_socket_lts(t_log *logger, t_kernel_config *config)
 {
   int socket_mem_local;
 
@@ -189,14 +186,89 @@ int create_mem_socket(t_log *logger, t_kernel_config *config)
   if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem_local) == -1)
   {
     log_error(logger, "Error al crear el socket con Memoria.");
-    g_socket_mem = -1;
+    lts_g_socket_mem = -1;
     return -1;
   }
 
-  g_socket_mem = socket_mem_local;
+  lts_g_socket_mem = socket_mem_local;
 
-  log_debug(logger, "Conexión con Memoria establecida correctamente (socket %d)", g_socket_mem);
-  return g_socket_mem;
+  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", lts_g_socket_mem);
+  return lts_g_socket_mem;
+}
+
+int create_mem_socket_mts(t_log *logger, t_kernel_config *config)
+{
+  int socket_mem_local;
+
+  if (config == NULL)
+  {
+    log_error(logger, "La configuración del Kernel es nula");
+    return -1;
+  }
+
+  log_debug(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
+
+  if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem_local) == -1)
+  {
+    log_error(logger, "Error al crear el socket con Memoria.");
+    mts_g_socket_mem = -1;
+    return -1;
+  }
+
+  mts_g_socket_mem = socket_mem_local;
+
+  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", mts_g_socket_mem);
+  return mts_g_socket_mem;
+}
+
+int create_mem_socket_exit(t_log *logger, t_kernel_config *config)
+{
+  int socket_mem_local;
+
+  if (config == NULL)
+  {
+    log_error(logger, "La configuración del Kernel es nula");
+    return -1;
+  }
+
+  log_debug(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
+
+  if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem_local) == -1)
+  {
+    log_error(logger, "Error al crear el socket con Memoria.");
+    exit_g_socket_mem = -1;
+    return -1;
+  }
+
+  exit_g_socket_mem = socket_mem_local;
+
+  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", exit_g_socket_mem);
+  return exit_g_socket_mem;
+}
+
+int create_mem_socket_dump(t_log *logger, t_kernel_config *config)
+{
+  int socket_mem_local;
+
+  if (config == NULL)
+  {
+    log_error(logger, "La configuración del Kernel es nula");
+    return -1;
+  }
+
+  log_debug(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
+
+  if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem_local) == -1)
+  {
+    log_error(logger, "Error al crear el socket con Memoria.");
+    dump_g_socket_mem = -1;
+    return -1;
+  }
+
+  dump_g_socket_mem = socket_mem_local;
+
+  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", dump_g_socket_mem);
+  return dump_g_socket_mem;
 }
 
 // Getter functions
@@ -215,7 +287,22 @@ int get_io_socket()
   return g_socket_io;
 }
 
-int get_mem_socket()
+int get_mem_socket_lts()
 {
-  return g_socket_mem;
+  return lts_g_socket_mem;
+}
+
+int get_mem_socket_mts()
+{
+  return mts_g_socket_mem;
+}
+
+int get_mem_socket_exit()
+{
+  return exit_g_socket_mem;
+}
+
+int get_mem_socket_dump()
+{
+  return dump_g_socket_mem;
 }

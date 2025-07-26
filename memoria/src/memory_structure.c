@@ -601,7 +601,7 @@ bool read_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_
         return false;
     }
     
-    usleep(delay * 1000);
+    usleep(delay);
     bool success = read_memory_byte(memory_module->real_memory, physical_address, value, logger);
     
     // Actualizar métricas
@@ -644,7 +644,7 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
         return false;
     }
     
-    usleep(delay * 1000);
+    usleep(delay);
     bool success = write_memory_byte(memory_module->real_memory, physical_address, value, logger);
     
     // Marcar página como dirty

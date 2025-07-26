@@ -41,6 +41,7 @@ t_process_recv *deserialize_process_recv(int socket_conection);
 io_pre_received_t *deserialize_io_request(int socket_conexion);
 void *serialize_pid(op_code_t op_code, uint32_t pid, int socket_conexion);
 void *serialize_send_pseudocode(op_code_t op_code, uint32_t pid, char *pseudocodefile, uint32_t size, int socket_conexion);
+void serialize_ask_for_space2(uint32_t pid, uint32_t process_size, int socket_conexion);
 
 // Memory cleanup functions
 void free_io_pre_received(io_pre_received_t *io);
