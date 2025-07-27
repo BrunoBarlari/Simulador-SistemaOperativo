@@ -1,5 +1,16 @@
 #include "Include/Instrucitions_process/cache_module.h"
 
+// Variables globales de la caché
+static cache_entry_t* cache = NULL;
+static int cache_max_entries = 0; //
+static int cache_delay = 0; //
+static int cache_page_size = 0;
+static int clock_pointer = 0;
+static bool cache_enabled = false; //
+static enum { CLOCK, CLOCK_M} cache_algoritmo = CLOCK;//
+
+
+
 // Inicializar la caché de páginas
 void cache_init(int max_entries, int page_size, const char* algoritmo) {
     cache_max_entries = max_entries;
@@ -14,11 +25,10 @@ void cache_init(int max_entries, int page_size, const char* algoritmo) {
 }
 
 // Buscar una página en la caché
-cache_entry_t* cache_buscar(int pid, uint32_t pagina) {
-    if (!cache_enabled) return NULL;
+cache_entry_t* cache_find_page(int pid, uint32_t page) {
     for (int i = 0; i < cache_max_entries; i++) {
-        if (cache[i].contenido && cache[i].pid == pid && cache[i].pagina == pagina) {
-            cache[i].uso = true;
+        if (cache[i].content && cache[i].pid == pid && cache[i].page == page) {
+            cache[i].use = true;
             return &cache[i];
         }
     }
@@ -26,50 +36,54 @@ cache_entry_t* cache_buscar(int pid, uint32_t pagina) {
 }
 
 // Cargar una página en la caché (reemplazo si es necesario)
-void cache_cargar(int pid, uint32_t pagina, void* contenido, bool modificado) {
-    if (!cache_enabled) return;
+void cache_load_page(int pid, uint32_t page, void* content, bool modified, uint32_t marco, t_log* logger) {
     // Buscar espacio libre
     for (int i = 0; i < cache_max_entries; i++) {
-        if (!cache[i].contenido) {
+        if (!cache[i].content) {
             cache[i].pid = pid;
-            cache[i].pagina = pagina;
-            cache[i].contenido = malloc(cache_page_size);
-            memcpy(cache[i].contenido, contenido, cache_page_size);
-            cache[i].modificado = modificado;
-            cache[i].uso = true;
+            cache[i].page = page;
+            cache[i].marco = marco; 
+            cache[i].content = malloc(cache_page_size);
+            memcpy(cache[i].content, content, cache_page_size);
+            cache[i].modified = modified;
+            cache[i].use = true;
             return;
         }
     }
     // Si está llena, aplicar reemplazo CLOCK o CLOCK-M
-    int victima = cache_reemplazo();
+    int cacheVictimIndex = cache_substitution();
     // Si la víctima está modificada, escribir en memoria antes de reemplazar
-    if (cache[victima].modificado) {
-        cache_escribir_memoria(cache[victima].pid, cache[victima].pagina, cache[victima].contenido);
-    }
-    free(cache[victima].contenido);
-    cache[victima].pid = pid;
-    cache[victima].pagina = pagina;
-    cache[victima].contenido = malloc(cache_page_size);
-    memcpy(cache[victima].contenido, contenido, cache_page_size);
-    cache[victima].modificado = modificado;
-    cache[victima].uso = true;
+    if (cache[cacheVictimIndex].modified) {
+        cache_mem_write(cache[cacheVictimIndex].pid, cache[cacheVictimIndex].page, cache[cacheVictimIndex].content);
+    }   
+
+    free(cache[cacheVictimIndex].content);
+    cache[cacheVictimIndex].pid = pid;
+    cache[cacheVictimIndex].page = page;
+    cache[cacheVictimIndex].marco = marco;
+    cache[cacheVictimIndex].content = malloc(cache_page_size);
+    memcpy(cache[cacheVictimIndex].content, content, cache_page_size);
+    cache[cacheVictimIndex].modified = modified;
+    cache[cacheVictimIndex].use = true;
+    // Log obligatorio Página ingresada en Caché: “PID: <PID> - Cache Add - Pagina: <NUMERO_PAGINA>”
+    log_info(logger, "PID: %d - Cache Add - Página: %u", pid, page); 
 }
 
 // Algoritmo de reemplazo CLOCK/CLOCK-M
-int cache_reemplazo() {
-    int vueltas = 0;
-    while (vueltas < 2 * cache_max_entries) {
+int cache_substitution() {
+    int i = 0;
+    while (i < 2 * cache_max_entries) {
         cache_entry_t* entry = &cache[clock_pointer];
-        if (!entry->uso) {
-            if (cache_algoritmo == CLOCK || !entry->modificado) {
+        if (!entry->use) {
+            if (cache_algoritmo == CLOCK || !entry->modified) {
                 int idx = clock_pointer;
                 clock_pointer = (clock_pointer + 1) % cache_max_entries;
                 return idx;
             }
         }
-        entry->uso = false;
+        entry->use = false;
         clock_pointer = (clock_pointer + 1) % cache_max_entries;
-        vueltas++;
+        i++;
     }
     // Si no se encontró, reemplazar el actual
     int idx = clock_pointer;
@@ -78,55 +92,62 @@ int cache_reemplazo() {
 }
 
 // Marcar una página como modificada en la caché
-void cache_marcar_modificada(int pid, uint32_t pagina) {
-    cache_entry_t* entry = cache_buscar(pid, pagina);
-    if (entry) entry->modificado = true;
+void cache_mark_modified(int pid, uint32_t page) {
+    cache_entry_t* entry = cache_find_page(pid, page);
+    if (entry) entry->modified = true;
 }
 
 // Leer una página (devuelve puntero a datos en caché o NULL)
-void* cache_leer(int pid, uint32_t pagina) {
-    cache_entry_t* entry = cache_buscar(pid, pagina);
-    return entry ? entry->contenido : NULL;
+void* cache_read(int pid, uint32_t page) {
+    cache_entry_t* entry = cache_find_page(pid, page);
+    return entry ? entry->content : NULL;
 }
 
 // Escribir datos en una página de la caché
-void cache_escribir(int pid, uint32_t pagina, void* datos) {
-    cache_entry_t* entry = cache_buscar(pid, pagina);
+void cache_write(int pid, uint32_t pagina, void* datos) {
+    cache_entry_t* entry = cache_find_page(pid, pagina);
     if (entry) {
-        memcpy(entry->contenido, datos, cache_page_size);
-        entry->modificado = true;
+        memcpy(entry->content, datos, cache_page_size);
+        entry->modified = true;
     }
 }
 
 // Al desalojar un proceso, escribir todas las páginas modificadas en memoria y limpiar la caché
-void cache_desalojar_proceso(int pid) {
-    if (!cache_enabled) return;
+int cache_clear_process(int pid) {
     for (int i = 0; i < cache_max_entries; i++) {
-        if (cache[i].contenido && cache[i].pid == pid) {
-            if (cache[i].modificado) {
-                cache_escribir_memoria(cache[i].pid, cache[i].pagina, cache[i].contenido);
+        if (cache[i].content && cache[i].pid == pid) {
+            if (cache[i].modified) {
+                if(cache_mem_write(cache[i].pid, cache[i].page, cache[i].content) == EXIT_FAILURE) {
+                    return EXIT_FAILURE; // Indica error al escribir en memoria
+                }
             }
-            free(cache[i].contenido);
-            cache[i].contenido = NULL;
+            free(cache[i].content);
+            cache[i].content = NULL;
         }
     }
+    return EXIT_SUCCESS; // Indica que se ha limpiado correctamente
 }
 
 // Limpiar toda la caché
-void cache_limpiar() {
-    if (!cache_enabled) return;
+void cache_clear() {
     for (int i = 0; i < cache_max_entries; i++) {
-        if (cache[i].contenido) {
-            free(cache[i].contenido);
-            cache[i].contenido = NULL;
+        if (cache[i].content) {
+            free(cache[i].content);
+            cache[i].content = NULL;
         }
     }
 }
 
-// --- Funciones auxiliares a implementar según tu arquitectura ---
-
 // Escribir una página en memoria principal (debe implementarse según tu protocolo)
-void cache_escribir_memoria(int pid, uint32_t pagina, void* contenido) {
-    // Implementar: enviar WRITE a memoria con dirección física y datos
-    // Ejemplo: enviar_write_a_memoria(pid, pagina, contenido);
+int cache_mem_write(int pid, uint32_t pagina, void* content,t_log* logger) {
+    if(send_write_to_mem(pid, pagina, content, cache_page_size) == EXIT_FAILURE) {
+        return EXIT_FAILURE;
+    }
+    // Log obligatorio Página Actualizada de Caché a Memoria: “PID: <PID> - Memory Update - Página: <NUMERO_PAGINA> - Frame: <FRAME_EN_MEMORIA_PRINCIPAL>”
+    log_info(logger, "PID: %d - Memory Update - Página: %u", pid, pagina);
+    return EXIT_SUCCESS;
+}
+
+bool cache_is_enabled() {
+    return cache_enabled;
 }

@@ -77,6 +77,8 @@ process_page_tables_t* create_process_page_tables(uint32_t pid, uint32_t levels,
     return process_tables;
 }
 
+
+
 void destroy_process_page_tables(process_page_tables_t* process_tables) {
     if (process_tables == NULL) return;
     

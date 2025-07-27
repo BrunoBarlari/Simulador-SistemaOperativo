@@ -14,34 +14,51 @@ uint32_t calcular_desplazamiento(uint32_t dir_logica) {
 uint32_t calcular_entrada_nivel(uint32_t nro_pagina, uint32_t nivel) {
     return (nro_pagina / (uint32_t)pow(mem_params->entries_per_table, mem_params->levels_of_tables - nivel - 1)) % mem_params->entries_per_table;
 }
-
 //extern int pedir_marco_a_memoria(uint32_t pid, uint32_t* entradas, uint32_t niveles, t_log* logger, t_cycle_process* process_context);
 
-uint32_t address_traductor(uint32_t direccion_logica, uint32_t pid, t_log* logger, t_cycle_process* process_context) {
-    uint32_t nro_pagina = calcular_nro_pagina(direccion_logica);
-    uint32_t desplazamiento = calcular_desplazamiento(direccion_logica);
 
-    int marco = tlb_buscar(pid, nro_pagina, logger);
-    if (marco != -1) {
-        log_info(logger, "PID: %d - TLB HIT - Página: %u", pid, nro_pagina);
-    } else {
-        log_info(logger, "PID: %d - TLB MISS - Página: %u", pid, nro_pagina);
-
-        uint32_t* entradas = malloc(sizeof(uint32_t) * mem_params->levels_of_tables);
-        for (uint32_t nivel = 0; nivel < mem_params->levels_of_tables; nivel++) {
-            entradas[nivel] = calcular_entrada_nivel(nro_pagina, nivel);
-        }
-
-        marco = pedir_marco_a_memoria(pid, entradas, mem_params->levels_of_tables, logger, process_context);
-        free(entradas);
-
-        if (marco == -1) {
-            log_error(logger, "PID: %d - Error al obtener marco desde Memoria", pid);
-            return UINT32_MAX; // señal de error
-        }
-
-        tlb_agregar(pid, nro_pagina, marco);
+uint32_t obtener_marco_memoria(uint32_t nro_pagina, t_cycle_process* process_context) {
+    uint32_t* entradas = malloc(sizeof(uint32_t) * mem_params->levels_of_tables);
+    if (!entradas) {
+        log_error(process_context->logger, "PID: %d - Error de malloc para entradas", process_context->PID);
+        return EXIT_FAILURE;
     }
 
+    for (uint32_t nivel = 0; nivel < mem_params->levels_of_tables; nivel++) {
+        entradas[nivel] = calcular_entrada_nivel(nro_pagina, nivel);
+    }
+
+    int marco = serialize_mmu_request(entradas, mem_params->levels_of_tables, process_context);
+    free(entradas);
+
+    if (marco == -1 || marco == UINT32_MAX) {
+        log_error(process_context->logger, "PID: %d - Error al obtener marco desde Memoria", process_context->PID);
+        return EXIT_FAILURE; // señal de error
+    }
+    tlb_add(process_context->PID, nro_pagina, marco);
+
+    return marco;
+}
+
+uint32_t address_traductor(uint32_t nro_pagina, uint32_t desplazamiento, t_cycle_process* process_context) {
+    
+    uint32_t marco;
+    if(tlb_is_enabled()){
+        marco = tlb_search(process_context->PID, nro_pagina, process_context->logger);
+        log_debug(process_context->logger, "PID: %d - TLB buscar - Página: %u, *** MARCO (address_trad): %d ***", process_context->PID, nro_pagina, marco);
+        if (marco != -1 ) {
+            log_info(process_context->logger, "PID: %d - TLB HIT - Página: %u", process_context->PID, nro_pagina);
+        } else {
+            log_info(process_context->logger, "PID: %d - TLB MISS - Página: %u", process_context->PID, nro_pagina);
+            marco = obtener_marco_memoria(nro_pagina, process_context);
+            if (marco != -1 && marco != UINT32_MAX) {
+                tlb_add(process_context->PID, nro_pagina, marco); // 
+            }
+        }
+    }
+    else{
+       log_debug(process_context->logger, "PID: %d - TLB deshabilitada, obteniendo marco directamente de memoria", process_context->PID);
+       marco = obtener_marco_memoria(nro_pagina, process_context);
+    }
     return marco * mem_params->page_size + desplazamiento;
 }

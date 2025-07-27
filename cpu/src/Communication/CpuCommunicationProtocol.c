@@ -18,6 +18,8 @@ void * wait_interrupt(void* args)
             sem_post(&sem_process_pid);
             // Si el PID recibido es el mismo que el del proceso en ejecución
             log_debug(process_context->logger, "Interrupción recibida para el PID: %d", PID_received);
+            // Log obligatorio
+            log_info(process_context->logger, "## Llega interrupción al puerto Interrupt");
 
             sem_wait(&sem_process_interrupt_received);
             process_context->interrupt_received = true;
