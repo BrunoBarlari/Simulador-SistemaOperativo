@@ -76,7 +76,7 @@ typedef enum
     MMU_ADDRESS_TRANSLATION = 54,
     PAGE_CONTENT = 55,
     WRITE_OK = 56,
-    WRITE_BAD = 57
+    SEND_BAD = 57
 } op_code_t;
 
 typedef struct

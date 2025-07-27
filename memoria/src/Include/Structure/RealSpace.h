@@ -25,7 +25,6 @@ real_memory_space_t* create_real_memory_space(uint32_t total_size, uint32_t page
 void destroy_real_memory_space(real_memory_space_t* memory_space);
 
 // Funciones para acceso a memoria
-bool read_memory_byte(real_memory_space_t* memory_space, uint32_t physical_address, uint8_t* value, t_log* logger);
 bool write_memory_byte(real_memory_space_t* memory_space, uint32_t physical_address, uint8_t value, t_log* logger);
 bool read_memory_page(real_memory_space_t* memory_space, uint32_t frame_number, void* buffer, t_log* logger);
 bool write_memory_page(real_memory_space_t* memory_space, uint32_t frame_number, const void* data, t_log* logger);

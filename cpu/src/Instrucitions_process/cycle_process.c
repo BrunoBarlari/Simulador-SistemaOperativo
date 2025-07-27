@@ -53,14 +53,19 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
         return NULL;
     }
 
-    if (!serialize_read_page_from_mem(process_context, marco, mem_params->page_size)) {
+    if (serialize_read_page_from_mem(process_context, marco, mem_params->page_size) == EXIT_FAILURE) {
         log_error(process_context->logger, "PID: %d - Error al leer página completa desde Memoria", process_context->PID);
         free(buffer_pagina);
         return NULL;
     }
-
+    //Recibir pagina solicitada
+    if(receive_page_content(process_context, mem_params->page_size, &buffer_pagina) == EXIT_FAILURE) {
+        log_error(process_context->logger, "PID: %d - Error al recibir página desde Memoria", process_context->PID);
+        free(buffer_pagina);
+        return NULL;
+    }
     // Cargar en caché y luego escribir sobre esa copia
-    cache_load_page(process_context->PID, nro_pagina, buffer_pagina, marco, false);
+    cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false);
 
     void* pagina_en_cache = cache_read(process_context->PID, nro_pagina);
     if (!pagina_en_cache) {

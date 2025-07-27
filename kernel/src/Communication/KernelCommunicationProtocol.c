@@ -417,7 +417,7 @@ void process_kernel_connections(void *args)
   t_conexion_args *conexion_args = (t_conexion_args *)args;
   t_log *logger = conexion_args->logger;
   int socket_conexion = conexion_args->socket_conexion;
-  t_kernel_config *config = cargar_configuracion_kernel("src/Communication/configs.config", logger);
+  t_kernel_config *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);
   ; // TODO: Obtener config de args si es necesario
 
   free(conexion_args);

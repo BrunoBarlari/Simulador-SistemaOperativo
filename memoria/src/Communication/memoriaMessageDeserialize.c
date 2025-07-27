@@ -74,6 +74,43 @@ int deserialize_inst_request(int socket_cpu, uint32_t* pid, uint32_t* pc, t_log*
     return EXIT_SUCCESS;
 }
 
+int deserialize_read_page_request(int socket_connection, uint32_t* pid, uint32_t* page_number, uint32_t* page_size, t_log* logger) {
+    uint32_t stream_size;
+    void* stream;
+
+    // Recibir el tamaño del stream
+    if (recv(socket_connection, &stream_size, sizeof(uint32_t), MSG_WAITALL) <= 0) {
+        log_error(logger, "Error al recibir stream_size en READ_PAGE_REQUEST");
+        return EXIT_FAILURE;
+    }
+
+    // Recibir el stream
+    stream = malloc(stream_size);
+    if (!stream) {
+        log_error(logger, "Error al alocar memoria para el stream en READ_PAGE_REQUEST");
+        return EXIT_FAILURE;
+    }
+
+    if (recv(socket_connection, stream, stream_size, MSG_WAITALL) <= 0) {
+        log_error(logger, "Error al recibir el stream en READ_PAGE_REQUEST");
+        free(stream);
+        return EXIT_FAILURE;
+    }
+
+    // Deserializar PID, page_number y page_size
+    uint32_t offset = 0;
+    memcpy(pid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(page_number, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(page_size, stream + offset, sizeof(uint32_t));
+
+    log_debug(logger, "READ_PAGE_REQUEST deserializado: PID=%d, page_number=%d, page_size=%d", *pid, *page_number, *page_size);
+
+    free(stream);
+    return EXIT_SUCCESS;
+}
+
 int serialize_memory_parameters(int socket_connection, memory_module_t* memory_module) {
     // Serializar los parámetros de memoria
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);

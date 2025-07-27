@@ -725,6 +725,18 @@ int send_write_to_mem(t_cycle_process *process_context, uint32_t write_address, 
 
 int receive_page_content(t_cycle_process *process_context, uint32_t page_size, char **page_content)
 {
+    // Recibir opcode
+    op_code_t op_code;
+    if (recv(process_context->socket_memoria, &op_code, sizeof(op_code_t), 0) <= 0)
+    {
+        log_error(process_context->logger, "Error al recibir opcode de memoria");
+        return EXIT_FAILURE;
+    }
+    if (op_code != PAGE_CONTENT)
+    {
+        log_error(process_context->logger, "Error: el op_code recibido no es PAGE_CONTENT (%d)", op_code);
+        return EXIT_FAILURE;
+    }
     // Recibir el contenido de la página
     *page_content = malloc(page_size);
     if (!*page_content)

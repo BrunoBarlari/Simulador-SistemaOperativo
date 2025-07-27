@@ -324,42 +324,50 @@ void handle_instruction_request(int socket_connection, t_log* logger) {
 }
 
 // Función para manejar lectura de memoria
+// En: memoria/src/Communication/memoryCommunicationProtocol.c
+
 void handle_read_memory(int socket_connection, t_log* logger) {
     if (g_memory_module == NULL) {
         log_error(logger, "Módulo de memoria no inicializado");
-        send_read_response(socket_connection, 0, false, logger);
+        // Llama a la función de respuesta con un error, sin datos válidos
+        send_read_response(socket_connection, NULL, 0, false, logger);
         return;
     }
 
     // Recibir PID, dirección virtual y tamaño
-    uint32_t pid, virtual_address, size;
-    if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0 ||
-        recv(socket_connection, &virtual_address, sizeof(uint32_t), 0) <= 0 ||
-        recv(socket_connection, &size, sizeof(uint32_t), 0) <= 0) {
+    uint32_t pid, address, size;
+    if (deserialize_read_page_request(socket_connection, &pid, &address, &size, logger) == EXIT_FAILURE) {
         log_error(logger, "Error al recibir datos para lectura de memoria");
-        send_read_response(socket_connection, 0, false, logger);
+        send_read_response(socket_connection, NULL, 0, false, logger);
         return;
     }
 
-    log_info(logger, "## PID: %u - Lectura - Tamaño: %u", pid, size);
-    
-    uint8_t value = 0;
-    bool success = read_memory(g_memory_module, pid, virtual_address, &value, logger);
-    
-    // Obtener dirección física para el log si la operación fue exitosa
-    if (success) {
-        process_page_tables_t* process_tables = find_process_tables(g_memory_module, pid);
-        if (process_tables != NULL) {
-            int delay = atoi(g_memory_module->config->RETARDO_MEMORIA);
-            uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, delay, logger);
-            log_info(logger, "## PID: %u - Lectura - Dir. Física: %u - Tamaño: %u", pid, physical_address, size);
-        }
+    // **CORRECCIÓN 1: Alojar un búfer para la página completa**
+    uint32_t page_size = atoi(g_memory_module->config->TAM_PAGINA);
+    void* page_buffer = malloc(page_size);
+    if (page_buffer == NULL) {
+        log_error(logger, "Error al alocar buffer para la página (PID: %u)", pid);
+        send_read_response(socket_connection, NULL, 0, false, logger);
+        return;
     }
+
+    log_info(logger, "## PID: %u - Solicitud de Lectura de Página - Dir. Virtual: %u", pid, address);
     
-    send_read_response(socket_connection, value, success, logger);
+    // **CORRECCIÓN 2: Usar el nuevo búfer para leer la página**
+    bool success = read_memory_address(g_memory_module, pid, address, page_buffer, logger);
+    
+    log_info(logger, "## PID: %u - Lectura Exitosa - Dir. Física: %u - Tamaño: %u", pid, address, page_size);
+    
+    // **CORRECCIÓN 3: Enviar el búfer completo usando la función de respuesta adaptada**
+    send_read_response(socket_connection, page_buffer, page_size, success, logger);
+
+    // **CORRECCIÓN 4: Liberar la memoria del búfer**
+    free(page_buffer);
 }
 
 // Función para manejar escritura de memoria
+// En: memoria/src/Communication/memoryCommunicationProtocol.c
+
 void handle_write_memory(int socket_connection, t_log* logger) {
     if (g_memory_module == NULL) {
         log_error(logger, "Módulo de memoria no inicializado");
@@ -367,20 +375,39 @@ void handle_write_memory(int socket_connection, t_log* logger) {
         return;
     }
 
-    // Recibir PID, dirección virtual, tamaño y datos
-    uint32_t *pid, virtual_address, size;
-    uint8_t *value;
-    if (deserialize_write(socket_connection, &pid, &virtual_address, &size, &value, logger) == EXIT_FAILURE) {
-        log_error(logger, "Error al recibir datos para escritura de memoria");
+    // **CORRECCIÓN 1: Declarar variables locales, no punteros.**
+    uint32_t pid, virtual_address, page_size;
+    void* page_buffer = NULL;
+
+    if (deserialize_write(socket_connection, &pid, &virtual_address, &page_size, &page_buffer, logger) == EXIT_FAILURE) {
+        log_error(logger, "Error al recibir los datos para la escritura en memoria");
         send_write_response(socket_connection, false, logger);
         return;
     }
 
-    log_info(logger, "## PID: %u - Escritura - Tamaño: %u", pid, size);
+    if (page_buffer == NULL) {
+        log_error(logger, "Error al alocar buffer para recibir la página (PID: %u)", pid);
+        send_write_response(socket_connection, false, logger);
+        return;
+    }
+
+    if (recv(socket_connection, page_buffer, page_size, MSG_WAITALL) != page_size) {
+        log_error(logger, "Error al recibir el contenido de la página desde la CPU");
+        free(page_buffer);
+        send_write_response(socket_connection, false, logger);
+        return;
+    }
+
+    log_info(logger, "## PID: %u - Solicitud de Escritura de Página - Dir. Virtual: %u", pid, virtual_address);
     
-    bool success = write_memory(g_memory_module, pid, virtual_address, value, logger);
+    // **CORRECCIÓN 4: Llamar a la función que escribe la página completa.**
+    bool success = write_memory_page_virtual(g_memory_module, pid, virtual_address, page_buffer, logger);
     
+    // La función send_write_response ya es correcta, no necesita cambios.
     send_write_response(socket_connection, success, logger);
+    
+    // **CORRECCIÓN 5: Liberar el búfer.**
+    free(page_buffer);
 }
 
 //Función para enviar parametros a CPU
@@ -477,18 +504,29 @@ void send_instruction_response(int socket_connection, Instruction* instruction, 
     }
 }
 
-void send_read_response(int socket_connection, uint8_t value, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
+
+void send_read_response(int socket_connection, void* data, uint32_t size, bool success, t_log* logger) {
+    op_code_t response_code = success ? PAGE_CONTENT : SEND_BAD;
+    
+    // 1. Enviar el op_code (éxito o error)
     send(socket_connection, &response_code, sizeof(op_code_t), 0);
     
+    // 2. Si la operación fue exitosa, enviar los datos de la página
     if (success) {
-        send(socket_connection, &value, sizeof(uint8_t), 0);
+        // Enviar el contenido de la página
+        send(socket_connection, data, size, 0);
     }
-    log_info(logger, "[MEMORIA] Respuesta de lectura enviada: %s (valor=%u)", success ? "OK" : "ERROR", value);
+
+    // 3. Registrar el resultado en el log
+    if(success) {
+        log_info(logger, "[MEMORIA] Respuesta de lectura de página enviada: OK (Tamaño=%u)", size);
+    } else {
+        log_error(logger, "[MEMORIA] Respuesta de lectura de página enviada: ERROR");
+    }
 }
 
 void send_write_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
+    op_code_t response_code = success ? WRITE_OK : SEND_BAD;
     send(socket_connection, &response_code, sizeof(op_code_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de escritura enviada: %s", success ? "OK" : "ERROR");
 }

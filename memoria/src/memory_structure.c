@@ -320,28 +320,19 @@ void suspend_page_callback(page_table_entry_t* entry) {
             uint32_t page_size = g_suspend_callback_data->page_size;
             uint32_t page_number = 0;
             if (entry->present) {
-                // Buscar el número de página virtual correspondiente a esta entrada
-                // traverse_page_tables debe proveerlo, pero si no, no es posible obtenerlo aquí directamente
-                // Por ahora, asumimos que traverse_page_tables puede ser modificado para pasar el número de página virtual
+                
             }
-            // Por compatibilidad, usamos el frame_number como antes si no se puede obtener el número de página virtual
-            // CORRECTO: Debe ser page_number
-            // INCORRECTO: entry->frame_number
-            // Aquí, como workaround, calculamos el número de página virtual a partir del entry y la tabla
-            // Pero en la implementación real, traverse_page_tables debe proveer el número de página virtual
-            // Por ahora, llamamos a write_page_to_swap con page_number = entry->frame_number (esto debe corregirse en traverse_page_tables)
+           
             if (write_page_to_swap(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number, page_data, g_suspend_callback_data->page_size, swap_delay, g_suspend_callback_data->logger)) {
                 // Guardar el offset real en el archivo SWAP
                 swap_entry_t* swap_entry = find_swap_entry(g_suspend_callback_data->memory_module->swap_memory, g_suspend_callback_data->pid, entry->frame_number);
                 if (swap_entry != NULL) {
                     entry->swap_offset = swap_entry->offset;
                 }
-                // Marcar página como no presente y liberar marco
                 entry->present = false;
                 free_frame(g_suspend_callback_data->memory_module->real_memory, entry->frame_number);
                 g_suspend_callback_data->pages_suspended++;
-                // Actualizar métrica amount_swaped
-                // Buscar la métrica del proceso
+             
                 ProcessMetrics* metrics = NULL;
                 for (int i = 0; i < list_size(g_suspend_callback_data->memory_module->process_metrics); i++) {
                     ProcessMetrics* m = list_get(g_suspend_callback_data->memory_module->process_metrics, i);
@@ -581,48 +572,7 @@ uint32_t access_page_table(memory_module_t* memory_module, uint32_t pid, uint32_
     return physical_address;
 }
 
-bool read_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, uint8_t* value, t_log* logger) {
-    if (memory_module == NULL || value == NULL) return false;
-    
-    pthread_mutex_lock(&memory_module->memory_mutex);
-    
-    process_page_tables_t* process_tables = find_process_tables(memory_module, pid);
-    if (process_tables == NULL) {
-        log_error(logger, "Proceso %u no encontrado para lectura de memoria", pid);
-        pthread_mutex_unlock(&memory_module->memory_mutex);
-        return false;
-    }
-    
-    int delay = atoi(memory_module->config->RETARDO_MEMORIA);
-    uint32_t physical_address = translate_virtual_address(process_tables, virtual_address, delay, logger);
-    if (physical_address == 0) {
-        log_error(logger, "Error al traducir dirección virtual %u para proceso %u", virtual_address, pid);
-        pthread_mutex_unlock(&memory_module->memory_mutex);
-        return false;
-    }
-    
-    usleep(delay);
-    bool success = read_memory_byte(memory_module->real_memory, physical_address, value, logger);
-    
-    // Actualizar métricas
-    if (success) {
-        ProcessMetrics* metrics = NULL;
-        for (int i = 0; i < list_size(memory_module->process_metrics); i++) {
-            ProcessMetrics* m = list_get(memory_module->process_metrics, i);
-            if (m->pid == pid) {
-                metrics = m;
-                break;
-            }
-        }
-        
-        if (metrics != NULL) {
-            update_metric(metrics, "read", 1);
-        }
-    }
-    
-    pthread_mutex_unlock(&memory_module->memory_mutex);
-    return success;
-}
+
 
 bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, uint8_t value, t_log* logger) {
     if (memory_module == NULL) return false;
@@ -673,7 +623,7 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
     return success;
 }
 
-bool read_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, void* buffer, t_log* logger) {
+bool read_memory_address(memory_module_t* memory_module, uint32_t pid, uint32_t address, void* buffer, t_log* logger) {
     if (memory_module == NULL || buffer == NULL) return false;
     
     pthread_mutex_lock(&memory_module->memory_mutex);
@@ -685,20 +635,31 @@ bool read_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uint
         return false;
     }
     
-    // Obtener número de marco
-    page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger);
-    if (entry == NULL || !entry->present) {
-        log_error(logger, "Página no presente para proceso %u en dirección %u", pid, virtual_address);
-        pthread_mutex_unlock(&memory_module->memory_mutex);
-        return false;
+    int delay = atoi(memory_module->config->RETARDO_MEMORIA);
+    usleep(delay * 1000);
+
+    // Leer directamente desde la dirección física
+    bool success = read_memory_page(memory_module->real_memory, address / process_tables->page_size, buffer, logger);
+
+    // Actualizar métricas si querés
+    if (success) {
+        ProcessMetrics* metrics = NULL;
+        for (int i = 0; i < list_size(memory_module->process_metrics); i++) {
+            ProcessMetrics* m = list_get(memory_module->process_metrics, i);
+            if (m->pid == pid) {
+                metrics = m;
+                break;
+            }
+        }
+        if (metrics) {
+            update_metric(metrics, "read", 1);
+        }
     }
-    
-    // Leer página completa
-    bool success = read_memory_page(memory_module->real_memory, entry->frame_number, buffer, logger);
-    
+
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return success;
 }
+
 
 bool write_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, const void* data, t_log* logger) {
     if (memory_module == NULL || data == NULL) return false;

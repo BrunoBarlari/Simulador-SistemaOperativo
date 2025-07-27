@@ -35,7 +35,7 @@ int main(int argc, char *argv[])
 
     t_log *logger = log_cpu_create(cpu_id, LOG_LEVEL_INFO);
     // Cargar configuración desde archivo
-    t_cpu_config *config = cargar_configuracion_cpu("src/configs.config", logger);
+    t_cpu_config *config = cargar_configuracion_cpu("../src/configs.config", logger);
     if (config == NULL)
     {
         log_error(logger, "Error al cargar la configuración. Finalizando CPU.");
