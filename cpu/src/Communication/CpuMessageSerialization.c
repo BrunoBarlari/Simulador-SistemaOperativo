@@ -723,7 +723,7 @@ int send_write_to_mem(t_cycle_process *process_context, uint32_t write_address, 
     return EXIT_SUCCESS;
 }
 
-int receive_page_content(t_cycle_process *process_context, uint32_t page_size, char **page_content)
+int receive_page_content(t_cycle_process *process_context, uint32_t page_size, char *page_content)
 {
     // Recibir opcode
     op_code_t op_code;
@@ -737,19 +737,17 @@ int receive_page_content(t_cycle_process *process_context, uint32_t page_size, c
         log_error(process_context->logger, "Error: el op_code recibido no es PAGE_CONTENT (%d)", op_code);
         return EXIT_FAILURE;
     }
-    // Recibir el contenido de la página
-    *page_content = malloc(page_size);
-    if (!*page_content)
+    if (!page_content)
     {
         log_error(process_context->logger, "Error al reservar memoria para el contenido de la página");
         return EXIT_FAILURE;
     }
 
-    ssize_t bytes = recv(process_context->socket_memoria, *page_content, page_size, 0);
+    ssize_t bytes = recv(process_context->socket_memoria, page_content, page_size, 0);
     if (bytes <= 0)
     {
         log_error(process_context->logger, "Error al recibir el contenido de la página o conexión cerrada");
-        free(*page_content);
+        free(page_content);
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;

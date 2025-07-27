@@ -609,17 +609,7 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
             return;
         }
 
-        bool ok = read_page_from_swap(
-            g_memory_module->swap_memory,
-            request->pid,
-            swap_offset,
-            buffer,
-            page_size,
-            atoi(g_memory_module->config->RETARDO_SWAP),
-            logger
-        );
-
-        if (!ok) {
+        if (!read_page_from_swap(g_memory_module->swap_memory, request->pid, swap_offset, buffer, page_size, atoi(g_memory_module->config->RETARDO_SWAP), logger)) {
             log_error(logger, "Fallo lectura de página desde SWAP para PID %u - Offset %u", request->pid, swap_offset);
             free(buffer);
             free_frame(g_memory_module->real_memory, marco);
@@ -628,10 +618,10 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
             return;
         }
 
-        ok = write_memory_page(g_memory_module->real_memory, marco, buffer, logger);
+        write_memory_page(g_memory_module->real_memory, marco, buffer, logger);
         free(buffer);
 
-        if (!ok) {
+        if (!write_memory_page(g_memory_module->real_memory, marco, buffer, logger)) {
             log_error(logger, "Fallo escritura de página desde SWAP a marco %u", marco);
             free_frame(g_memory_module->real_memory, marco);
             uint32_t marco_invalido = UINT32_MAX;

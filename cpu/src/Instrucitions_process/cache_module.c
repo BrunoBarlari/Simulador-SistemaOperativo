@@ -37,7 +37,7 @@ cache_entry_t* cache_find_page(int pid, uint32_t page) {
 }
 
 // Cargar una página en la caché (reemplazo si es necesario)
-void cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycle_process* process_context) {
+int cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycle_process* process_context) {
     // Buscar espacio libre
     for (int i = 0; i < cache_max_entries; i++) {
         if (!cache[i].content) {
@@ -47,15 +47,19 @@ void cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cyc
             memcpy(cache[i].content, content, cache_page_size);
             cache[i].modified = modified;
             cache[i].use = true;
-            return;
+            // Log obligatorio Página ingresada en Caché: “PID: <PID> - Cache Add - Pagina: <NUMERO_PAGINA>”);
+            log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", pid, page);
+            return EXIT_SUCCESS; // Indica que se ha cargado correctamente
         }
     }
     // Si está llena, aplicar reemplazo CLOCK o CLOCK-M
     int cacheVictimIndex = cache_substitution();
     // Si la víctima está modificada, escribir en memoria antes de reemplazar
     if (cache[cacheVictimIndex].modified) {
-        cache_mem_write(cache[cacheVictimIndex].pid, cache[cacheVictimIndex].page, cache[cacheVictimIndex].content, process_context);
-    }   
+        if(cache_mem_write(cache[cacheVictimIndex].pid, cache[cacheVictimIndex].page, cache[cacheVictimIndex].content, process_context) == EXIT_FAILURE) {
+            return EXIT_FAILURE; // Indica error al escribir en memoria
+        }
+    }
 
     free(cache[cacheVictimIndex].content);
     cache[cacheVictimIndex].pid = pid;
@@ -66,6 +70,8 @@ void cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cyc
     cache[cacheVictimIndex].use = true;
     // Log obligatorio Página ingresada en Caché: “PID: <PID> - Cache Add - Pagina: <NUMERO_PAGINA>”); 
     log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", pid, page);
+
+    return EXIT_SUCCESS;
 }
 
 // Algoritmo de reemplazo CLOCK/CLOCK-M

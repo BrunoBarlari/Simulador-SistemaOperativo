@@ -174,7 +174,7 @@ int main(int argc, char *argv[])
     log_info(logger, "Iniciando módulo de memoria...");
     
     // Cargar configuración
-    t_memory_config* config = cargar_configuracion_memoria("../Configs/configs.config", logger);
+    t_memory_config* config = cargar_configuracion_memoria("Configs/configs.config", logger);
     if (config == NULL) {
         log_error(logger, "Error al cargar la configuración. Finalizando Memoria.");
         log_destroy(logger);
@@ -198,7 +198,7 @@ int main(int argc, char *argv[])
     log_info(logger, "Path instrucciones: %s", config->PATH_INSTRUCCIONES);
     
     // Crear módulo de memoria
-    memory_module_t* memory_module = create_memory_module("../Configs/configs.config", logger);
+    memory_module_t* memory_module = create_memory_module("Configs/configs.config", logger);
     if (memory_module == NULL) {
         log_error(logger, "Error al crear el módulo de memoria");
         destruir_configuracion_memoria(config);

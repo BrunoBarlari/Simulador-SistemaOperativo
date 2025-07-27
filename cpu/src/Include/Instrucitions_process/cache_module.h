@@ -31,7 +31,7 @@ void* cache_read(int pid, uint32_t page);
 void cache_write(int pid, uint32_t page, void* data);
 
 // Carga una página en la caché (con posible reemplazo)
-void cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycle_process* process_context);
+int cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycle_process* process_context);
 
 // Marca una página como modificada
 void cache_mark_modified(int pid, uint32_t page);

@@ -59,13 +59,17 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
         return NULL;
     }
     //Recibir pagina solicitada
-    if(receive_page_content(process_context, mem_params->page_size, &buffer_pagina) == EXIT_FAILURE) {
+    if(receive_page_content(process_context, mem_params->page_size, buffer_pagina) == EXIT_FAILURE) {
         log_error(process_context->logger, "PID: %d - Error al recibir página desde Memoria", process_context->PID);
         free(buffer_pagina);
         return NULL;
     }
     // Cargar en caché y luego escribir sobre esa copia
-    cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false, process_context);
+    if(cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false, process_context) == EXIT_FAILURE) {
+        log_error(process_context->logger, "PID: %d - Error al cargar página en caché", process_context->PID);
+        free(buffer_pagina);
+        return NULL;
+    }
 
     void* pagina_en_cache = cache_read(process_context->PID, nro_pagina);
     if (!pagina_en_cache) {
@@ -118,14 +122,18 @@ void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
             return NULL;
         }
 
-        if(receive_page_content(process_context, mem_params->page_size, &buffer_pagina) == EXIT_FAILURE) {
+        if(receive_page_content(process_context, mem_params->page_size, buffer_pagina) == EXIT_FAILURE) {
             log_error(process_context->logger, "PID: %d - Error al recibir página desde Memoria", process_context->PID);
             free(buffer_pagina);
             return NULL;
         }
 
         // Cargar en caché y luego escribir sobre esa copia
-        cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false, process_context);
+        if(cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false, process_context) == EXIT_FAILURE) {
+            log_error(process_context->logger, "PID: %d - Error al cargar página en caché", process_context->PID);
+            free(buffer_pagina);
+            return NULL;
+        }
         log_debug(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
 
         // Página leída
@@ -141,7 +149,7 @@ void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
         return NULL;
     }
     void* buffer_pagina = malloc(tamanio);
-    if(receive_page_content(process_context, tamanio, &buffer_pagina) == EXIT_FAILURE) {
+    if(receive_page_content(process_context, tamanio, buffer_pagina) == EXIT_FAILURE) {
         log_error(process_context->logger, "PID: %d - Error al recibir página desde Memoria", process_context->PID);
         return NULL;
     }

@@ -30,7 +30,7 @@ int send_process_to_kernel(t_cycle_process *process_context);
 
 int send_write_to_mem(t_cycle_process *process_context, uint32_t write_address, uint32_t write_data_size, char *write_data);
 
-int receive_page_content(t_cycle_process *process_context, uint32_t page_size, char **page_content);
+int receive_page_content(t_cycle_process *process_context, uint32_t page_size, char *page_content);
 
 
 #endif // CPU_MESSAGE_SERIALIZATION_H
