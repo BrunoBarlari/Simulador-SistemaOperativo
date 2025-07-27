@@ -558,6 +558,7 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
 
     for (uint32_t i = 0; i < request->levels; i++) {
         uint32_t entrada_idx = request->entries[i];
+        log_debug(logger, "PID: %u - Nivel %u - Entrada %u", request->pid, i, entrada_idx);
 
         if (entrada_idx >= tabla_actual->entry_count) {
             log_error(logger, "Entrada %u inválida en nivel %u", entrada_idx, i);

@@ -17,7 +17,7 @@ page_table_t* create_page_table(uint32_t entry_count, bool is_leaf) {
         // Inicializar entradas
         for (uint32_t i = 0; i < entry_count; i++) {
             table->entries[i].frame_number = 0;
-            table->entries[i].present = false;
+            table->entries[i].present = true; // modificado para que las entradas estén presentes por defecto (sujeto a cambios)
             table->entries[i].dirty = false;
             table->entries[i].swap_offset = 0;
         }

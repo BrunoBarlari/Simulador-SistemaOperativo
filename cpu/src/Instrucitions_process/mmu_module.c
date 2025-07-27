@@ -26,6 +26,7 @@ uint32_t obtener_marco_memoria(uint32_t nro_pagina, t_cycle_process* process_con
 
     for (uint32_t nivel = 0; nivel < mem_params->levels_of_tables; nivel++) {
         entradas[nivel] = calcular_entrada_nivel(nro_pagina, nivel);
+        log_debug(process_context->logger,"PID: %d - Entrada nivel %u: %u", process_context->PID, nivel, entradas[nivel]);
     }
 
     int marco = serialize_mmu_request(entradas, mem_params->levels_of_tables, process_context);
