@@ -226,6 +226,7 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
             pthread_mutex_unlock(&memory_module->memory_mutex);
             return false;
         }
+        allocate_frame(memory_module->real_memory, frame);
         allocated_frames[frames_allocated++] = frame;
         uint32_t virtual_address = page * page_size;
         if (!set_page_table_entry(process_tables, virtual_address, frame, true, logger)) {
@@ -600,7 +601,7 @@ bool read_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_
         return false;
     }
     
-    usleep(delay * 1000);
+    usleep(delay);
     bool success = read_memory_byte(memory_module->real_memory, physical_address, value, logger);
     
     // Actualizar métricas
@@ -643,7 +644,7 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
         return false;
     }
     
-    usleep(delay * 1000);
+    usleep(delay);
     bool success = write_memory_byte(memory_module->real_memory, physical_address, value, logger);
     
     // Marcar página como dirty

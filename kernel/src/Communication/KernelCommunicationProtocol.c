@@ -74,27 +74,39 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   post_free_cpus();
 
   // send a memoria el pid
-  serialize_pid(DUMP_MEMORY, pid, get_mem_socket());
+ 
+  serialize_pid(DUMP_MEMORY, pid, get_mem_socket_dump());
+ 
 
   uint32_t answer;
-  if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+ 
+  if (recv(get_mem_socket_dump(), &answer, sizeof(uint32_t), 0) == 0)
   {
+    
     transition_state(process, EXIT, logger);
     remove_from_blocked_queue_by_pid(pid);
     add_to_exit_queue(process, logger);
   }
   else if (process->state == BLOCKED)
   {
+    
     transition_state(process, READY, logger);
     remove_from_blocked_queue_by_pid(pid);
     add_to_ready_queue(process);
+    trigger_sts_post();
+    post_free_cpus();
   }
   else if (process->state == SUSP_BLOCKED)
   {
+  
     transition_state(process, SUSP_READY, logger);
     remove_from_susp_blocked_queue_by_pid(pid);
     add_to_susp_ready_queue(process);
+    trigger_sts_post();
+    post_free_cpus();
   }
+  trigger_sts_post();
+  post_free_cpus();
 }
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
@@ -190,7 +202,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     return;
   }
 
-  log_info(logger, "## (%i) finalizó IO y pasa a READY", io->pid);
+  
   t_pcb *process = find_process_by_pid(io->pid);
   change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
 
@@ -222,6 +234,16 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     trigger_sts_post();
   }
 
+   if (process && process->state == SUSP_BLOCKED)
+  {
+
+    log_info(logger, "## (%i) finalizó IO y pasa a SUSP_READY", process->pid);
+    transition_state(process, SUSP_READY, logger);
+    remove_from_susp_blocked_queue_by_pid(io->pid);
+    add_to_susp_ready_queue(process);
+    trigger_sts_post();
+  }
+
   // Liberar memoria del mensaje IO
   free_io_pre_received(io);
 }
@@ -237,6 +259,10 @@ static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
   remove_from_exec_queue_by_pid(pid);
   add_to_exit_queue(process, logger);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+
+
+
+  
   trigger_sts_post(); // VER SI ESTE VA
   post_free_cpus();
   log_debug(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
@@ -340,7 +366,7 @@ int handle_io_disconnection(int socket_conexion, t_log *logger)
 static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
                                       t_kernel_config *config, t_log *logger)
 {
-  int mem_socket = get_mem_socket();
+  int mem_socket = get_mem_socket_exit();
 
   switch (op_code)
   {

@@ -51,6 +51,8 @@ pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_exit;
 pthread_mutex_t mutex_pcb_list;
 
+pthread_mutex_t memory_communication;
+
 // ================================================================================
 // FUNCIONES DE INICIALIZACIÓN Y DESTRUCCIÓN
 // ================================================================================
@@ -426,6 +428,8 @@ void add_to_susp_ready_queue(t_pcb *pcb)
     pthread_mutex_unlock(&mutex_susp_ready);
 
     sem_post(&sem_susp_ready_process_count);
+    sem_post(&sem_lts_trigger);
+    
 }
 
 void add_to_susp_blocked_queue(t_pcb *pcb)
@@ -447,9 +451,9 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
 
     sem_post(&sem_exit_process_count);
 
-    serialize_pid(EXIT_INSTRUCTION, pcb->pid, get_mem_socket());
+    serialize_pid(EXIT_INSTRUCTION, pcb->pid, get_mem_socket_exit());
 
-    if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+    if (recv(get_mem_socket_exit(), &answer, sizeof(uint32_t), 0) == 0)
     {
         log_error(logger, "Error al recibir respuesta de Memoria al liberar PID %d", pcb->pid);
     }
@@ -459,6 +463,7 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
         print_pcb_metrics(pcb, logger);
         remove_process_by_pid(pcb->pid, logger); // Corrected to use pcb->pid
         trigger_lts_post();
+        post_sem_memory_space();
         post_sem_memory_free();
     }
 }
@@ -542,6 +547,8 @@ t_pcb *remove_from_blocked_queue_by_pid(int pid)
         }
     }
     pthread_mutex_unlock(&mutex_blocked);
+
+    mts_cancel_suspension_timer(pid);
 
     if (pcb != NULL)
         sem_wait(&sem_blocked_process_count);
@@ -1143,6 +1150,14 @@ void trigger_process_ended_wait()
 void trigger_process_ended_post()
 {
     sem_post(&process_ended);
+}
+
+void memory_mutex_lock(){
+    pthread_mutex_lock(&memory_communication);
+}
+
+void memory_mutex_unlock(){
+    pthread_mutex_unlock(&memory_communication);
 }
 
 // ================================================================================

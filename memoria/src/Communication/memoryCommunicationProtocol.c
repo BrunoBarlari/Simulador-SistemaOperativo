@@ -60,12 +60,12 @@ void memory_process_connections(void *args)
             handle_ask_for_space(socket_conexion, logger);
             break;
 
-        case SYS_DUMP_MEMORY:
+        case DUMP_MEMORY:
             log_info(logger, "[DEBUG] Procesando SYS_DUMP_MEMORY");
             handle_memory_dump(socket_conexion, logger);
             break;
 
-        case SYS_EXIT:
+        case EXIT_INSTRUCTION:
             log_info(logger, "[DEBUG] Procesando SYS_EXIT");
             handle_process_exit(socket_conexion, logger);
             break;
@@ -156,7 +156,7 @@ void handle_init_proc_mem(int socket_connection, t_log* logger) {
     log_info(logger, "[MEMORIA] INIT_PROC_MEM recibido: PID=%u, path=%s, size=%u", pid, path, process_size);
 
     // Inicializar el proceso
-    bool response = init_process(g_memory_module, pid, process_size, path, logger);
+    uint32_t response = init_process(g_memory_module, pid, process_size, path, logger);
     if (response) {
         log_info(logger, "[MEMORIA] Proceso %u inicializado exitosamente (INIT_PROC_MEM)", pid);
     } else {
@@ -190,7 +190,14 @@ void handle_ask_for_space(int socket_connection, t_log* logger) {
     uint32_t page_size = atoi(g_memory_module->config->TAM_PAGINA);
     uint32_t required_frames = (process_size + page_size - 1) / page_size;
     uint32_t available_frames = get_available_frames_count(g_memory_module->real_memory);
-    bool response = (available_frames >= required_frames);
+    uint32_t response; 
+    if((available_frames >= required_frames)){
+        response=1;
+    }
+    else{
+        response=0;
+    }
+    
 
     log_info(logger, "[MEMORIA] ASK_FOR_SPACE: page_size=%u, required_frames=%u, available_frames=%u", 
              page_size, required_frames, available_frames);
@@ -420,8 +427,8 @@ void send_dump_response(int socket_connection, bool success, t_log* logger) {
 }
 
 void send_exit_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = MEMORY_ENDED_PROCESS;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+    uint32_t response_code = MEMORY_ENDED_PROCESS;
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     
     uint32_t success_uint = success ? 1 : 0;
     send(socket_connection, &success_uint, sizeof(uint32_t), 0);
@@ -429,14 +436,14 @@ void send_exit_response(int socket_connection, bool success, t_log* logger) {
 }
 
 void send_suspend_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+    uint32_t response_code = success ? 1 : 0;
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 
 void send_desuspend_response(int socket_connection, bool success, t_log* logger) {
-    op_code_t response_code = success ? ANSWER_SPACE : SYS_DUMP_MEMORY_BAD;
-    send(socket_connection, &response_code, sizeof(op_code_t), 0);
+    uint32_t response_code = success ? 1 : 0;
+    send(socket_connection, &response_code, sizeof(uint32_t), 0);
     log_info(logger, "[MEMORIA] Respuesta de des-suspensión enviada: %s", success ? "OK" : "ERROR");
 }
 

@@ -123,17 +123,14 @@ int serialize_memory_parameters(int socket_connection, memory_module_t* memory_m
 }
 
 // Serializa y envía la respuesta al kernel
-void serialize_answer_space(bool answer, int socket_connection) {
-    // Enviar op_code primero
-    op_code_t op_code = ANSWER_SPACE;
-    send(socket_connection, &op_code, sizeof(op_code_t), 0);
+void serialize_answer_space(uint32_t answer, int socket_connection) {
     
+    printf("[DEBUG] Memoria enviando respuesta: answer=%i\n" 
+           , answer);
     // Enviar bool directamente (formato que espera el kernel)
-    send(socket_connection, &answer, sizeof(bool), 0);
-    
-    // Log para verificación
-    printf("[MEMORIA] Memoria enviando respuesta: op_code=%d, answer=%s\n", 
-           op_code, answer ? "true" : "false");
+    send(socket_connection, &answer, sizeof(uint32_t), 0);
+   
+
 }
 
 t_mmu_request* deserialize_mmu_request(int socket, t_log* logger, memory_module_t* g_memory_module) {

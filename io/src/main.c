@@ -128,18 +128,14 @@ int main(int argc, char *argv[])
                 break;
             }
 
-            log_debug(logger_io, "Inicio de IO: ## PID: %i - Inicio de IO - Tiempo:%i", recv->pid, recv->time);
+            log_info(logger_io, "Inicio de IO: ## PID: %i - Inicio de IO - Tiempo:%i", recv->pid, recv->time);
 
             // Simular el tiempo de IO con verificación de señales
-            int tiempo_restante = recv->time;
-            const int intervalo_check = 100000; // 100ms en microsegundos
+            int tiempo_sleep = recv->time;
 
-            while (tiempo_restante > 0 && !is_io_exit_requested())
-            {
-                int tiempo_sleep = (tiempo_restante < intervalo_check) ? tiempo_restante : intervalo_check;
-                usleep(tiempo_sleep);
-                tiempo_restante -= tiempo_sleep;
-            }
+           
+            usleep(tiempo_sleep);
+            
 
             if (is_io_exit_requested())
             {
@@ -148,7 +144,7 @@ int main(int argc, char *argv[])
                 break;
             }
 
-            log_debug(logger_io, "Finalización de IO: ## PID: %d - Fin de IO", recv->pid);
+            log_info(logger_io, "Finalización de IO: ## PID: %d - Fin de IO", recv->pid);
             serialize_ended(recv->pid, nombre_io, 1, socket_kernel);
 
             // Liberar memoria del mensaje recibido
