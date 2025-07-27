@@ -21,21 +21,12 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
     if (!cache_is_enabled()) {
         uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
 
-        if (serialize_write_to_mem(process_context, direccion_fisica, tamanio, datos) == EXIT_FAILURE) {
-            log_error(process_context->logger, "Error al enviar WRITE directo a memoria");
+        if (send_write_to_mem(process_context, direccion_fisica, tamanio, datos) == EXIT_FAILURE) {
+            log_error(process_context->logger, "PID: %d - Error al escribir en memoria", process_context->PID);
             return NULL;
         }
-
-        // Esperar OK de Memoria
-        char* respuesta = malloc(2);
-        if (recv(process_context->socket_memoria, respuesta, 2, 0) == -1 || strncmp(respuesta, "OK", 2) != 0) {
-            log_error(process_context->logger, "Error o respuesta inválida de Memoria en WRITE directo");
-            free(respuesta);
-            return NULL;
-        }
-
-        log_debug(process_context->logger, "PID: %d - WRITE directo ejecutado correctamente", process_context->PID);
-        free(respuesta);
+        // Log obligatorio Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
+        log_info(process_context->logger, "PID: %d - Accion: ESCRIBIR - Dirección física: %u - Valor: %s", process_context->PID, direccion_fisica, datos);
         return NULL;
     }
 
@@ -43,7 +34,7 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
     void* contenido_pagina = cache_read(process_context->PID, nro_pagina);
 
     if (contenido_pagina != NULL) {
-        // HIT de caché
+        // Log Obligatorio Página encontrada en Caché: “PID: <PID> - Cache Hit - Pagina: <NUMERO_PAGINA>”
         log_info(process_context->logger, "PID: %d - Cache Hit - Página: %u", process_context->PID, nro_pagina);
         memcpy(contenido_pagina + desplazamiento, datos, tamanio);
         cache_mark_modified(process_context->PID, nro_pagina);
@@ -51,10 +42,10 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
         return NULL;
     }
 
-    // MISS de caché
+    // Log obligatorio Página faltante en Caché: “PID: <PID> - Cache Miss - Pagina: <NUMERO_PAGINA>”
     log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
     uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
-    uint32_t inicio_pagina_virtual = direccion_fisica - desplazamiento;
+    uint32_t marco = direccion_fisica - desplazamiento;
 
     void* buffer_pagina = malloc(mem_params->page_size);
     if (!buffer_pagina) {
@@ -62,15 +53,14 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
         return NULL;
     }
 
-    if (!serialize_read_page_from_mem(process_context, inicio_pagina_virtual, mem_params->page_size)) {
+    if (!serialize_read_page_from_mem(process_context, marco, mem_params->page_size)) {
         log_error(process_context->logger, "PID: %d - Error al leer página completa desde Memoria", process_context->PID);
         free(buffer_pagina);
         return NULL;
     }
 
     // Cargar en caché y luego escribir sobre esa copia
-    cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false);
-    log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
+    cache_load_page(process_context->PID, nro_pagina, buffer_pagina, marco, false);
 
     void* pagina_en_cache = cache_read(process_context->PID, nro_pagina);
     if (!pagina_en_cache) {
@@ -109,7 +99,7 @@ void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
         // MISS de caché
         log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);  
         uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
-        uint32_t inicio_pagina_virtual = direccion_fisica - desplazamiento;
+        uint32_t marco = direccion_fisica - desplazamiento;
 
         void* buffer_pagina = malloc(mem_params->page_size);
         if (!buffer_pagina) {
@@ -117,7 +107,7 @@ void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
             return NULL;
         }
 
-        if (!serialize_read_page_from_mem(process_context, inicio_pagina_virtual, mem_params->page_size)) {
+        if (!serialize_read_page_from_mem(process_context, marco, mem_params->page_size)) {
             log_error(process_context->logger, "PID: %d - Error al leer página completa desde Memoria", process_context->PID);
             free(buffer_pagina);
             return NULL;

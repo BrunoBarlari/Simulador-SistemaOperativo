@@ -155,7 +155,6 @@ int main(int argc, char *argv[])
         }
         while (!process_context->process_returned && !process_context->conection_failed)
         {
-            //sleep(10);
             log_debug(process_context->logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
             log_debug(process_context->logger, "Iniciando fetch...");
@@ -166,6 +165,8 @@ int main(int argc, char *argv[])
                 log_error(process_context->logger, "Error al serializar el proceso para la memoria");
                 break;
             }
+            // Log obligatorio
+            log_info(process_context->logger, "## PID: %d - FETCH - Program Counter: %d", process_context->PID, process_context->PC);
             process_context->PC++;
             if (deserialize_mem_instruction(process_context) != EXIT_SUCCESS)
             {

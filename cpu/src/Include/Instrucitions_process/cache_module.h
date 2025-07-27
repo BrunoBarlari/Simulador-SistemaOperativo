@@ -11,6 +11,7 @@ typedef struct {
     void* content;           // Puntero a los datos de la página
     bool modified;           // Bit de modificado (dirty)
     bool use;                  // Bit de uso (para CLOCK/CLOCK-M)
+    uint32_t marco; // Marco asociado (opcional, si se usa en tu implementación)
 } cache_entry_t;
 
 
@@ -30,7 +31,7 @@ void* cache_read(int pid, uint32_t page);
 void cache_write(int pid, uint32_t page, void* data);
 
 // Carga una página en la caché (con posible reemplazo)
-void cache_load_page(int pid, uint32_t page, void* content, bool modified);
+void cache_load_page(int pid, uint32_t page, void* content, uint32_t marco, bool modified);
 
 // Marca una página como modificada
 void cache_mark_modified(int pid, uint32_t page);
