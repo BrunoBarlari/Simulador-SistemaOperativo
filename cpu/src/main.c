@@ -24,10 +24,16 @@ int tlb_max_entries;
 
 int main(int argc, char *argv[])
 {
+    // Validar argumentos
+    if (validate_arguments(argc, argv) == EXIT_FAILURE)
+    {
+        return EXIT_FAILURE;
+    }
+
     int socket_dispatch;
     int socket_interrupt;
     int socket_memoria;
-    int cpu_id = 2; // ID de la CPU, se puede modificar según sea necesario
+    int cpu_id = atoi(argv[1]); // ID de la CPU, se puede modificar según sea necesario
     op_code_t op_code_desalojo = DESALOJO;
 
 
@@ -130,7 +136,7 @@ int main(int argc, char *argv[])
     }
 
     //Inicializo los parámetros de la caché
-    iniatilize_cache_params(atoi(config->ENTRADAS_CACHE), mem_params->page_size, config->REEMPLAZO_CACHE,process_context->logger);
+    initialize_cache_params(atoi(config->ENTRADAS_CACHE), mem_params->page_size, config->REEMPLAZO_CACHE,process_context->logger);
 
     // Inicializo los semáforos
     initialize_semaphores();

@@ -65,7 +65,7 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
         return NULL;
     }
     // Cargar en caché y luego escribir sobre esa copia
-    cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false);
+    cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false, process_context);
 
     void* pagina_en_cache = cache_read(process_context->PID, nro_pagina);
     if (!pagina_en_cache) {
@@ -112,16 +112,20 @@ void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
             return NULL;
         }
 
-        if (!serialize_read_page_from_mem(process_context, marco, mem_params->page_size)) {
+        if (serialize_read_page_from_mem(process_context, marco, mem_params->page_size) == EXIT_FAILURE) {
             log_error(process_context->logger, "PID: %d - Error al leer página completa desde Memoria", process_context->PID);
             free(buffer_pagina);
             return NULL;
         }
 
-        receive_page_content(process_context, mem_params->page_size, &buffer_pagina);
+        if(receive_page_content(process_context, mem_params->page_size, &buffer_pagina) == EXIT_FAILURE) {
+            log_error(process_context->logger, "PID: %d - Error al recibir página desde Memoria", process_context->PID);
+            free(buffer_pagina);
+            return NULL;
+        }
 
         // Cargar en caché y luego escribir sobre esa copia
-        cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false);
+        cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false, process_context);
         log_debug(process_context->logger, "PID: %d - Cache Add - Página: %u", process_context->PID, nro_pagina);
 
         // Página leída
@@ -130,6 +134,19 @@ void * inst_read(int direccion,int tamanio ,t_cycle_process *process_context)
         free(buffer_pagina);
         return NULL;
     }
+    // Si la caché está deshabilitada
+    uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
+    if (serialize_read_page_from_mem(process_context, direccion_fisica, tamanio) == EXIT_FAILURE) {
+        log_error(process_context->logger, "PID: %d - Error al leer página desde Memoria", process_context->PID);
+        return NULL;
+    }
+    void* buffer_pagina = malloc(tamanio);
+    if(receive_page_content(process_context, tamanio, &buffer_pagina) == EXIT_FAILURE) {
+        log_error(process_context->logger, "PID: %d - Error al recibir página desde Memoria", process_context->PID);
+        return NULL;
+    }
+    // Log obligatorio Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
+    log_info(process_context->logger, "PID: %d - Accion: LEER - Dirección física: %u - Valor: %s", process_context->PID, direccion_fisica, (char*)buffer_pagina);
     return NULL;
 }
 
@@ -184,7 +201,7 @@ void * inst_exit(t_cycle_process *process_context) //Bloquea
 int clear_process_entries(t_cycle_process *process_context) {
     if (cache_is_enabled()) {
         log_debug(process_context->logger, "PID: %d - Limpiando entradas de caché para el PID", process_context->PID);
-        if (cache_clear_process(process_context->PID) == EXIT_FAILURE) {
+        if (cache_clear_process(process_context->PID, process_context) == EXIT_FAILURE) {
             log_error(process_context->logger, "Error al limpiar la caché para el PID %d", process_context->PID);
             return EXIT_FAILURE;
         }

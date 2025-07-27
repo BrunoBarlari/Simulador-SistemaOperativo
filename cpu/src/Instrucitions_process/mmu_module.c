@@ -35,7 +35,12 @@ uint32_t obtener_marco_memoria(uint32_t nro_pagina, t_cycle_process* process_con
         log_error(process_context->logger, "PID: %d - Error al obtener marco desde Memoria", process_context->PID);
         return EXIT_FAILURE; // señal de error
     }
-    tlb_add(process_context->PID, nro_pagina, marco);
+    
+    if (tlb_is_enabled())
+        // Agregar entrada a TLB
+        tlb_add(process_context->PID, nro_pagina, marco);
+    // log obligatorio: Obtener Marco: “PID: <PID> - OBTENER MARCO - Página: <NUMERO_PAGINA> - Marco: <NUMERO_MARCO>”.
+    log_info(process_context->logger, "PID: %d - OBTENER MARCO - Página: %u - Marco: %u", process_context->PID, nro_pagina, marco);
 
     return marco;
 }
@@ -52,7 +57,7 @@ uint32_t address_traductor(uint32_t nro_pagina, uint32_t desplazamiento, t_cycle
             log_info(process_context->logger, "PID: %d - TLB MISS - Página: %u", process_context->PID, nro_pagina);
             marco = obtener_marco_memoria(nro_pagina, process_context);
             if (marco != -1 && marco != UINT32_MAX) {
-                tlb_add(process_context->PID, nro_pagina, marco); // 
+                tlb_add(process_context->PID, nro_pagina, marco); //  
             }
         }
     }

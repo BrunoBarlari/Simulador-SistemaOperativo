@@ -3,6 +3,7 @@
 
 #include "Include/cpu_main.h"
 #include "Include/Communication/CpuMessageSerialization.h"
+#include "Include/Instrucitions_process/tlb_module.h"
 
 // Estructura de una entrada de caché de páginas
 typedef struct {
@@ -21,7 +22,7 @@ void cache_init(int max_entries, int page_size, const char* algoritmo);
 int cache_substitution();
 
 // Escribe una página en memoria desde la caché
-int cache_mem_write(int pid, uint32_t pagina, void* content);
+int cache_mem_write(int pid, uint32_t pagina, void* content, t_cycle_process* process_context);
 
 // Busca una página en la caché, devuelve puntero a la entrada o NULL
 void* cache_read(int pid, uint32_t page);
@@ -30,13 +31,13 @@ void* cache_read(int pid, uint32_t page);
 void cache_write(int pid, uint32_t page, void* data);
 
 // Carga una página en la caché (con posible reemplazo)
-void cache_load_page(int pid, uint32_t page, void* content, bool modified);
+void cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycle_process* process_context);
 
 // Marca una página como modificada
 void cache_mark_modified(int pid, uint32_t page);
 
 // Desaloja todas las páginas de un proceso (escribe las modificadas en memoria)
-int cache_clear_process(int pid);
+int cache_clear_process(int pid, t_cycle_process* process_context);
 
 // Limpia toda la caché
 void cache_clear(void);

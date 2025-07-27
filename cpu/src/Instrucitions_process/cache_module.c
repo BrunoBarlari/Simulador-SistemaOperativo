@@ -11,6 +11,7 @@ static enum { CLOCK, CLOCK_M} cache_algoritmo = CLOCK;//
 
 
 
+
 // Inicializar la caché de páginas
 void cache_init(int max_entries, int page_size, const char* algoritmo) {
     cache_max_entries = max_entries;
@@ -36,7 +37,7 @@ cache_entry_t* cache_find_page(int pid, uint32_t page) {
 }
 
 // Cargar una página en la caché (reemplazo si es necesario)
-void cache_load_page(int pid, uint32_t page, void* content, bool modified) {
+void cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycle_process* process_context) {
     // Buscar espacio libre
     for (int i = 0; i < cache_max_entries; i++) {
         if (!cache[i].content) {
@@ -53,7 +54,7 @@ void cache_load_page(int pid, uint32_t page, void* content, bool modified) {
     int cacheVictimIndex = cache_substitution();
     // Si la víctima está modificada, escribir en memoria antes de reemplazar
     if (cache[cacheVictimIndex].modified) {
-        cache_mem_write(cache[cacheVictimIndex].pid, cache[cacheVictimIndex].page, cache[cacheVictimIndex].content);
+        cache_mem_write(cache[cacheVictimIndex].pid, cache[cacheVictimIndex].page, cache[cacheVictimIndex].content, process_context);
     }   
 
     free(cache[cacheVictimIndex].content);
@@ -64,6 +65,7 @@ void cache_load_page(int pid, uint32_t page, void* content, bool modified) {
     cache[cacheVictimIndex].modified = modified;
     cache[cacheVictimIndex].use = true;
     // Log obligatorio Página ingresada en Caché: “PID: <PID> - Cache Add - Pagina: <NUMERO_PAGINA>”); 
+    log_info(process_context->logger, "PID: %d - Cache Add - Página: %u", pid, page);
 }
 
 // Algoritmo de reemplazo CLOCK/CLOCK-M
@@ -110,11 +112,11 @@ void cache_write(int pid, uint32_t pagina, void* datos) {
 }
 
 // Al desalojar un proceso, escribir todas las páginas modificadas en memoria y limpiar la caché
-int cache_clear_process(int pid) {
+int cache_clear_process(int pid, t_cycle_process* process_context) {
     for (int i = 0; i < cache_max_entries; i++) {
         if (cache[i].content && cache[i].pid == pid) {
             if (cache[i].modified) {
-                if(cache_mem_write(cache[i].pid, cache[i].page, cache[i].content) == EXIT_FAILURE) {
+                if(cache_mem_write(cache[i].pid, cache[i].page, cache[i].content, process_context) == EXIT_FAILURE) {
                     return EXIT_FAILURE; // Indica error al escribir en memoria
                 }
             }
@@ -136,11 +138,14 @@ void cache_clear() {
 }
 
 // Escribir una página en memoria principal (debe implementarse según tu protocolo)
-int cache_mem_write(int pid, uint32_t pagina, void* content) {
-    if(send_write_to_mem(pid, pagina, content, cache_page_size) == EXIT_FAILURE) {
+int cache_mem_write(int pid, uint32_t pagina, void* content, t_cycle_process* process_context) {
+    // Calculo direccion física
+    uint32_t direccion_fisica = address_traductor(pagina, 0, process_context);
+    if (send_write_to_mem(process_context, direccion_fisica, sizeof(content), content) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
     // Log obligatorio Página Actualizada de Caché a Memoria: “PID: <PID> - Memory Update - Página: <NUMERO_PAGINA> - Frame: <FRAME_EN_MEMORIA_PRINCIPAL>”
+    log_info(process_context->logger, "PID: %d - Memory Update - Página: %u - Frame: %u", pid, pagina, direccion_fisica);
     return EXIT_SUCCESS;
 }
 

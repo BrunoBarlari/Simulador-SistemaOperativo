@@ -752,7 +752,5 @@ int receive_page_content(t_cycle_process *process_context, uint32_t page_size, c
         free(*page_content);
         return EXIT_FAILURE;
     }
-
-    log_debug(process_context->logger, "Contenido de la página recibido: tamaño=%d", page_size);
     return EXIT_SUCCESS;
 }

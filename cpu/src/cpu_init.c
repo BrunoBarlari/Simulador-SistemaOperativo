@@ -31,7 +31,7 @@ void * initialize_process_context(t_cycle_process *process_context, int socket_d
     return NULL;
 }
 
-void * iniatilize_cache_params(int max_entries, int page_size, const char* algoritmo, t_log *logger) {
+void * initialize_cache_params(int max_entries, int page_size, const char* algoritmo, t_log *logger) {
     cache_init(max_entries, page_size, algoritmo);
     log_debug(logger, "Caché inicializada con %d entradas, tamaño de página %d y algoritmo %s",
              max_entries, page_size, algoritmo);
@@ -72,6 +72,19 @@ int  handshake_with_memory(t_cycle_process *process_context) {
     log_debug(process_context->logger, "Parámetros de memoria recibidos: page_size=%d, entries_per_table=%d, levels_of_tables=%d",
               mem_params->page_size, mem_params->entries_per_table, mem_params->levels_of_tables);
 
+    return EXIT_SUCCESS;
+}
+
+int validate_arguments(int argc, char *argv[]) {
+    if (argc < 2) {
+        fprintf(stderr, "Error: Debe especificar el ID de la CPU como argumento.\n");
+        return EXIT_FAILURE;
+    }
+    // Valido si es un INT mayor a 0
+    if (atoi(argv[1]) <= 0) {
+        fprintf(stderr, "Error: El ID de la CPU debe ser un entero positivo.\n");
+        return EXIT_FAILURE;
+    }
     return EXIT_SUCCESS;
 }
 
