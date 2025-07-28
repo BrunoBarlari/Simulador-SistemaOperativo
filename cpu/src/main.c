@@ -194,9 +194,7 @@ int main(int argc, char *argv[])
                     process_context->conection_failed = true;
                     break;
                 }
-                log_debug(process_context->logger, "Entradas de caché y TLB limpiadas correctamente para el PID %d", process_context->PID);
-
-
+   
                 //Envio opcode DESALOJO
                 if(send(process_context->socket_dispatch, &op_code_desalojo, sizeof(op_code_t), 0) == -1) {
                     log_error(process_context->logger, "Error al enviar DESALOJO a Kernel");
