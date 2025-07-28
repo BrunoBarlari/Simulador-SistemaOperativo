@@ -64,23 +64,17 @@ void * inst_write(int direccion, char* datos, t_cycle_process *process_context)
         free(buffer_pagina);
         return NULL;
     }
+    // Escribir pagina antes de cargarla
+    memcpy(buffer_pagina + desplazamiento, datos, tamanio);
+    log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
+
     // Cargar en caché y luego escribir sobre esa copia
-    if(cache_load_page(process_context->PID, nro_pagina, buffer_pagina, false, process_context) == EXIT_FAILURE) {
+    if(cache_load_page(process_context->PID, nro_pagina, buffer_pagina, true, process_context) == EXIT_FAILURE) {
         log_error(process_context->logger, "PID: %d - Error al cargar página en caché", process_context->PID);
         free(buffer_pagina);
         return NULL;
     }
 
-    void* pagina_en_cache = cache_read(process_context->PID, nro_pagina);
-    if (!pagina_en_cache) {
-        log_error(process_context->logger, "PID: %d - Error al acceder a la página recién cargada en caché", process_context->PID);
-        free(buffer_pagina);
-        return NULL;
-    }
-
-    memcpy(pagina_en_cache + desplazamiento, datos, tamanio);
-    cache_mark_modified(process_context->PID, nro_pagina);
-    log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Datos: %s", process_context->PID, nro_pagina, datos);
 
     free(buffer_pagina);
     return NULL;
