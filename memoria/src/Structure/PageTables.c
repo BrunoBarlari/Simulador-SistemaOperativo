@@ -17,7 +17,7 @@ page_table_t* create_page_table(uint32_t entry_count, bool is_leaf) {
         // Inicializar entradas
         for (uint32_t i = 0; i < entry_count; i++) {
             table->entries[i].frame_number = 0;
-            table->entries[i].present = true; // modificado para que las entradas estén presentes por defecto (sujeto a cambios)
+            table->entries[i].present = false; // modificado para que las entradas estén presentes por defecto (sujeto a cambios)
             table->entries[i].dirty = false;
             table->entries[i].swap_offset = 0;
         }
@@ -96,6 +96,7 @@ void destroy_process_page_tables(process_page_tables_t* process_tables) {
 
 // Función auxiliar para obtener índices de una dirección virtual
 void get_virtual_address_indices(uint32_t virtual_address, uint32_t page_size, uint32_t entries_per_table, uint32_t levels, uint32_t* indices) {
+    uint32_t page_number = virtual_address / page_size;
     uint32_t bits_per_level = 0;
     uint32_t temp = entries_per_table;
     while (temp > 1) {
@@ -106,7 +107,9 @@ void get_virtual_address_indices(uint32_t virtual_address, uint32_t page_size, u
     uint32_t mask = (1 << bits_per_level) - 1;
     
     for (uint32_t i = 0; i < levels; i++) {
-        indices[i] = (virtual_address >> (bits_per_level * (levels - 1 - i))) & mask;
+        // >>> LÍNEA A MODIFICAR <<<
+        // Usa 'page_number' para los cálculos, no 'virtual_address'.
+        indices[i] = (page_number >> (bits_per_level * (levels - 1 - i))) & mask;
     }
 }
 

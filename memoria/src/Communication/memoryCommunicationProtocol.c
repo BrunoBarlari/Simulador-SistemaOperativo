@@ -391,13 +391,6 @@ void handle_write_memory(int socket_connection, t_log* logger) {
         return;
     }
 
-    if (recv(socket_connection, page_buffer, page_size, MSG_WAITALL) != page_size) {
-        log_error(logger, "Error al recibir el contenido de la página desde la CPU");
-        free(page_buffer);
-        send_write_response(socket_connection, false, logger);
-        return;
-    }
-
     log_info(logger, "## PID: %u - Solicitud de Escritura de Página - Dir. Virtual: %u", pid, virtual_address);
     
     // **CORRECCIÓN 4: Llamar a la función que escribe la página completa.**
