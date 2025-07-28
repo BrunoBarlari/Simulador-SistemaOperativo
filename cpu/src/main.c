@@ -187,6 +187,16 @@ int main(int argc, char *argv[])
             if (process_context->interrupt_received)
             {
                 log_debug(process_context->logger, "Interrupción recibida. PID: %d", process_context->PID);
+                //Limpio Entradas
+                if (clear_process_entries(process_context) == EXIT_FAILURE)
+                {
+                    log_error(process_context->logger, "Error al limpiar entradas de caché y TLB para el PID %d", process_context->PID);
+                    process_context->conection_failed = true;
+                    break;
+                }
+                log_debug(process_context->logger, "Entradas de caché y TLB limpiadas correctamente para el PID %d", process_context->PID);
+
+
                 //Envio opcode DESALOJO
                 if(send(process_context->socket_dispatch, &op_code_desalojo, sizeof(op_code_t), 0) == -1) {
                     log_error(process_context->logger, "Error al enviar DESALOJO a Kernel");
@@ -205,17 +215,6 @@ int main(int argc, char *argv[])
                 log_debug(process_context->logger, "No hay interrupción");
             }
             sem_post(&sem_process_interrupt_received);
-            // Checkear si el proceso se desalojó
-            if (process_context->process_returned)
-            {
-                if (clear_process_entries(process_context) == EXIT_FAILURE)
-                {
-                    log_error(process_context->logger, "Error al limpiar entradas de caché y TLB para el PID %d", process_context->PID);
-                    process_context->conection_failed = true;
-                    break;
-                }
-                log_debug(process_context->logger, "Entradas de caché y TLB limpiadas correctamente para el PID %d", process_context->PID);
-            }
         }
     }
     // Liberar recursos

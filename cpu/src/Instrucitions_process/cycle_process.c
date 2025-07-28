@@ -170,6 +170,15 @@ void * inst_goto(int jump, t_cycle_process* process_context)
 void * inst_io(char * dipositivo,int tiempo, t_cycle_process *process_context) //Bloquea
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: IO - %s %d", process_context->PID, dipositivo, tiempo);
+    //Limpio Entradas
+    if (clear_process_entries(process_context) == EXIT_FAILURE)
+    {
+        log_error(process_context->logger, "Error al limpiar entradas de caché y TLB para el PID %d", process_context->PID);
+        process_context->conection_failed = true;
+        break;
+    }
+    log_debug(process_context->logger, "Entradas de caché y TLB limpiadas correctamente para el PID %d", process_context->PID);
+
     serialize_io_instruction(process_context, dipositivo, tiempo);
     
     return NULL;
@@ -185,6 +194,15 @@ void * inst_init_proc(char* path, int tamanio, t_cycle_process *process_context)
 void * inst_dump_memory(t_cycle_process *process_context) //Bloquea
 {
     log_info(process_context->logger, "## PID: %d - Ejecutando: DUMP_MEMORY", process_context->PID);
+    //Limpio Entradas
+    if (clear_process_entries(process_context) == EXIT_FAILURE)
+    {
+        log_error(process_context->logger, "Error al limpiar entradas de caché y TLB para el PID %d", process_context->PID);
+        process_context->conection_failed = true;
+        break;
+    }
+    log_debug(process_context->logger, "Entradas de caché y TLB limpiadas correctamente para el PID %d", process_context->PID);
+
     if (send_dump_memory(process_context) != EXIT_SUCCESS) {
         log_error(process_context->logger, "Error al enviar el dump de memoria");
         return NULL;
@@ -196,6 +214,14 @@ void * inst_dump_memory(t_cycle_process *process_context) //Bloquea
 void * inst_exit(t_cycle_process *process_context) //Bloquea
 {   
     log_info(process_context->logger, "## PID: %d - Ejecutando: EXIT", process_context->PID);
+    //Limpio Entradas
+    if (clear_process_entries(process_context) == EXIT_FAILURE)
+    {
+        log_error(process_context->logger, "Error al limpiar entradas de caché y TLB para el PID %d", process_context->PID);
+        process_context->conection_failed = true;
+        break;
+    }
+    log_debug(process_context->logger, "Entradas de caché y TLB limpiadas correctamente para el PID %d", process_context->PID);
     if(send_exit(process_context) != EXIT_SUCCESS) {
         log_error(process_context->logger, "Error al enviar la instrucción de salida");
         return NULL;

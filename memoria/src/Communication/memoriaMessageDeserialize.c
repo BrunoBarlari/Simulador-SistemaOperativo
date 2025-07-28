@@ -349,7 +349,7 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
     return EXIT_SUCCESS;
 }
 
-int deserialize_write(int socket_connection, uint32_t** PID, uint32_t** address, uint32_t** data_size, char** data, t_log * logger) {
+int deserialize_write(int socket_connection, uint32_t* PID, uint32_t* address, uint32_t* data_size, char** data, t_log * logger) {
     uint32_t stream_size;
     ssize_t bytes = recv(socket_connection, &stream_size, sizeof(uint32_t), MSG_WAITALL);
     if (bytes <= 0 || stream_size < sizeof(uint32_t) * 3) {
@@ -370,48 +370,36 @@ int deserialize_write(int socket_connection, uint32_t** PID, uint32_t** address,
         return EXIT_FAILURE;
     }
 
-    // Reservar memoria para los campos individuales
-    *PID = malloc(sizeof(uint32_t));
-    *address = malloc(sizeof(uint32_t));
-    *data_size = malloc(sizeof(uint32_t));
-    
-    if (!(*PID) || !(*address) || !(*data_size)) {
-        log_error(logger, "No se pudo reservar memoria para PID, address o data_size");
-        free(buffer);
-        if (*PID) free(*PID);
-        if (*address) free(*address);
-        if (*data_size) free(*data_size);
-        return EXIT_FAILURE;
-    }
+    // --- CAMBIOS CLAVE ---
+    // No se hace malloc para PID, address, y data_size.
+    // Se escribe directamente en las direcciones de memoria proporcionadas por el llamador.
 
-    // Copiar campos
-    memcpy(*PID, buffer, sizeof(uint32_t));
-    memcpy(*address, buffer + sizeof(uint32_t), sizeof(uint32_t));
-    memcpy(*data_size, buffer + sizeof(uint32_t) * 2, sizeof(uint32_t));
+    // Copiar campos directamente en los punteros.
+    memcpy(PID, buffer, sizeof(uint32_t));
+    memcpy(address, buffer + sizeof(uint32_t), sizeof(uint32_t));
+    memcpy(data_size, buffer + sizeof(uint32_t) * 2, sizeof(uint32_t));
 
     // Verificación de overflow
-    if (stream_size < sizeof(uint32_t) * 3 + **data_size) {
+    if (stream_size < sizeof(uint32_t) * 3 + *data_size) {
         log_error(logger, "Tamaño de stream no coincide con tamaño de datos");
         free(buffer);
-        free(*PID); free(*address); free(*data_size);
         return EXIT_FAILURE;
     }
 
-    // Reservar y copiar los datos
-    *data = malloc(**data_size + 1); // +1 para '\0'
+    // Reservar y copiar los datos (esta parte ya era correcta)
+    *data = malloc(*data_size + 1); // +1 para '\0'
     if (!(*data)) {
         log_error(logger, "No se pudo reservar memoria para los datos de WRITE");
         free(buffer);
-        free(*PID); free(*address); free(*data_size);
         return EXIT_FAILURE;
     }
 
-    memcpy(*data, buffer + sizeof(uint32_t) * 3, **data_size);
-    (*data)[**data_size] = '\0'; // Terminador nulo seguro
+    memcpy(*data, buffer + sizeof(uint32_t) * 3, *data_size);
+    (*data)[*data_size] = '\0'; // Terminador nulo seguro
 
     free(buffer);
 
-    log_debug(logger, "WRITE deserializado: PID=%u, Address=%u, DataSize=%u, Data=%s", **PID, **address, **data_size, *data);
+    log_debug(logger, "WRITE deserializado: PID=%u, Address=%u, DataSize=%u, Data=%s", *PID, *address, *data_size, *data);
     
     return EXIT_SUCCESS;
 }
