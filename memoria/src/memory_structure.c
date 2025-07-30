@@ -636,7 +636,7 @@ bool read_memory_address(memory_module_t* memory_module, uint32_t pid, uint32_t 
     }
     
     int delay = atoi(memory_module->config->RETARDO_MEMORIA);
-    usleep(delay * 1000);
+    usleep(delay);
 
     // Leer directamente desde la dirección física
     bool success = read_memory_page(memory_module->real_memory, address / process_tables->page_size, buffer, logger);

@@ -30,6 +30,7 @@ static sem_t sem_lts_trigger;
 static sem_t sem_sts_trigger;
 static sem_t sem_ready_queue_updated; // Nuevo semáforo para SRT cuando llega un proceso a READY
 static sem_t process_ended;
+static sem_t waited_for_mts;
 
 // Variable global para controlar el espacio de memoria disponible
 static bool global_memory_space_available;
@@ -1130,6 +1131,14 @@ void trigger_lts_wait()
 void trigger_lts_post()
 {
     sem_post(&sem_lts_trigger);
+}
+
+void post_waited_for_mts(){
+    sem_post(&waited_for_mts);
+}
+
+void wait_waited_for_mts(){
+    sem_wait(&waited_for_mts);
 }
 
 void trigger_sts_wait()

@@ -16,7 +16,6 @@ uint32_t calcular_entrada_nivel(uint32_t nro_pagina, uint32_t nivel) {
 }
 //extern int pedir_marco_a_memoria(uint32_t pid, uint32_t* entradas, uint32_t niveles, t_log* logger, t_cycle_process* process_context);
 
-
 uint32_t obtener_marco_memoria(uint32_t nro_pagina, t_cycle_process* process_context) {
     uint32_t* entradas = malloc(sizeof(uint32_t) * mem_params->levels_of_tables);
     if (!entradas) {

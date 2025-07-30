@@ -202,7 +202,6 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     return;
   }
 
-  
   t_pcb *process = find_process_by_pid(io->pid);
   change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
 
