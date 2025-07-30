@@ -87,7 +87,13 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
     remove_from_blocked_queue_by_pid(pid);
     add_to_exit_queue(process, logger);
   }
-  else if (process->state == BLOCKED)
+  
+  if(process->suspension_timer_accepted==1){
+    wait_waited_for_mts();
+  }
+  
+  
+  if (process->state == BLOCKED)
   {
     
     transition_state(process, READY, logger);
@@ -221,6 +227,10 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   }
   else
   {
+  }
+
+  if(process->suspension_timer_accepted==1){
+    wait_waited_for_mts();
   }
 
   if (process && process->state == BLOCKED)

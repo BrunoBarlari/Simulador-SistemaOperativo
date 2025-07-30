@@ -268,8 +268,7 @@ void handle_suspend_process(int socket_connection, t_log* logger) {
 
     log_info(logger, "[MEMORIA] Suspensión solicitada para proceso %u", pid);
     
-    bool success = 1>0;
-    //suspend_process(g_memory_module, pid, logger);
+    bool success = suspend_process(g_memory_module, pid, logger);
     send_suspend_response(socket_connection, success, logger);
 }
 

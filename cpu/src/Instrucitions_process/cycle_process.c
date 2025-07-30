@@ -14,6 +14,7 @@ void *inst_write(int direccion, char* datos, t_cycle_process *process_context)
     uint32_t total_size = strlen(datos);
     uint32_t offset_datos = 0;
 
+    // Log obligatorio Instrucción Ejecutada: “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”
     log_info(process_context->logger, "## PID: %d - Ejecutando: WRITE - %d %s", process_context->PID, direccion, datos);
 
     while (total_size > 0) {
@@ -23,7 +24,8 @@ void *inst_write(int direccion, char* datos, t_cycle_process *process_context)
         uint32_t to_write = total_size < available_space ? total_size : available_space;
 
         // Tomar el pedazo a escribir
-        char* subdato = strndup(datos + offset_datos, to_write);
+        char* subdato = calloc(to_write + 1, 1);  // Asegura terminador nulo
+        memcpy(subdato, datos + offset_datos, to_write);
 
         if (!cache_is_enabled()) {
             // Caché deshabilitada: escribir directamente en memoria

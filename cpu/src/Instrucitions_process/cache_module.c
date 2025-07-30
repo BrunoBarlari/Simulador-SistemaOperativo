@@ -3,13 +3,11 @@
 // Variables globales de la caché
 static cache_entry_t* cache = NULL;
 static int cache_max_entries = 0; //
-static int cache_delay = 0; //
+static int cache_delay_time = 0; //
 static int cache_page_size = 0;
 static int clock_pointer = 0;
 static bool cache_enabled = false; //
 static enum { CLOCK, CLOCK_M} cache_algoritmo = CLOCK;//
-
-
 
 
 // Inicializar la caché de páginas
@@ -27,6 +25,8 @@ void cache_init(int max_entries, int page_size, const char* algoritmo) {
 
 // Buscar una página en la caché
 cache_entry_t* cache_find_page(int pid, uint32_t page) {
+    // Esperar el retardo de la caché
+    cache_delay();
     for (int i = 0; i < cache_max_entries; i++) {
         if (cache[i].content && cache[i].pid == pid && cache[i].page == page) {
             cache[i].use = true;
@@ -38,6 +38,8 @@ cache_entry_t* cache_find_page(int pid, uint32_t page) {
 
 // Cargar una página en la caché (reemplazo si es necesario)
 int cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycle_process* process_context) {
+    // Esperar el retardo de la caché
+    cache_delay();
     // Log del contenido
     log_debug(process_context->logger, "PID: %d - Cache Load - Página: %u, Contenido: %s", pid, page, (char*)content);
     // Buscar espacio libre
@@ -106,12 +108,16 @@ void cache_mark_modified(int pid, uint32_t page) {
 
 // Leer una página (devuelve puntero a datos en caché o NULL)
 void* cache_read(int pid, uint32_t page) {
+    // Esperar el retardo de la caché
+    cache_delay();    
     cache_entry_t* entry = cache_find_page(pid, page);
     return entry ? entry->content : NULL;
 }
 
 // Escribir datos en una página de la caché
 void cache_write(int pid, uint32_t pagina, void* datos) {
+    // Esperar el retardo de la caché
+    cache_delay();    
     cache_entry_t* entry = cache_find_page(pid, pagina);
     if (entry) {
         memcpy(entry->content, datos, cache_page_size);
@@ -121,6 +127,8 @@ void cache_write(int pid, uint32_t pagina, void* datos) {
 
 // Al desalojar un proceso, escribir todas las páginas modificadas en memoria y limpiar la caché
 int cache_clear_process(int pid, t_cycle_process* process_context) {
+    // Esperar el retardo de la caché
+    cache_delay();    
     for (int i = 0; i < cache_max_entries; i++) {
         if (cache[i].content && cache[i].pid == pid) {
             if (cache[i].modified) {
@@ -160,4 +168,11 @@ int cache_mem_write(int pid, uint32_t pagina, void* content, t_cycle_process* pr
 
 bool cache_is_enabled() {
     return cache_enabled;
+}
+
+void cache_delay()
+{
+    if (cache_delay_time > 0) {
+        usleep(cache_delay_time*1000); // Convertir a microsegundos
+    }
 }

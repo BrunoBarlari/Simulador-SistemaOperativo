@@ -134,7 +134,7 @@ int main(int argc, char *argv[])
             int tiempo_sleep = recv->time;
 
            
-            usleep(tiempo_sleep);
+            usleep(tiempo_sleep*1000);
             
 
             if (is_io_exit_requested())
