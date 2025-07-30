@@ -1,5 +1,9 @@
 #include "Include/Instrucitions_process/cache_module.h"
 
+// Inicializo funcs privadas
+void cache_delay();
+
+
 // Variables globales de la caché
 static cache_entry_t* cache = NULL;
 static int cache_max_entries = 0; //

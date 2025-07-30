@@ -292,8 +292,17 @@ void *suspension_timer_thread(void *args)
 
     t_pcb *process = find_process_by_pid(pid);
 
+    int blocked_count_before = process->ME.blocked_count;
+
     // Esperar el tiempo de suspensión
     usleep(suspension_time_ms*1000);
+
+    int blocked_count_after = process->ME.blocked_count;
+
+    if(blocked_count_after > blocked_count_before){
+        process->suspension_timer_active = 0;
+        return NULL;
+    }
 
     printf("SE HACEN LOS CHECKEOS PARA EL PROCESO %i \n", pid);
 

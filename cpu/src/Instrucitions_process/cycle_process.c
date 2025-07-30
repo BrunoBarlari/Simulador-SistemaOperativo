@@ -43,7 +43,7 @@ void *inst_write(int direccion, char* datos, t_cycle_process *process_context)
             if (!contenido_pagina) {
                 log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
                 uint32_t direccion_fisica = address_traductor(nro_pagina, 0, process_context);
-                void* buffer_pagina = malloc(mem_params->page_size);
+                void* buffer_pagina = calloc(mem_params->page_size, 1); 
 
                 if (serialize_read_page_from_mem(process_context, direccion_fisica, mem_params->page_size) == EXIT_FAILURE ||
                     receive_page_content(process_context, mem_params->page_size, buffer_pagina) == EXIT_FAILURE ||
@@ -102,7 +102,7 @@ void *inst_read(int direccion, int tamanio, t_cycle_process *process_context)
             if (!contenido_pagina) {
                 log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
                 uint32_t direccion_fisica = address_traductor(nro_pagina, 0, process_context);
-                void* buffer_pagina = malloc(mem_params->page_size);
+                void* buffer_pagina = calloc(mem_params->page_size, 1); 
                 if (!buffer_pagina) {
                     log_error(process_context->logger, "PID: %d - Error al alocar buffer para leer página", process_context->PID);
                     free(datos_leidos);
