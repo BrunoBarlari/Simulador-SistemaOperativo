@@ -38,6 +38,8 @@ cache_entry_t* cache_find_page(int pid, uint32_t page) {
 
 // Cargar una página en la caché (reemplazo si es necesario)
 int cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycle_process* process_context) {
+    // Log del contenido
+    log_debug(process_context->logger, "PID: %d - Cache Load - Página: %u, Contenido: %s", pid, page, (char*)content);
     // Buscar espacio libre
     for (int i = 0; i < cache_max_entries; i++) {
         if (!cache[i].content) {
@@ -123,6 +125,7 @@ int cache_clear_process(int pid, t_cycle_process* process_context) {
         if (cache[i].content && cache[i].pid == pid) {
             if (cache[i].modified) {
                 if(cache_mem_write(cache[i].pid, cache[i].page, cache[i].content, process_context) == EXIT_FAILURE) {
+                    log_error(process_context->logger, "Error al escribir página %u del PID %d en memoria", cache[i].page, pid);
                     return EXIT_FAILURE; // Indica error al escribir en memoria
                 }
             }
@@ -145,13 +148,13 @@ void cache_clear() {
 
 // Escribir una página en memoria principal (debe implementarse según tu protocolo)
 int cache_mem_write(int pid, uint32_t pagina, void* content, t_cycle_process* process_context) {
-    // Calculo direccion física
-    uint32_t direccion_fisica = address_traductor(pagina, 0, process_context);
-    if (send_write_to_mem(process_context, direccion_fisica, sizeof(content), content) == EXIT_FAILURE) {
+    // Calculo direccion marco
+    uint32_t marco = address_traductor(pagina, 0, process_context);
+    if (send_write_to_mem(process_context, marco, cache_page_size, content) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
     // Log obligatorio Página Actualizada de Caché a Memoria: “PID: <PID> - Memory Update - Página: <NUMERO_PAGINA> - Frame: <FRAME_EN_MEMORIA_PRINCIPAL>”
-    log_info(process_context->logger, "PID: %d - Memory Update - Página: %u - Frame: %u", pid, pagina, direccion_fisica);
+    log_info(process_context->logger, "PID: %d - Memory Update - Página: %u - Frame: %u", pid, pagina, marco);
     return EXIT_SUCCESS;
 }
 

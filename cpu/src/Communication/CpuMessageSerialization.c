@@ -700,8 +700,8 @@ int send_write_to_mem(t_cycle_process *process_context, uint32_t write_address, 
         log_error(process_context->logger, "Error al serializar WRITE a memoria");
         return EXIT_FAILURE;
     }
-    log_debug(process_context->logger, "WRITE serializado y enviado: PID=%d, write_address=%d, write_data_size=%d", 
-              process_context->PID, write_address, write_data_size);
+    log_debug(process_context->logger, "WRITE serializado y enviado: PID=%d, write_address=%d, write_data_size=%d, write_data='%s'",
+              process_context->PID, write_address, write_data_size, write_data);
     // Esperar respuesta de memoria (op_code y stream_size)
     op_code_t response_op_code;
     ssize_t bytes = recv(process_context->socket_memoria, &response_op_code, sizeof(op_code_t), 0);
