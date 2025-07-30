@@ -58,9 +58,8 @@ void serialize_ask_for_space(uint32_t pid, uint32_t process_size, int socket_con
 
 void serialize_ask_for_space2(uint32_t pid, uint32_t process_size, int socket_conexion)
 {
-    op_code_t op_code = DES_SUSP_PROCESS;
-    printf("[DEBUG] Kernel enviando ASK_FOR_SPACE: op_code=%d (0x%x), pid=%u, process_size=%u, socket=%d\n", op_code, op_code, pid, process_size, socket_conexion);
-
+    op_code_t op_code = SUSP_PROCESS;
+   
     // Tamaño total del paquete: op_code + pid + process_size
     const size_t package_size = sizeof(op_code_t) + sizeof(uint32_t) + sizeof(uint32_t);
     void *buffer = malloc(package_size);
@@ -83,6 +82,8 @@ void serialize_ask_for_space2(uint32_t pid, uint32_t process_size, int socket_co
     // Liberar el buffer
     free(buffer);
 }
+
+
 
 void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int socket_conexion)
 {

@@ -259,10 +259,10 @@ void handle_suspend_process(int socket_connection, t_log* logger) {
     }
 
     // Recibir PID del proceso
-    uint32_t pid;
-    if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0) {
-        log_error(logger, "Error al recibir PID para suspensión");
-        send_suspend_response(socket_connection, false, logger);
+   uint32_t pid, process_size;
+    if (recv(socket_connection, &pid, sizeof(uint32_t), 0) <= 0 ||
+        recv(socket_connection, &process_size, sizeof(uint32_t), 0) <= 0) {
+        log_error(logger, "Error al recibir PID y process_size para ASK_FOR_SPACE");
         return;
     }
 

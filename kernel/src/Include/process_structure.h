@@ -62,6 +62,7 @@ typedef struct
     // Para Planificador de Mediano Plazo (Suspensión)
     pthread_t suspension_timer;  // ID del hilo timer para suspensión (si está en BLOCKED)
     uint32_t suspension_timer_active; // Flag para indicar si el timer de suspensión está corriendo
+    uint32_t suspension_timer_accepted; // Flag para indicar si el timer de suspensión está corriendo
 
     struct timespec cpu_init_time; // TODO: con esto vamos a usar el sjf
 

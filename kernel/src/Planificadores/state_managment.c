@@ -30,6 +30,7 @@ static sem_t sem_lts_trigger;
 static sem_t sem_sts_trigger;
 static sem_t sem_ready_queue_updated; // Nuevo semáforo para SRT cuando llega un proceso a READY
 static sem_t process_ended;
+static sem_t waited_for_mts;
 
 // Variable global para controlar el espacio de memoria disponible
 static bool global_memory_space_available;
@@ -1132,6 +1133,14 @@ void trigger_lts_post()
     sem_post(&sem_lts_trigger);
 }
 
+void post_waited_for_mts(){
+    sem_post(&waited_for_mts);
+}
+
+void wait_waited_for_mts(){
+    sem_wait(&waited_for_mts);
+}
+
 void trigger_sts_wait()
 {
     sem_wait(&sem_sts_trigger);
@@ -1259,23 +1268,20 @@ uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end)
     long diff_sec = end->tv_sec - start->tv_sec;
     long diff_nsec = end->tv_nsec - start->tv_nsec;
 
-    // Ajustar si los nanosegundos son negativos
     if (diff_nsec < 0)
     {
         diff_sec--;
-        diff_nsec += 1000000000L; // 1 segundo en nanosegundos
+        diff_nsec += 1000000000L;
     }
 
-    // Convertir a nanosegundos totales
-    uint64_t total_nsec = (uint64_t)(diff_sec * 1000000000L + diff_nsec);
+    uint64_t total_ms = ((uint64_t)diff_sec * 1000) + (diff_nsec / 1000000);
 
-    // Verificar overflow para uint32_t y truncar si es necesario
-    if (total_nsec > UINT32_MAX)
+    if (total_ms > UINT32_MAX)
     {
         return UINT32_MAX;
     }
 
-    return (uint32_t)total_nsec;
+    return (uint32_t)total_ms;
 }
 
 // void log_sem(t_log logger){

@@ -68,7 +68,7 @@ typedef enum
 
     // CPU operations
     INST_REQUEST = 48,
-    SUSP_PROCESS=49,
+    SUSP_PROCESS=63,
     DES_SUSP_PROCESS=50,
     MEM_PARAMETERS=51,
     DESALOJO=52,

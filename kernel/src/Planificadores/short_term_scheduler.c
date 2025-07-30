@@ -237,6 +237,7 @@ void *short_term_scheduler_loop(void *void_args)
     while (*(actual_args->kernel_running_flag))
     {
         trigger_sts_wait();
+        
 
         if (!should_continue_execution(actual_args->kernel_running_flag, logger))
         {

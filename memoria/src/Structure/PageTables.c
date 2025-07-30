@@ -126,7 +126,7 @@ uint32_t translate_virtual_address(process_page_tables_t* tables, uint32_t virtu
     
     // Navegar por los niveles de tablas
     for (uint32_t level = 0; level < tables->levels - 1; level++) {
-        usleep(memory_delay);
+        usleep(memory_delay*1000);
         uint32_t index = indices[level];
         
         if (index >= current_table->entry_count) {
@@ -143,7 +143,7 @@ uint32_t translate_virtual_address(process_page_tables_t* tables, uint32_t virtu
     }
     
     // Llegamos a la tabla de nivel más bajo
-    usleep(memory_delay);
+    usleep(memory_delay*1000);
     uint32_t final_index = indices[tables->levels - 1];
     
     if (final_index >= current_table->entry_count) {
