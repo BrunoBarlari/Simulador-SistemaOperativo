@@ -273,7 +273,7 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
 
         case READ: {
             // [direccion][tamaño]
-            uint32_t address = instruction->operand1;
+            uint32_t address = atoi(instruction->operand1);
             uint32_t size = atoi(instruction->operand2);
             stream_size = sizeof(uint32_t) * 2;
             stream = malloc(stream_size);

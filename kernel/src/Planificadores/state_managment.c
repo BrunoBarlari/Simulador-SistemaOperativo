@@ -1052,6 +1052,29 @@ t_pcb *pop_smallest_cpu_time_from_ready_queue()
     return smallest_pcb;
 }
 
+void print_ready_queue_pids()
+{
+    pthread_mutex_lock(&mutex_ready);
+
+    if (queue_is_empty(READY_queue)) {
+        printf("READY queue is empty.\n");
+    } else {
+        t_list *ready_list = READY_queue->elements;
+        printf("PIDs en READY queue: [");
+        
+        for (int i = 0; i < list_size(ready_list); i++) {
+            t_pcb *pcb = (t_pcb *)list_get(ready_list, i);
+            printf("%d", pcb->pid);
+            if (i < list_size(ready_list) - 1)
+                printf(", ");
+        }
+
+        printf("]\n");
+    }
+
+    pthread_mutex_unlock(&mutex_ready);
+}
+
 // ================================================================================
 // FUNCIONES DE VERIFICACIÓN DE ESTADO VACÍO - ORDENADAS POR ESTADO
 // ================================================================================
