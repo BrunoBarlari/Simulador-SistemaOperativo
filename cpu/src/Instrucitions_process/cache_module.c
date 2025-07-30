@@ -165,6 +165,8 @@ int cache_mem_write(int pid, uint32_t pagina, void* content, t_cycle_process* pr
     if (send_write_to_mem(process_context, marco, cache_page_size, content) == EXIT_FAILURE) {
         return EXIT_FAILURE;
     }
+    // Log Pagina y contenido enviada
+    log_debug(process_context->logger, "PID: %d - Cache send to MEM - Página: %u, Contenido: %s", pid, pagina, (char*)content);
     // Log obligatorio Página Actualizada de Caché a Memoria: “PID: <PID> - Memory Update - Página: <NUMERO_PAGINA> - Frame: <FRAME_EN_MEMORIA_PRINCIPAL>”
     log_info(process_context->logger, "PID: %d - Memory Update - Página: %u - Frame: %u", pid, pagina, marco);
     return EXIT_SUCCESS;

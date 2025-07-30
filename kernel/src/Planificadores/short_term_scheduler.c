@@ -36,7 +36,9 @@ static void execute_process_fifo(t_log *logger)
 static void execute_process_sjf(t_log *logger)
 {
     wait_free_cpus();
+    print_ready_queue_pids();
     t_pcb *process_to_execute = pop_smallest_cpu_time_from_ready_queue();
+    printf("EL PROCESO QUE ELIJO ES %i", process_to_execute->pid);
     if (process_to_execute == NULL)
     {
         log_debug(logger, "STS: No hay procesos disponibles en READY para SJF");
@@ -54,7 +56,7 @@ static void execute_process_sjf(t_log *logger)
     clock_gettime(CLOCK_REALTIME, &process_to_execute->cpu_init_time);
 
     serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
-    log_debug(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida a las %ld.%09ld segundos\n", process_to_execute->pid, process_to_execute->cpu_init_time.tv_sec, process_to_execute->cpu_init_time.tv_nsec);
+    log_info(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida a las %ld.%09ld segundos\n", process_to_execute->pid, process_to_execute->cpu_init_time.tv_sec, process_to_execute->cpu_init_time.tv_nsec);
 }
 
 /**

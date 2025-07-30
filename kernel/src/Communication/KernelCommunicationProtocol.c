@@ -147,8 +147,12 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   clock_gettime(CLOCK_REALTIME, &actual);
 
   process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
+
+  log_info(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de llegada a las %ld.%09ld segundos\n", process->pid, actual.tv_sec, actual.tv_nsec);
  
   calculate_next_burst(process);
+
+  printf("La proxima rafaga del proceso %i es de %i",process->pid,process->estimated_burst);
 
  
   if (is_io_device_connected(io_nombre))
