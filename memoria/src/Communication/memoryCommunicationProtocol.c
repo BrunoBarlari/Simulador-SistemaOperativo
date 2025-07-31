@@ -378,32 +378,32 @@ void handle_write_memory(int socket_connection, t_log* logger) {
         return;
     }
 
-    // **CORRECCIÓN 1: Declarar variables locales, no punteros.**
-    uint32_t pid, virtual_address, page_size;
-    void* page_buffer = NULL;
+    // Deserializar la petición de escritura
+    uint32_t pid, virtual_address, data_size;
+    char* data_buffer = NULL;
 
-    if (deserialize_write(socket_connection, &pid, &virtual_address, &page_size, &page_buffer, logger) == EXIT_FAILURE) {
+    if (deserialize_write(socket_connection, &pid, &virtual_address, &data_size, &data_buffer, logger) == EXIT_FAILURE) {
         log_error(logger, "Error al recibir los datos para la escritura en memoria");
         send_write_response(socket_connection, false, logger);
         return;
     }
 
-    if (page_buffer == NULL) {
-        log_error(logger, "Error al alocar buffer para recibir la página (PID: %u)", pid);
+    if (data_buffer == NULL) {
+        log_error(logger, "Error al alocar buffer para recibir los datos (PID: %u)", pid);
         send_write_response(socket_connection, false, logger);
         return;
     }
 
-    log_info(logger, "## PID: %u - Solicitud de Escritura de Página - Dir. Virtual: %u", pid, virtual_address);
+    log_info(logger, "## PID: %u - Solicitud de Escritura - Dir. Virtual: %u, Tamaño: %u bytes", pid, virtual_address, data_size);
     
-    // **CORRECCIÓN 4: Llamar a la función que escribe la página completa.**
-    bool success = write_memory_page_virtual(g_memory_module, pid, virtual_address, page_buffer, logger);
+    // Escribir únicamente el buffer de datos en la dirección virtual especificada
+    bool success = write_memory_buffer_virtual(g_memory_module, pid, virtual_address, data_buffer, data_size, logger);
     
-    // La función send_write_response ya es correcta, no necesita cambios.
+    // Enviar respuesta
     send_write_response(socket_connection, success, logger);
     
-    // **CORRECCIÓN 5: Liberar el búfer.**
-    free(page_buffer);
+    // Liberar el buffer
+    free(data_buffer);
 }
 
 //Función para enviar parametros a CPU

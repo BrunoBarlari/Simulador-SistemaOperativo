@@ -254,19 +254,32 @@ void free_swap_space(swap_memory_t* swap_memory, uint32_t offset, uint32_t size)
 }
 
 void remove_process_from_swap(swap_memory_t* swap_memory, uint32_t pid, t_log* logger) {
-    if (swap_memory == NULL) return;
+    if (swap_memory == NULL) {
+        log_warning(logger, "SWAP inválido para remover proceso %u", pid);
+        return;
+    }
     
     uint32_t removed_count = 0;
+    uint32_t total_size_freed = 0;
+    
     for (uint32_t i = 0; i < swap_memory->entry_count; i++) {
         swap_entry_t* entry = &swap_memory->entries[i];
         if (entry->is_valid && entry->pid == pid) {
+            log_debug(logger, "Removiendo página de SWAP: PID=%u, Page=%u, Offset=%u, Size=%u", 
+                     pid, entry->page_number, entry->offset, entry->size);
             free_swap_space(swap_memory, entry->offset, entry->size);
+            total_size_freed += entry->size;
             entry->is_valid = false;
             removed_count++;
         }
     }
     
-    log_info(logger, "Proceso removido de SWAP: PID=%u, Páginas removidas=%u", pid, removed_count);
+    if (removed_count > 0) {
+        log_info(logger, "Proceso removido de SWAP: PID=%u, Páginas removidas=%u, Tamaño total liberado=%u bytes", 
+                pid, removed_count, total_size_freed);
+    } else {
+        log_debug(logger, "Proceso %u no tenía páginas en SWAP", pid);
+    }
 }
 
 // Funciones auxiliares para gestión de bloques
