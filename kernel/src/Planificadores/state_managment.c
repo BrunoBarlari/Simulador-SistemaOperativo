@@ -452,9 +452,11 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
 
     sem_post(&sem_exit_process_count);
 
-    serialize_pid(EXIT_INSTRUCTION, pcb->pid, get_mem_socket_exit());
+    int socket = create_mem_socket(logger);
 
-    if (recv(get_mem_socket_exit(), &answer, sizeof(uint32_t), 0) == 0)
+    serialize_pid(EXIT_INSTRUCTION, pcb->pid, socket);
+
+    if (recv(socket, &answer, sizeof(uint32_t), 0) == 0)
     {
         log_error(logger, "Error al recibir respuesta de Memoria al liberar PID %d", pcb->pid);
     }
@@ -467,6 +469,7 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
         post_sem_memory_space();
         post_sem_memory_free();
     }
+    close(socket);
 }
 
 t_pcb *remove_from_new_queue_by_pid(int pid)
@@ -1050,29 +1053,6 @@ t_pcb *pop_smallest_cpu_time_from_ready_queue()
     }
 
     return smallest_pcb;
-}
-
-void print_ready_queue_pids()
-{
-    pthread_mutex_lock(&mutex_ready);
-
-    if (queue_is_empty(READY_queue)) {
-        printf("READY queue is empty.\n");
-    } else {
-        t_list *ready_list = READY_queue->elements;
-        printf("PIDs en READY queue: [");
-        
-        for (int i = 0; i < list_size(ready_list); i++) {
-            t_pcb *pcb = (t_pcb *)list_get(ready_list, i);
-            printf("%d", pcb->pid);
-            if (i < list_size(ready_list) - 1)
-                printf(", ");
-        }
-
-        printf("]\n");
-    }
-
-    pthread_mutex_unlock(&mutex_ready);
 }
 
 // ================================================================================

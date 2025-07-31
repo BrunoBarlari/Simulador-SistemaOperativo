@@ -111,20 +111,23 @@ static bool suspend_process_to_swap(t_pcb * process, t_log *logger)
     log_debug(logger, "MTS: Suspendiendo proceso PID: %d (BLOCKED -> SUSP_BLOCKED)", process->pid);
 
     // Comunicar con memoria para mover el proceso a SWAP
-    serialize_ask_for_space2(process->pid, 1, get_mem_socket_mts());
+    int socket = create_mem_socket(logger);
+    serialize_ask_for_space2(process->pid, 1, socket);
     
-    printf("LE MANDO EL PROCESO %i EFECTIVAMENTE A MEMORIA al socket: %i\n",process->pid,get_mem_socket_mts());
+    printf("LE MANDO EL PROCESO %i EFECTIVAMENTE A MEMORIA al socket: %i\n",process->pid,socket);
     
     // Esperar respuesta de memoria
     uint32_t response = 1;
-    if (recv(get_mem_socket_mts(), &response, sizeof(uint32_t), 0) == 0) 
+    if (recv(socket, &response, sizeof(uint32_t), 0) == 0) 
     {
        log_error(logger, "MTS: Error al recibir respuesta de memoria para suspensión PID: %d", process->pid);
        
        return false;
     }
+
+    close(socket);
     
-    process->suspension_timer_accepted = 0;
+   
     printf("RECIBO EL MENSAJE PARA SUSPENDER A %i y la respuesta es %i\n",process->pid,response);
 
     if (response == 0)
@@ -144,6 +147,7 @@ static bool suspend_process_to_swap(t_pcb * process, t_log *logger)
     // Desactivar el timer de suspensión
     process->suspension_timer_active = 0;
     post_waited_for_mts();
+    process->suspension_timer_accepted = 0;
 
     log_debug(logger, "MTS: Proceso PID: %d suspendido exitosamente", process->pid);
 

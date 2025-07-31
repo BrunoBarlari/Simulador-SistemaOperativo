@@ -36,7 +36,7 @@ static void execute_process_fifo(t_log *logger)
 static void execute_process_sjf(t_log *logger)
 {
     wait_free_cpus();
-    print_ready_queue_pids();
+    //print_ready_queue_pids();
     t_pcb *process_to_execute = pop_smallest_cpu_time_from_ready_queue();
     printf("EL PROCESO QUE ELIJO ES %i", process_to_execute->pid);
     if (process_to_execute == NULL)

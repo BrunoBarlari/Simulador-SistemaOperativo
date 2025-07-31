@@ -74,19 +74,23 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   post_free_cpus();
 
   // send a memoria el pid
- 
-  serialize_pid(DUMP_MEMORY, pid, get_mem_socket_dump());
+
+  int socket = create_mem_socket(logger);
+
+  serialize_pid(DUMP_MEMORY, pid,socket);
  
 
   uint32_t answer;
  
-  if (recv(get_mem_socket_dump(), &answer, sizeof(uint32_t), 0) == 0)
+  if (recv(socket, &answer, sizeof(uint32_t), 0) == 0)
   {
     
     transition_state(process, EXIT, logger);
     remove_from_blocked_queue_by_pid(pid);
     add_to_exit_queue(process, logger);
   }
+
+  close(socket);
   
   if(process->suspension_timer_accepted==1){
     wait_waited_for_mts();
@@ -147,12 +151,8 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   clock_gettime(CLOCK_REALTIME, &actual);
 
   process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
-
-  log_info(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de llegada a las %ld.%09ld segundos\n", process->pid, actual.tv_sec, actual.tv_nsec);
  
   calculate_next_burst(process);
-
-  printf("La proxima rafaga del proceso %i es de %i",process->pid,process->estimated_burst);
 
  
   if (is_io_device_connected(io_nombre))
@@ -261,7 +261,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   free_io_pre_received(io);
 }
 
-static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
+static void handle_sys_exit(int socket_conexion, t_log *logger)
 {
 
   uint32_t pid;
@@ -379,7 +379,7 @@ int handle_io_disconnection(int socket_conexion, t_log *logger)
 static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
                                       t_kernel_config *config, t_log *logger)
 {
-  int mem_socket = get_mem_socket_exit();
+  
 
   switch (op_code)
   {
@@ -412,7 +412,7 @@ static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
     break;
 
   case SYS_EXIT:
-    handle_sys_exit(socket_conexion, mem_socket, logger);
+    handle_sys_exit(socket_conexion, logger);
     break;
 
   case DESALOJO:
