@@ -9,6 +9,7 @@
 #include "Include/process_structure.h"
 // #include <commons/collections/queue.h> // No longer needed
 #include <commons/collections/list.h> // Added for t_list
+#include "Include/state_managment.h"  // Include for semaphores and state management functions
 
 typedef struct
 {
@@ -23,7 +24,9 @@ typedef struct
 void init_cpus_connected_list(void); // Added declaration
 void manage_cpu_dispatch_connection(int cpu_id, int socket_dispatch);
 void manage_cpu_interrupt_connection(int cpu_id, int socket_interrupt);
-CPUs_conectadas_t *find_free_cpu(void);
+CPUs_conectadas_t *find_free_cpu(t_log *logger);
+CPUs_conectadas_t *find_cpu_with_longest_remaining_time(t_log *logger, uint32_t min_remaining_time);
+void liberar_process_in_charge_por_socket_dispatch(int socket_dispatch);
 
 // Consider adding a function to remove/cleanup CPU connections if needed
 

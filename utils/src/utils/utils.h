@@ -55,8 +55,7 @@ typedef enum
     MEMORY_ENDED_PROCESS=27,
     IO_FINISHED_OK=28,
     IO_FINISHED_BAD=29,
-
-
+    
     //Instruction operations
     NOOP = 40,
     READ = 41,
@@ -66,27 +65,19 @@ typedef enum
     INIT_PROC = 45,
     DUMP_MEMORY = 46,
     EXIT_INSTRUCTION = 47,
+
     // CPU operations
     INST_REQUEST = 48,
-
-    
-    // Add other operation codes here as needed
-
+    SUSP_PROCESS=63,
+    DES_SUSP_PROCESS=50,
+    MEM_PARAMETERS=51,
+    DESALOJO=52,
+    INIT_PROC_MEM=53,
+    MMU_ADDRESS_TRANSLATION = 54,
+    PAGE_CONTENT = 55,
+    WRITE_OK = 56,
+    SEND_BAD = 57
 } op_code_t;
-
-typedef enum
-{
-    // Instruction types
-    NOOP = 20,
-    READ = 21,
-    WRITE = 22,
-    GOTO = 23,
-    IO_INSTRUCTION = 24,
-    INIT_PROC = 25,
-    DUMP_MEMORY = 26,
-    EXIT_INSTRUCTION = 27,
-
-} instruction_t;
 
 typedef struct
 {
@@ -106,6 +97,12 @@ typedef struct
     int PID;
     int PC;
 } t_proceso_cpu;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t levels;
+    uint32_t* entries;
+} t_mmu_request;
 
 // Function prototypes
 char *get_config(char *path, char *value, t_log *logger);

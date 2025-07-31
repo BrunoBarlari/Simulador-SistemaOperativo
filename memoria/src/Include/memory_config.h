@@ -20,8 +20,10 @@ typedef struct
     char *PATH_SWAPFILE;
     char *RETARDO_SWAP;
     char *LOG_LEVEL;
-    char *DUMP_PATH;
+    char *DUMP_PATH; 
+    char* PATH_INSTRUCCIONES;
 } t_memory_config;
+
 
 t_memory_config *cargar_configuracion_memoria(const char *path, t_log *logger);
 void destruir_configuracion_memoria(t_memory_config *config);

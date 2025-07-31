@@ -1,34 +1,37 @@
-#ifndef TLB_H
-#define TLB_H
+#ifndef TLB_MODULE_H
+#define TLB_MODULE_H
 
-#include <stdint.h>
-#include <stdbool.h>
-#include <commons/log.h>
+#include "Include/cpu_main.h"
 
-typedef enum { FIFO, LRU } tlb_algoritmo_t;
+// Algoritmos de reemplazo de TLB
+typedef enum {
+    FIFO,
+    LRU
+} tlb_algorithm_t;
 
-typedef struct {
-    int pid;
-    uint32_t pagina;
-    int marco;
-    uint64_t last_used;    // Para LRU
-    uint64_t insert_time;  // Para FIFO
-    bool valido;
-} entrada_tlb;
+// Estructura para la entrada de la TLB como lista enlazada
+typedef struct tlb_entry {
+    int pid;                  // Identificador del proceso
+    uint32_t page;            // Número de página
+    int frame;                // Marco asociado
+    bool valid;               // Indica si la entrada es válida
+    uint64_t insert_time;     // Tiempo de inserción
+    uint64_t last_used;       // Última vez que fue utilizada
+    struct tlb_entry* next;   // Puntero al siguiente nodo
+} tlb_entry_t;
 
-// Inicializa la TLB con cantidad de entradas y algoritmo
-void tlb_init(int max_entries, tlb_algoritmo_t alg);
+// Inicialización de TLB
+void tlb_init(int max_entries, tlb_algorithm_t algorithm);
 
-// Busca un marco en la TLB, devuelve -1 si no está
-int tlb_buscar(int pid, uint32_t pagina, t_log* logger);
+// Operaciones principales
+int tlb_search(int pid, uint32_t page, t_log* logger);
+void tlb_add(int pid, uint32_t page, int frame);
 
-// Agrega una entrada a la TLB (reemplaza si está llena)
-void tlb_agregar(int pid, uint32_t pagina, int marco);
+// Limpieza
+void tlb_clear_pid(int pid);
+void tlb_clear_all(void);
 
-// Limpia todas las entradas de la TLB para un PID (al desalojar proceso)
-void tlb_limpiar_pid(int pid);
+// Verificación de estado
+bool tlb_is_enabled(void);
 
-// Limpia toda la TLB
-void tlb_limpiar_todo(void);
-
-#endif
+#endif // TLB_MODULE_H

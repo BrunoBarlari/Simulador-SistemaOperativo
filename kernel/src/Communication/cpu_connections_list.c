@@ -15,6 +15,21 @@ void init_cpus_connected_list()
     }
 }
 
+void liberar_process_in_charge_por_socket_dispatch(int socket_dispatch)
+{
+    if (cpus_connected_list == NULL)
+        return;
+    for (int i = 0; i < list_size(cpus_connected_list); i++)
+    {
+        CPUs_conectadas_t *cpu_entry = list_get(cpus_connected_list, i);
+        if (cpu_entry->socket_dispatch == socket_dispatch)
+        {
+            cpu_entry->process_in_charge = NULL;
+            return;
+        }
+    }
+}
+
 void manage_cpu_dispatch_connection(int cpu_id, int socket_dispatch)
 {
     if (cpus_connected_list == NULL)
@@ -111,10 +126,11 @@ void manage_cpu_interrupt_connection(int cpu_id, int socket_interrupt)
     list_add(cpus_connected_list, new_cpu_entry);
 }
 
-CPUs_conectadas_t *find_free_cpu()
+CPUs_conectadas_t *find_free_cpu(t_log *logger)
 {
     if (cpus_connected_list == NULL || list_is_empty(cpus_connected_list))
     { // Ensure list is initialized and not empty
+        log_error(logger, "find_free_cpu: La lista de CPUs conectadas no está inicializada o está vacía.");
         return NULL;
     }
     for (int i = 0; i < list_size(cpus_connected_list); i++)
@@ -122,8 +138,57 @@ CPUs_conectadas_t *find_free_cpu()
         CPUs_conectadas_t *cpu_entry = list_get(cpus_connected_list, i);
         if (cpu_entry->process_in_charge == NULL)
         {
+            log_debug(logger, "find_free_cpu: CPU libre encontrada con ID: %d", cpu_entry->dispatch_id);
             return cpu_entry; // CPU libre encontrada
         }
     }
+    // log_error(logger, "find_free_cpu: No se encontró una CPU libre.");
     return NULL; // No se encontró CPU libre
+}
+
+CPUs_conectadas_t *find_cpu_with_longest_remaining_time(t_log *logger, uint32_t min_remaining_time)
+{
+    if (cpus_connected_list == NULL || list_is_empty(cpus_connected_list))
+    {
+        log_error(logger, "find_cpu_with_longest_remaining_time: La lista de CPUs conectadas no está inicializada o está vacía.");
+        return NULL;
+    }
+
+    CPUs_conectadas_t *cpu_with_longest_time = NULL;
+    uint32_t longest_remaining_time = 0;
+
+    for (int i = 0; i < list_size(cpus_connected_list); i++)
+    {
+        CPUs_conectadas_t *cpu_entry = list_get(cpus_connected_list, i);
+        if (cpu_entry != NULL && cpu_entry->process_in_charge != NULL)
+        {
+            t_pcb *current_process = cpu_entry->process_in_charge;
+
+            // Calcular tiempo restante = estimated_burst - tiempo_ejecutado
+            struct timespec current_time;
+            clock_gettime(CLOCK_REALTIME, &current_time);
+            uint32_t tiempo_ejecutado = resta_timespec_ms_u32(&current_process->cpu_init_time, &current_time);
+
+            uint32_t remaining_time = (current_process->estimated_burst > tiempo_ejecutado) ? (current_process->estimated_burst - tiempo_ejecutado) : 0;
+
+            // Si este proceso tiene más tiempo restante que el mínimo y es el mayor encontrado
+            if (remaining_time > min_remaining_time && remaining_time > longest_remaining_time)
+            {
+                longest_remaining_time = remaining_time;
+                cpu_with_longest_time = cpu_entry;
+            }
+        }
+    }
+
+    if (cpu_with_longest_time != NULL)
+    {
+        log_debug(logger, "find_cpu_with_longest_remaining_time: CPU encontrada con proceso PID: %d, tiempo restante: %d ms",
+                  cpu_with_longest_time->process_in_charge->pid, longest_remaining_time);
+    }
+    else
+    {
+        log_debug(logger, "find_cpu_with_longest_remaining_time: No se encontró CPU con tiempo restante mayor a %d ms", min_remaining_time);
+    }
+
+    return cpu_with_longest_time;
 }

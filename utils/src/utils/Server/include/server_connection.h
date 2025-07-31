@@ -27,8 +27,8 @@ typedef struct
 
 int create_socket_server(t_log *logger, char *ip, char *port);
 int wait_clients(t_log *logger, int socket_servidor);
-int handle_clients(t_log *logger, int socket_servidor);
-void process_connections(void *args);
-void close_connections(t_log *logger, int socket, t_config *config);
+// int handle_clients(t_log *logger, int socket_servidor);
+// void process_connections(void *args);
+// void close_connections(t_log *logger, int socket, t_config *config);
 
 #endif /* SERVER_CONNECTION_H_ */

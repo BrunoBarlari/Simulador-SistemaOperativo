@@ -19,7 +19,7 @@ void destroy_pcb(t_pcb *pcb, t_log *logger);
 void update_state_metrics(t_pcb *pcb);
 void update_time_metrics(t_pcb *pcb, t_process_state old_state);
 void print_pcb_metrics(t_pcb *pcb, t_log *logger);
-int calculate_next_burst(t_pcb *pcb, t_kernel_config *config);
+int calculate_next_burst(t_pcb *pcb);
 const char *process_state_to_string(t_process_state state);
 uint64_t timespec_diff_ns(struct timespec *start, struct timespec *end);
 
@@ -32,5 +32,8 @@ static void _initialize_time_metrics(t_pcb *pcb);
 static void _initialize_scheduling_fields(t_pcb *pcb, t_kernel_config *config);
 static void _initialize_suspension_fields(t_pcb *pcb);
 static void _initialize_io_fields(t_pcb *pcb);
+
+
+extern double alpha;
 
 #endif /* KERNEL_STRUCTURE_H_ */

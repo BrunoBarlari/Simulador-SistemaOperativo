@@ -49,7 +49,7 @@ int create_socket_server(t_log *logger, char *ip, char *port)
     return socket_servidor;
 }
 
-// Acepta una conexión entrante
+// // Acepta una conexión entrante
 int wait_clients(t_log *logger, int socket_servidor)
 {
     int socket_conexion = accept(socket_servidor, NULL, NULL);
@@ -64,67 +64,67 @@ int wait_clients(t_log *logger, int socket_servidor)
     return socket_conexion;
 }
 
-// Atiende a los clientes en hilos separados
-int handle_clients(t_log *logger, int socket_servidor)
-{
-    int socket_conexion = wait_clients(logger, socket_servidor);
+// // Atiende a los clientes en hilos separados
+// int handle_clients(t_log *logger, int socket_servidor)
+// {
+//     int socket_conexion = wait_clients(logger, socket_servidor);
 
-    if (socket_conexion != -1)
-    {
-        pthread_t thread;
-        t_conexion_args *args = malloc(sizeof(t_conexion_args));
-        args->logger = logger;
-        args->socket_conexion = socket_conexion;
+//     if (socket_conexion != -1)
+//     {
+//         pthread_t thread;
+//         t_conexion_args *args = malloc(sizeof(t_conexion_args));
+//         args->logger = logger;
+//         args->socket_conexion = socket_conexion;
 
-        pthread_create(&thread, NULL, (void *)process_connections, (void *)args);
-        pthread_detach(thread);
-        return 1;
-    }
+//         pthread_create(&thread, NULL, (void *)process_connections, (void *)args);
+//         pthread_detach(thread);
+//         return 1;
+//     }
 
-    return 0;
-}
+//     return 0;
+// }
 
-void process_connections(void *args)
-{
-    t_conexion_args *conexion_args = (t_conexion_args *)args;
-    t_log *logger = conexion_args->logger;
-    int socket_conexion = conexion_args->socket_conexion;
-    free(conexion_args);
-    log_info(logger, "Entro al process");
+// void process_connections(void *args)
+// {
+//     t_conexion_args *conexion_args = (t_conexion_args *)args;
+//     t_log *logger = conexion_args->logger;
+//     int socket_conexion = conexion_args->socket_conexion;
+//     free(conexion_args);
+//     log_info(logger, "Entro al process");
 
-    op_code_t op_code;
+//     op_code_t op_code;
 
-    while (socket_conexion != -1)
-    {
-        if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
-        {
-            log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
-            return;
-        }
+//     while (socket_conexion != -1)
+//     {
+//         if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
+//         {
+//             log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
+//             return;
+//         }
 
-        switch (op_code)
-        {
-        case KERNEL_MODULE:
+//         switch (op_code)
+//         {
+//         case KERNEL_MODULE:
 
-            log_info(logger, "Kernel conectado");
+//             log_info(logger, "Kernel conectado");
 
-            deserialize_message(socket_conexion, logger);
+//             deserialize_message(socket_conexion, logger);
 
 
-            // log_info(logger, "Handshake de %s recibido", name);
-            break;
+//             // log_info(logger, "Handshake de %s recibido", name);
+//             break;
 
-        case HANDSHAKEMEMORIA:
+//         case HANDSHAKEMEMORIA:
             
-            log_info(logger, "CPU conectado");
-            break;
+//             log_info(logger, "CPU conectado");
+//             break;
 
-        default:
+//         default:
 
-            log_error(logger, "Error: op_code no reconocido");
-            break;
-        }
-    }
+//             log_error(logger, "Error: op_code no reconocido");
+//             break;
+//         }
+//     }
 
-}
+// }
 

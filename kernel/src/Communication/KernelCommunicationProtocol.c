@@ -1,203 +1,452 @@
 #include "../Include/Communication/KernelCommunicationProtocol.h"
+#include "../Include/Communication/KernelSignalHandler.h"
 
-static volatile sig_atomic_t exit_request_received = 0;
+// ================================================================================
+// FUNCIONES AUXILIARES PARA MANEJO DE HANDSHAKES
+// ================================================================================
 
-// --- Manejador de Señales interno ---
-static void signal_handler(int signum)
+static void handle_io_handshake(int socket_conexion, t_log *logger)
 {
-  exit_request_received = 1;
-  write(STDOUT_FILENO, "\nSeñal recibida, iniciando cierre...\n", 35); // Ejemplo usando write (más seguro) NO USAR LOG
+  char *name = deserialize_send_IoName(socket_conexion);
+  log_debug(logger, "Handshake de %s recibido", name);
+  add_io_device(name, socket_conexion);
 }
 
-int setup_signal_handlers(t_log *logger)
+static void handle_cpu_dispatch_handshake(int socket_conexion, t_log *logger)
 {
-  struct sigaction sa;
-
-  // Configurar la estructura sigaction
-  sa.sa_handler = signal_handler;
-  sa.sa_flags = 0;
-  sigemptyset(&sa.sa_mask);
-
-  // Registrar para SIGINT (Ctrl+C)
-  if (sigaction(SIGINT, &sa, NULL) == -1)
-  {
-    if (logger)
-    {
-      log_error(logger, "Error al registrar el manejador para SIGINT");
-    }
-    else
-    {
-      perror("Error sigaction(SIGINT)");
-    }
-    return -1;
-  }
-
-  // Registrar para SIGTERM (terminación estándar)
-  if (sigaction(SIGTERM, &sa, NULL) == -1)
-  {
-    if (logger)
-    {
-      log_error(logger, "Error al registrar el manejador para SIGTERM");
-    }
-    else
-    {
-      perror("Error sigaction(SIGTERM)");
-    }
-
-    return -1;
-  }
-
-  if (logger)
-  {
-    log_debug(logger, "Manejadores de señales SIGINT y SIGTERM registrados por el módulo signals.");
-  }
-
-  return 0;
+  int cpu_id_dispatch;
+  recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
+  log_debug(logger, "Dispatch conectado");
+  manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
+  post_free_cpus();
 }
 
-void wait_for_exit_signal(void)
+static void handle_cpu_interrupt_handshake(int socket_conexion, t_log *logger)
 {
-  while (!exit_request_received)
+  int cpu_id_interrupt;
+  recv(socket_conexion, &cpu_id_interrupt, sizeof(uint32_t), 0);
+  log_debug(logger, "Interrupt conectado");
+  manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
+}
+
+// ================================================================================
+// FUNCIONES AUXILIARES PARA MANEJO DE SYSCALLS
+// ================================================================================
+
+static void handle_sys_init_proc(int socket_conexion, t_kernel_config *config, t_log *logger)
+{
+  t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
+  if (!process_recv)
   {
-    pause();
+    log_error(logger, "Error al deserializar process_recv");
+    return;
+  }
+
+  log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid);
+  create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
+
+  // Liberar memoria del mensaje
+  free_process_recv(process_recv);
+}
+
+static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
+{
+  // TODO: Implementar cuando se defina la estructura process_recv
+  uint32_t pid;
+  uint32_t pc;
+  struct timespec actual;
+  recv(socket_conexion, &pid, sizeof(uint32_t), 0);
+  recv(socket_conexion, &pc, sizeof(uint32_t), 0);
+
+  // Actualizar el PC del proceso
+  t_pcb *process = find_process_by_pid(pid);
+  process->pc = pc;
+  log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process->pid);
+  transition_state(process, BLOCKED, logger);
+  remove_from_exec_queue_by_pid(pid);
+  add_to_blocked_queue(process);
+  clock_gettime(CLOCK_REALTIME, &actual);
+  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
+  calculate_next_burst(process);
+
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  trigger_sts_post();
+  post_free_cpus();
+
+  // send a memoria el pid
+
+  int socket = create_mem_socket(logger);
+
+  serialize_pid(DUMP_MEMORY, pid,socket);
+ 
+
+  uint32_t answer;
+ 
+  if (recv(socket, &answer, sizeof(uint32_t), 0) == 0)
+  {
+    
+    transition_state(process, EXIT, logger);
+    remove_from_blocked_queue_by_pid(pid);
+    add_to_exit_queue(process, logger);
+  }
+
+  close(socket);
+  
+  if(process->suspension_timer_accepted==1){
+    wait_waited_for_mts();
+  }
+  
+  
+  if (process->state == BLOCKED)
+  {
+    
+    transition_state(process, READY, logger);
+    remove_from_blocked_queue_by_pid(pid);
+    add_to_ready_queue(process);
+    trigger_sts_post();
+    post_free_cpus();
+  }
+  else if (process->state == SUSP_BLOCKED)
+  {
+  
+    transition_state(process, SUSP_READY, logger);
+    remove_from_susp_blocked_queue_by_pid(pid);
+    add_to_susp_ready_queue(process);
+    trigger_sts_post();
+    post_free_cpus();
+  }
+  trigger_sts_post();
+  post_free_cpus();
+}
+
+static void handle_sys_io(int socket_conexion, t_log *logger)
+{
+  struct timespec actual;
+  uint32_t pc;
+  io_pre_received_t *io = deserialize_io_request(socket_conexion);
+  if (!io)
+  {
+    log_error(logger, "Error al deserializar io_request en handle_sys_io");
+    return;
+  }
+
+  recv(socket_conexion, &pc, sizeof(uint32_t), 0);
+  // Timpo final de cpu
+
+  char *io_nombre = io->nombre;
+  uint32_t time = io->time;
+  t_pcb *process = find_process_by_pid(io->pid);
+
+  if (!process)
+  {
+    log_error(logger, "Proceso PID: %d no encontrado para IO", io->pid);
+    free_io_pre_received(io);
+    return;
+  }
+
+  process->pc = pc; // Actualizar el PC del proceso
+
+  log_info(logger, "## (%d) - Solicitó syscall: <IO>", process->pid);
+  // clock_gettime(CLOCK_MONOTONIC, &actual);
+  clock_gettime(CLOCK_REALTIME, &actual);
+
+  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
+ 
+  calculate_next_burst(process);
+
+ 
+  if (is_io_device_connected(io_nombre))
+  {
+    
+    transition_state(process, BLOCKED, logger);
+    remove_from_exec_queue_by_pid(process->pid);
+    add_to_blocked_queue(process);
+    log_info(logger, "Motivo de Bloqueo: '## (%i) - Bloqueado por IO: %s'", process->pid, io_nombre);
+
+    if (io_has_process_executing(io_nombre))
+    {
+    
+      add_pcb_to_io_wait_queue(io_nombre, process, time);
+    }
+
+    else
+    {
+
+      int socket = get_socket_by_io(io_nombre);
+      if (socket != -1)
+      {
+        change_process_executing_by_socket(io_nombre, socket, process);
+
+        serialize_io_time(time, process->pid, IO_MODULE, socket);
+      }
+      else
+      {
+        log_error("handle_sys_io: Socket no encontrado para el dispositivo IO: %s", io_nombre);
+      }
+    }
+  }
+  else
+  {
+   
+    transition_state(process, EXIT, logger);
+    remove_from_exec_queue_by_pid(process->pid);
+    add_to_exit_queue(process, logger);
+    trigger_sts_post();
+    post_free_cpus();
+  }
+
+  // Liberar memoria del mensaje IO
+  free_io_pre_received(io);
+
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  trigger_sts_post();
+  post_free_cpus();
+}
+
+static void handle_io_finished_ok(int socket_conexion, t_log *logger)
+{
+  io_pre_received_t *io = deserialize_io_request(socket_conexion);
+  if (!io)
+  {
+    log_error(logger, "Error al deserializar io_request");
+    return;
+  }
+
+  t_pcb *process = find_process_by_pid(io->pid);
+  change_process_executing_by_socket(io->nombre, socket_conexion, NULL);
+
+  if (io_has_waiting_processes(io->nombre))
+  {
+
+    int socket = get_socket_by_io(io->nombre);
+    process_io_t *next_process = get_first_process_from_io(io->nombre);
+    if (socket_conexion != -1)
+    {
+
+      change_process_executing_by_socket(io->nombre, socket_conexion, next_process->pcb);
+      remove_first_process_from_io(io->nombre);
+
+      serialize_io_time(next_process->time, next_process->pcb->pid, IO_MODULE, socket_conexion);
+    }
+  }
+  else
+  {
+  }
+
+  if(process->suspension_timer_accepted==1){
+    wait_waited_for_mts();
+  }
+
+  if (process && process->state == BLOCKED)
+  {
+
+    log_info(logger, "## (%i) finalizó IO y pasa a READY", process->pid);
+    transition_state(process, READY, logger);
+    remove_from_blocked_queue_by_pid(io->pid);
+    add_to_ready_queue(process);
+    trigger_sts_post();
+  }
+
+   if (process && process->state == SUSP_BLOCKED)
+  {
+
+    log_info(logger, "## (%i) finalizó IO y pasa a SUSP_READY", process->pid);
+    transition_state(process, SUSP_READY, logger);
+    remove_from_susp_blocked_queue_by_pid(io->pid);
+    add_to_susp_ready_queue(process);
+    trigger_sts_post();
+  }
+
+  // Liberar memoria del mensaje IO
+  free_io_pre_received(io);
+}
+
+static void handle_sys_exit(int socket_conexion, t_log *logger)
+{
+
+  uint32_t pid;
+  recv(socket_conexion, &pid, sizeof(uint32_t), 0);
+  t_pcb *process = find_process_by_pid(pid);
+
+  transition_state(process, EXIT, logger);
+  remove_from_exec_queue_by_pid(pid);
+  add_to_exit_queue(process, logger);
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+
+
+
+  
+  trigger_sts_post(); // VER SI ESTE VA
+  post_free_cpus();
+  log_debug(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
+
+  // ESta dentro de add_to_exit_queue, chequear que funque
+  // serialize_pid(EXIT_INSTRUCTION, pid, get_mem_socket());
+
+  // uint32_t answer;
+  // if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+  // {
+  //   log_debug(logger, "Hubo un error con la respuesta de memoria al finalizar proceso");
+  // }
+  // else
+  // {
+  //   print_pcb_metrics(process, logger);
+  //   remove_process_by_pid(pid, logger);
+  //   trigger_lts_post();
+  //   post_sem_memory_free();
+  // }
+}
+
+static void handle_desalojo(int socket_conexion, t_log *logger)
+{
+  uint32_t pid;
+  uint32_t pc;
+
+  // Recibir PID y PC del proceso desalojado
+  if (recv(socket_conexion, &pid, sizeof(uint32_t), 0) <= 0)
+  {
+    log_error(logger, "Error al recibir PID del proceso desalojado");
+    return;
+  }
+
+  if (recv(socket_conexion, &pc, sizeof(uint32_t), 0) <= 0)
+  {
+    log_error(logger, "Error al recibir PC del proceso desalojado");
+    return;
+  }
+
+  // Buscar el proceso desalojado
+  t_pcb *process = find_process_by_pid(pid);
+  if (process == NULL)
+  {
+    log_error(logger, "Proceso PID: %d no encontrado para desalojo", pid);
+    return;
+  }
+
+  // Actualizar el PC del proceso
+  process->pc = pc;
+
+  // Cambiar el estado del proceso a READY
+  transition_state(process, READY, logger);
+  remove_from_exec_queue_by_pid(pid);
+  add_to_ready_queue(process);
+
+  // Liberar la CPU que estaba ejecutando este proceso
+  liberar_process_in_charge_por_socket_dispatch(socket_conexion);
+  // post_free_cpus();
+
+  // Activar el semáforo para indicar que el desalojo se completó
+  post_cpu_preemption_completed();
+
+  log_debug(logger, "## (%d) - Proceso desalojado correctamente. PC actualizado a: %d", pid, pc);
+
+  // Notificar al STS que puede continuar
+  trigger_sts_post(); // checkear si este va
+}
+
+// ================================================================================
+// FUNCIÓN PRINCIPAL DE PROCESAMIENTO DE CONEXIONES
+// ================================================================================
+
+static bool receive_op_code(int socket_conexion, op_code_t *op_code, t_log *logger)
+{
+  if (recv(socket_conexion, op_code, sizeof(op_code_t), 0) == 0)
+  {
+    log_error(logger, "Error al recibir el mensaje del cliente, desconectando en el socket %d...", socket_conexion);
+    // meter un if y checkear si el socket que se desconectó es de una io y si no queda otra instancia de esa io liberar todos los proceso y si no mandarle los proceso a la siguiente instancia
+
+    handle_io_disconnection(socket_conexion, logger);
+
+    // wait();
+
+    return false;
+  }
+  return true;
+}
+
+int handle_io_disconnection(int socket_conexion, t_log *logger)
+{
+  if (is_io_disconnected(socket_conexion))
+  {
+    const char *nombre_original = get_io_name_by_socket(socket_conexion);
+    char *io_nombre = malloc(strlen(nombre_original) + 1); // +1 para el '\0'
+    strcpy(io_nombre, nombre_original);
+    remove_process_and_io(socket_conexion, logger);
+    free(io_nombre);
+  }
+}
+
+static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
+                                      t_kernel_config *config, t_log *logger)
+{
+  
+
+  switch (op_code)
+  {
+  case HANDSHAKEIO:
+    handle_io_handshake(socket_conexion, logger);
+    break;
+
+  case HANDSHAKEDISPATCH:
+    handle_cpu_dispatch_handshake(socket_conexion, logger);
+    break;
+
+  case HANDSHAKEINTERRUPT:
+    handle_cpu_interrupt_handshake(socket_conexion, logger);
+    break;
+
+  case SYS_INIT_PROC:
+    handle_sys_init_proc(socket_conexion, config, logger);
+    break;
+
+  case SYS_DUMP_MEMORY:
+    handle_sys_dump_memory(socket_conexion, logger);
+    break;
+
+  case SYS_IO:
+    handle_sys_io(socket_conexion, logger);
+    break;
+
+  case IO_FINISHED_OK:
+    handle_io_finished_ok(socket_conexion, logger);
+    break;
+
+  case SYS_EXIT:
+    handle_sys_exit(socket_conexion, logger);
+    break;
+
+  case DESALOJO:
+    handle_desalojo(socket_conexion, logger);
+    break;
+
+  default:
+    log_error(logger, "Error: op_code no reconocido (%d)", op_code);
+    break;
   }
 }
 
 void process_kernel_connections(void *args)
 {
-  int mem_socket = get_mem_socket();
-  int socket_cpu_dispatch = get_cpu_dispatch_socket();
-  int socket_cpu_interrupt = get_cpu_interrupt_socket();
-  int socket_io = get_io_socket();
-  t_kernel_config *config;
-
   t_conexion_args *conexion_args = (t_conexion_args *)args;
   t_log *logger = conexion_args->logger;
   int socket_conexion = conexion_args->socket_conexion;
+  t_kernel_config *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);
+  ; // TODO: Obtener config de args si es necesario
+
   free(conexion_args);
 
   op_code_t op_code;
 
-  while (socket_conexion != -1)
+  while (socket_conexion != -1 && !is_exit_requested())
   {
-    if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
+    if (!receive_op_code(socket_conexion, &op_code, logger))
     {
-      log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
-      return;
-    }
-
-    switch (op_code)
-    {
-    case HANDSHAKEIO:
-      char *name = deserialize_send_IoName(socket_conexion);
-      log_debug(logger, "Handshake de %s recibido", name);
-      add_io_device(&name, socket_conexion);
-      break;
-
-    case HANDSHAKEDISPATCH:
-      int cpu_id_dispatch; // TODO: CHECKEAR ESTO
-      recv(socket_conexion, &cpu_id_dispatch, sizeof(uint32_t), 0);
-      log_debug(logger, "Dispatch conectado");
-      manage_cpu_dispatch_connection(cpu_id_dispatch, socket_conexion);
-      break;
-
-    case HANDSHAKEINTERRUPT:
-      int cpu_id_interrupt;
-      recv(socket_conexion, &cpu_id_interrupt, sizeof(uint32_t), 0);
-      log_debug(logger, "Interrupt conectado");
-      manage_cpu_interrupt_connection(cpu_id_interrupt, socket_conexion);
-      break;
-
-    case SYS_INIT_PROC:
-      t_process_recv *process_recv = deserialize_process_recv(socket_conexion);
-      log_info(logger, "## (%d) - Solicitó syscall: <INIT_PROC>", process_recv->pid); // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
-      create_pcb(process_recv->pseudocode, process_recv->process_size, config, logger);
-      // no activamos el sts porque dice que no implica un cambio de estado y sigue ejecutando el proceso
-      break;
-
-    case SYS_DUMP_MEMORY:
-      // pedirle a cpu que nos mande el pid del proceso que solicitó la syscall
-      // log_info(logger, "## (%d) - Solicitó syscall: <DUMP_MEMORY>", process_recv->pid);
-      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
-      // transition_state(process, BLOCKED, logger);
-      // trigger_sts_post();
-      // wait hasta que memoria nos responda
-
-      break;
-
-    case SYS_DUMP_MEMORY_OK:
-      // pedirle a memoria que nos mande el pid del proceso que solicitó la syscall
-      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
-      // transition_state(process, READY, logger);
-      // trigger_sts_post();
-      break;
-
-    case SYS_DUMP_MEMORY_BAD:
-      // pedirle a memoria que nos mande el pid del proceso que solicitó la syscall
-      // t_pcb *process = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
-      // transition_state(process, EXIT, logger);
-      break;
-
-    case ANSWER_SPACE:
-      bool hay_espacio;
-      recv(socket_conexion, &hay_espacio, sizeof(bool), 0);
-      if (hay_espacio)
-      {
-        set_global_memory_space(true);
-      }
-      else
-      {
-        set_global_memory_space(false);
-      }
-
-      post_sem_memory_space();
-
-    case SYS_IO:
-      // io_nombre = deserializar el mensaje para que nos de el nombre del io y el tiempo (y capaz nos pueden mandar el proceso en si)
-
-      /*     if (is_io_device_connected(io_nombre))
-            {
-              // le mando a ese IO el PID y el tiempo
-              transicionar al estado blocked;
-            }
-            else
-            {
-               transicionar al estado exit;
-            }
-      */
-      // se bloquea el proceso
-      trigger_sts_post();
-
-    case IO_FINISHED_OK:
-      // recibir el nombre de dicha IO
-      /* remove_first_process_from_io(io_nombre);
-       io_has_waiting_processes(io_nombre);
-       t_pcb *process = get_first_process_from_io(io_nombre);
-       // send(el proximo proceso al io)
-     */
-      trigger_sts_post();
-    case IO_FINISHED_BAD:
-      // paso el proceso que estaba aca a exit y si hay procesos encolados y no hay mas instancias disponibles los paso a exit tmb
-
-    case SYS_EXIT:
-      // recibir el pid por parte de cpu, no hacer el pop
-      // t_pcb *process_recv = obtain_process_by_id(process_recv->pid); // Cambiar id por process_recv->pid
-      // trigger_sts_post();
-      // log_info(logger, "## (%d) - Solicitó syscall: <EXIT>", process_recv->pid);
-      // serialize_send_process(process_recv->pid, process_recv->pc, SEND_PROCESS, mem_socket);
-      break;
-
-    case MEMORY_ENDED_PROCESS:
-      // que memoria nos devuelva el pcb que tenemos que destruir
-      // destroy_pcb(process_to_destroy, logger);
-      // print_pcb_metrics(process_to_destroy, logger);
-      // // trigger_lts_post(); creo que no hace falta
-      // post_sem_memory_free();
-      break;
-
-    default:
-      log_error(logger, "Error: op_code no reconocido");
       break;
     }
+    // receive_op_code(socket_conexion, &op_code, logger);
+
+    process_message_by_opcode(op_code, socket_conexion, config, logger);
   }
+
+  log_debug(logger, "Finalizando procesamiento de conexiones");
 }

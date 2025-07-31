@@ -63,6 +63,71 @@ void buffer_destroy(t_buffer *buffer)
     free(buffer);
 }
 
+int serialize_ended(uint32_t pid, char *device, uint32_t time, int socket_conexion)
+{
+    t_paquete *paquete = malloc(sizeof(t_paquete));
+    if (!paquete)
+        return EXIT_FAILURE;
+    paquete->op_code = IO_FINISHED_OK;
+    paquete->buffer = malloc(sizeof(t_buffer_V2));
+    if (!paquete->buffer)
+    {
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    uint32_t device_size = strlen(device) + 1; // +1 para el terminador nulo
+    paquete->buffer->stream_size = sizeof(uint32_t) + device_size + sizeof(uint32_t);
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (!paquete->buffer->stream)
+    {
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    // Serializar: [pid][device_size][device][time]
+    uint32_t offset = 0;
+    memcpy(paquete->buffer->stream + offset, &(pid), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, &device_size, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(paquete->buffer->stream + offset, device, device_size);
+    offset += device_size;
+    memcpy(paquete->buffer->stream + offset, &time, sizeof(uint32_t));
+
+    // Enviar op_code
+    if (send(socket_conexion, &(paquete->op_code), sizeof(op_code_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+    // Enviar tamaño del stream
+    if (send(socket_conexion, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+    // Enviar stream
+    if (send(socket_conexion, paquete->buffer->stream, paquete->buffer->stream_size, 0) == -1)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return EXIT_FAILURE;
+    }
+
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return EXIT_SUCCESS;
+}
+
 void buffer_add_string(t_buffer *buffer, uint32_t length, char *string)
 {
     memcpy(buffer->stream + buffer->offset, &length, sizeof(uint32_t)); // +1 for null
@@ -88,7 +153,86 @@ char *buffer_read_string(t_buffer *buffer, uint32_t *length)
     return name;
 }
 
+io_pre_received_t *deserialize_io_time(int socket_conexion)
+{
+    io_pre_received_t *io = malloc(sizeof(io_pre_received_t));
+    io->nombre = NULL;
+    uint32_t time;
+    uint32_t pid;
+    if (io == NULL)
+        return NULL;
 
+    t_IoMessage *paquete = malloc(sizeof(t_IoMessage));
+    if (paquete == NULL)
+    {
+        free(io);
+        return NULL;
+    }
 
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (paquete->buffer == NULL)
+    {
+        free(io);
+        free(paquete);
+        return NULL;
+    }
 
+    // Recibir el tamaño del buffer
+    if (recv(socket_conexion, &(paquete->buffer->stream_size), sizeof(uint32_t), 0) <= 0)
+    {
+        free(io);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
 
+    paquete->buffer->stream = malloc(paquete->buffer->stream_size);
+    if (paquete->buffer->stream == NULL)
+    {
+        free(io);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    // Recibir el contenido del buffer
+    if (recv(socket_conexion, paquete->buffer->stream, paquete->buffer->stream_size, 0) <= 0)
+    {
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        free(io);
+        return NULL;
+    }
+
+    void *stream = paquete->buffer->stream;
+
+    // Deserializar time (primer parámetro)
+    memcpy(&time, stream, sizeof(uint32_t));
+    stream += sizeof(uint32_t);
+    io->time = time;
+
+    // Deserializar pid (segundo parámetro)
+    memcpy(&(pid), stream, sizeof(uint32_t));
+    io->pid = pid;
+
+    // Liberar memoria del paquete
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+
+    return io;
+}
+
+// Memory cleanup function
+void free_io_pre_received(io_pre_received_t *io)
+{
+    if (io)
+    {
+        if (io->nombre)
+        {
+            free(io->nombre);
+        }
+        free(io);
+    }
+}

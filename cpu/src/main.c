@@ -9,37 +9,48 @@
 #include "Include/Communication/CpuConnections.h"
 #include "Include/Communication/CpuMessageSerialization.h"
 #include "Include/Instrucitions_process/cycle_process.h"
+#include "Include/cpu_init.h"
+#include "Include/Instrucitions_process/tlb_module.h"
 
 
+sem_t sem_process_pid;
+sem_t sem_process_interrupt_received;
+sem_t sem_interrupt_attended;
+
+t_mem_params *mem_params;
+
+// tlb_algoritmo_t tlb_algorithm;
+int tlb_max_entries;
 
 int main(int argc, char *argv[])
 {
+    // Validar argumentos
+    if (validate_arguments(argc, argv) == EXIT_FAILURE)
+    {
+        return EXIT_FAILURE;
+    }
+
     int socket_dispatch;
     int socket_interrupt;
     int socket_memoria;
-    int cpu_id = 1;
+    int cpu_id = atoi(argv[1]); // ID de la CPU, se puede modificar según sea necesario
+    op_code_t op_code_desalojo = DESALOJO;
 
-    // Creo el nombre del Log segun ID
-    char *log_name = malloc(20 * sizeof(char));
-    sprintf(log_name, "Cpu_%d.log", cpu_id);
-    // Crear el logger
 
-    t_log *logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
+    pthread_t interrupt_thread;
 
-    int test_mode_kernel = 1; // Modo de prueba para el kernel, 1 para activar, 0 para desactivar
-
+    t_log *logger = log_cpu_create(cpu_id, LOG_LEVEL_INFO);
     // Cargar configuración desde archivo
-    t_cpu_config *config = cargar_configuracion_cpu("src/configs.config", logger);
+    t_cpu_config *config = cargar_configuracion_cpu("../src/configs.config", logger);
     if (config == NULL)
     {
         log_error(logger, "Error al cargar la configuración. Finalizando CPU.");
         log_destroy(logger);
         return EXIT_FAILURE;
     }
-
     // Establecer nivel de log según configuración
     log_destroy(logger);
-    logger = log_create("Cpu.log", "CPU", 1, log_level_from_string(config->LOG_LEVEL));
+    logger = log_cpu_create(cpu_id, log_level_from_string(config->LOG_LEVEL));
 
     // Conexión con el Kernel - puerto dispatch
     if (create_socket_client(logger, config->IP_KERNEL, config->PUERTO_KERNEL_DISPATCH, &socket_dispatch) == -1)
@@ -74,123 +85,145 @@ int main(int argc, char *argv[])
     log_info(logger, "Conexiones establecidas con Memoria");
     log_info(logger, "Configuración cargada exitosamente");
 
-    op_code_t hand_shake_dispatch = HANDSHAKEDISPATCH;
-    op_code_t hand_shake_interrupt = HANDSHAKEINTERRUPT;
-    op_code_t hand_shake_memoria = HANDSHAKEMEMORIA;
-
-    send(socket_dispatch, &hand_shake_dispatch, sizeof(op_code_t), 0);
-    send(socket_dispatch, &cpu_id, sizeof(uint32_t), 0);
-    log_debug(logger, "HandShake de dispatch e ID enviados");
-
-    // Handshake para interrupt
-    send(socket_interrupt, &hand_shake_interrupt, sizeof(op_code_t), 0);
-    send(socket_interrupt, &cpu_id, sizeof(uint32_t), 0);
-    log_debug(logger, "HandShake de interrupt e ID enviados");
-    send(socket_memoria, &hand_shake_memoria, sizeof(op_code_t), 0);
-    log_debug(logger, "HandShake a memoria enviado");
-
-    // Aquí va el resto del código de ejecución de la CPU
-    
-
     // Creo la variable para el proceso
-    t_cycle_process * process_context;
-    
+    t_cycle_process *process_context;
     process_context = malloc(sizeof(t_cycle_process));
+    initialize_process_context(process_context, socket_dispatch, socket_interrupt, socket_memoria, logger);
 
-    // Inicializo la estructura del proceso
-    process_context->socket_memoria = socket_memoria;
-    process_context->socket_dispatch = socket_dispatch;
-    process_context->socket_interrupt = socket_interrupt;
-    process_context->PID = -1;
-    process_context->PC = 0;
-    process_context->logger = logger;
-    process_context->interrupt_received = false;
-
-    // Inicializo los semáforos
-    sem_init(&sem_interrupt_attended, 0, 0);
-    sem_init(&sem_process_pid, 0, 1);
-    sem_init(&sem_process_interrupt_received, 0, 1);
-
-    // Creo hilo para esperar interrupciones
-    pthread_t interrupt_thread;
-
-    // Lanzo el hilo de interrupciones
-    if (pthread_create(&interrupt_thread, NULL, wait_interrupt, (void*)process_context) != 0) {
-        log_error(logger, "Error al crear el hilo de interrupciones.");
+    // Handshake con el Dispatch
+    if (handshake_with_dispatch(cpu_id, process_context) == EXIT_FAILURE)
+    {
+        log_error(logger, "Error al realizar el handshake con el dispatch");
         destruir_configuracion_cpu(config);
         log_destroy(logger);
         return EXIT_FAILURE;
     }
-    
 
-    while (true)
+    // Handshake con el Interrupt
+    if (handshake_with_interrupt(cpu_id, process_context) == EXIT_FAILURE)
     {
-        log_debug(logger, "Esperando proceso...");
-        // Recibir el proceso desde el kernel
+        log_error(logger, "Error al realizar el handshake con el interrupt");
+        destruir_configuracion_cpu(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
 
-        // Esperar a recibir un proceso del kernel
-        if(deserialize_process(process_context))
+    // Handshake con la memoria
+    if(handshake_with_memory(process_context) == EXIT_FAILURE)
+    {
+        log_error(logger, "Error al deserializar los parámetros de memoria");
+        free(mem_params);
+        destruir_configuracion_cpu(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
+    //Inicializo TLB
+    if(config->ENTRADAS_TLB != NULL && atoi(config->ENTRADAS_TLB) > 0) {
+        tlb_max_entries = atoi(config->ENTRADAS_TLB);
+        if (strcmp(config->REEMPLAZO_TLB, "FIFO") == 0) {
+            tlb_init(tlb_max_entries, FIFO);
+        } else if (strcmp(config->REEMPLAZO_TLB, "LRU") == 0) {
+            tlb_init(tlb_max_entries, LRU);
+        } else {
+            log_error(logger, "Algoritmo de reemplazo de TLB no válido: %s", config->REEMPLAZO_TLB);
+            destruir_configuracion_cpu(config);
+            log_destroy(logger);
+            return EXIT_FAILURE;
+        }
+    } else {
+        log_debug(logger, "TLB deshabilitada");
+    }
+
+    //Inicializo los parámetros de la caché
+    initialize_cache_params(atoi(config->ENTRADAS_CACHE), mem_params->page_size, config->REEMPLAZO_CACHE,process_context->logger);
+
+    // Inicializo los semáforos
+    initialize_semaphores();
+
+    // Lanzo el hilo de interrupciones
+    
+    if (pthread_create(&interrupt_thread, NULL, wait_interrupt, (void *)process_context) != 0) {
+        log_error(process_context->logger, "Error al crear el hilo de interrupciones.");
+        return EXIT_FAILURE;
+    }
+
+    log_debug(process_context->logger, "Iniciando modulo ciclo Instruccion...");
+    while (!process_context->conection_failed)
+    {
+        // Esperar a recibir un proceso del dispatch
+        log_debug(process_context->logger, "Esperando recibir un proceso del dispatch...");
+        if(deserialize_process(process_context) == EXIT_FAILURE)
         {
-            log_error(logger, "Error al recibir el proceso desde el kernel");
+            log_error(process_context->logger, "Error al deserializar el proceso desde el dispatch");
+            process_context->conection_failed = true;
             break;
         }
-     
-        while (process_context->PID != -1)
-        {   
-            sleep(20);
-            log_debug(logger, "Corriendo el ciclo de ejecución...");
+        while (!process_context->process_returned && !process_context->conection_failed)
+        {
+            log_debug(process_context->logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
-            log_debug(logger, "Iniciando fetch...");
+            log_debug(process_context->logger, "Iniciando fetch...");
             // Enviar PID y PC a la memoria
-            if(serialize_send_inst_request(process_context))
+            log_debug(process_context->logger, "Iniciando Decode");
+            if (serialize_send_inst_request(process_context))
             {
-                log_error(logger, "Error al serializar el proceso para la memoria");
+                log_error(process_context->logger, "Error al serializar el proceso para la memoria");
                 break;
             }
-            if(deserialize_mem_instruction(process_context))
-            {
-                log_error(logger, "Error al deserializar el proceso desde la memoria");
-                break;
-            }
+            // Log obligatorio
+            log_info(process_context->logger, "## PID: %d - FETCH - Program Counter: %d", process_context->PID, process_context->PC);
             process_context->PC++;
-            log_debug(logger, "Iniciando Decode");
-            log_debug(logger, "Iniciando Execute...");
-            
-            // Checkear si hay interrupción
-            log_debug(logger, "Iniciando CheckInterrupt...");
-            if(process_context->interrupt_received)
+            if (deserialize_mem_instruction(process_context) != EXIT_SUCCESS)
             {
-                log_debug(logger, "Interrupción recibida. PID: %d", process_context->PID);
+                log_error(process_context->logger, "Error al deserializar el proceso desde la memoria");
+                process_context->conection_failed = true;
+                break;
+            }
+       
+            // Checkear si hay interrupción
+            log_debug(process_context->logger, "Iniciando CheckInterrupt...");
+            sem_wait(&sem_process_interrupt_received);
+            if (process_context->interrupt_received)
+            {
+                log_debug(process_context->logger, "Interrupción recibida. PID: %d", process_context->PID);
+                //Limpio Entradas
+                if (clear_process_entries(process_context) == EXIT_FAILURE)
+                {
+                    log_error(process_context->logger, "Error al limpiar entradas de caché y TLB para el PID %d", process_context->PID);
+                    process_context->conection_failed = true;
+                    break;
+                }
+   
+                //Envio opcode DESALOJO
+                if(send(process_context->socket_dispatch, &op_code_desalojo, sizeof(op_code_t), 0) == -1) {
+                    log_error(process_context->logger, "Error al enviar DESALOJO a Kernel");
+                    return EXIT_FAILURE;
+                }
                 // Enviar PID y PC al kernel
-                send(socket_dispatch, &process_context->PID, sizeof(int), 0);
-                send(socket_dispatch, &process_context->PC, sizeof(int), 0);
-                log_debug(logger, "Enviando PID y PC al kernel");
-
-                sem_wait(&sem_process_interrupt_received);
+                send_process_to_kernel(process_context);
+                log_debug(process_context->logger, "Enviando PID y PC al kernel: PID=%d, PC=%d", process_context->PID, process_context->PC);
                 process_context->interrupt_received = false;
-                sem_post(&sem_process_interrupt_received);
-
+                process_context->process_returned = true; // Marcar el proceso como terminado
                 // Aviso al hilo de interrupciones que la interrupción ha sido atendida
                 sem_post(&sem_interrupt_attended);
             }
             else
             {
-                log_debug(logger, "No hay interrupción");
+                log_debug(process_context->logger, "No hay interrupción");
             }
-
-            log_debug(logger, "La ejecuion ha terminado. PID: %d, PC: %d", process_context->PID, process_context->PC);
+            sem_post(&sem_process_interrupt_received);
         }
-        free(process_context);
-        process_context = NULL;
-        break;        
     }
-    
-
-
     // Liberar recursos
+    log_debug(process_context->logger, "Cerrando CPU y liberando recursos");
     destruir_configuracion_cpu(config);
-    log_destroy(logger);
+    log_destroy(process_context->logger);
+    free(process_context);
+    pthread_detach(interrupt_thread);
+    sem_destroy(&sem_interrupt_attended);
+    sem_destroy(&sem_process_pid);
+    sem_destroy(&sem_process_interrupt_received);
 
     return EXIT_SUCCESS;
-
 }
