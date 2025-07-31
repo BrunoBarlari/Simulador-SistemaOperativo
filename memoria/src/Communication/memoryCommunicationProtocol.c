@@ -23,6 +23,9 @@ void memory_process_connections(void *args)
     log_info(logger, "Nueva conexión establecida");
 
     op_code_t op_code;
+    t_memory_config* config = cargar_configuracion_memoria("../Configs/configs.config", logger);
+    uint32_t retardo_memoria =  atoi(g_memory_module->config->RETARDO_MEMORIA);
+    uint32_t retardo_swap =atoi(g_memory_module->config->RETARDO_SWAP) ;
 
     while (socket_conexion != -1)
     {
@@ -72,17 +75,17 @@ void memory_process_connections(void *args)
 
         case SUSP_PROCESS:
             log_info(logger, "[DEBUG] Procesando SUSP_PROCESS");
-            handle_suspend_process(socket_conexion, logger);
+            handle_suspend_process(socket_conexion, logger,retardo_swap);
             break;
 
         case DES_SUSP_PROCESS:
             log_info(logger, "[DEBUG] Procesando DES_SUSP_PROCESS");
-            handle_desuspend_process(socket_conexion, logger);
+            handle_desuspend_process(socket_conexion, logger,retardo_swap);
             break;
 
         case INST_REQUEST:
             log_info(logger, "[DEBUG] Procesando INST_REQUEST");
-            handle_instruction_request(socket_conexion, logger);
+            handle_instruction_request(socket_conexion, logger,retardo_memoria);
             break;
 
         case READ:
@@ -251,7 +254,7 @@ void handle_process_exit(int socket_connection, t_log* logger) {
 }
 
 // Función para manejar suspensión de proceso
-void handle_suspend_process(int socket_connection, t_log* logger) {
+void handle_suspend_process(int socket_connection, t_log* logger,uint32_t retardo_swap) {
     if (g_memory_module == NULL) {
         log_error(logger, "Módulo de memoria no inicializado");
         send_suspend_response(socket_connection, false, logger);
@@ -267,13 +270,14 @@ void handle_suspend_process(int socket_connection, t_log* logger) {
     }
 
     log_info(logger, "[MEMORIA] Suspensión solicitada para proceso %u", pid);
+
     
     bool success = suspend_process(g_memory_module, pid, logger);
     send_suspend_response(socket_connection, success, logger);
 }
 
 // Función para manejar des-suspensión de proceso
-void handle_desuspend_process(int socket_connection, t_log* logger) {
+void handle_desuspend_process(int socket_connection, t_log* logger,uint32_t retardo_swap) {
     if (g_memory_module == NULL) {
         log_error(logger, "Módulo de memoria no inicializado");
         send_desuspend_response(socket_connection, false, logger);
@@ -289,13 +293,15 @@ void handle_desuspend_process(int socket_connection, t_log* logger) {
     }
 
     log_info(logger, "[MEMORIA] Des-suspensión solicitada para proceso %u", pid);
+
     
     bool success = desuspend_process(g_memory_module, pid, logger);
+    usleep(1000*retardo_swap);
     send_desuspend_response(socket_connection, success, logger);
 }
 
 // Función para manejar solicitud de instrucción
-void handle_instruction_request(int socket_connection, t_log* logger) {
+void handle_instruction_request(int socket_connection, t_log* logger,uint32_t retardo_memoria) {
     if (g_memory_module == NULL) {
         log_error(logger, "Módulo de memoria no inicializado");
         send_instruction_response(socket_connection, NULL, logger);
@@ -315,6 +321,8 @@ void handle_instruction_request(int socket_connection, t_log* logger) {
     Instruction instruction;
     bool success = get_instruction(g_memory_module, pid, pc, &instruction, logger);
     
+    usleep(1000*retardo_memoria);
+
     if (success) {
         log_info(logger, "## PID: %u - Instrucción: %s %s %s", pid, instruction.operation, instruction.operand1, instruction.operand2);
         send_instruction_response(socket_connection, &instruction, logger);

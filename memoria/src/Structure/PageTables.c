@@ -228,6 +228,7 @@ page_table_entry_t* get_page_table_entry(process_page_tables_t* tables, uint32_t
     // Navegar por los niveles de tablas
     for (uint32_t level = 0; level < tables->levels - 1; level++) {
         uint32_t index = indices[level];
+        //usleep(1000*retardo_memoria);
         
         if (index >= current_table->entry_count) {
             log_error(logger, "Índice de tabla inválido: %u >= %u", index, current_table->entry_count);
