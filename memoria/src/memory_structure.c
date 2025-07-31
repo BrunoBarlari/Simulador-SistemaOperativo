@@ -802,45 +802,42 @@ bool write_memory_buffer_virtual(memory_module_t* memory_module, uint32_t pid, u
 
 void dump_page_callback(page_table_entry_t* entry, uint32_t virtual_page_number) {
     if (g_dump_callback_data == NULL) return;
-    
+
     void* page_data = malloc(g_dump_callback_data->page_size);
     if (page_data == NULL) {
         log_error(g_dump_callback_data->logger, "Error al alocar memoria para dump de página del proceso %u", g_dump_callback_data->pid);
         return;
     }
-    
+
     bool success = false;
-    
+
     if (entry->present) {
         // Página presente en memoria principal
         log_debug(g_dump_callback_data->logger, "Dump: Leyendo página %u desde memoria principal (frame %u)", 
-                 virtual_page_number, entry->frame_number);
-        
+                  virtual_page_number, entry->frame_number);
         success = read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_dump_callback_data->logger);
     } else {
         // Página suspendida en SWAP
         log_debug(g_dump_callback_data->logger, "Dump: Leyendo página %u desde SWAP", virtual_page_number);
-        
         int swap_delay = atoi(g_dump_callback_data->memory_module->config->RETARDO_SWAP);
-        success = read_page_from_swap(g_dump_callback_data->memory_module->swap_memory, 
-                                    g_dump_callback_data->pid, 
-                                    virtual_page_number, 
-                                    page_data, 
-                                    g_dump_callback_data->page_size, 
-                                    swap_delay, 
-                                    g_dump_callback_data->logger);
+        success = read_page_from_swap(
+            g_dump_callback_data->memory_module->swap_memory,
+            g_dump_callback_data->pid,
+            virtual_page_number,
+            page_data,
+            g_dump_callback_data->page_size,
+            swap_delay,
+            g_dump_callback_data->logger
+        );
     }
-    
+
     if (success) {
         fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
         g_dump_callback_data->total_size += g_dump_callback_data->page_size;
-        log_debug(g_dump_callback_data->logger, "Dump: Página %u escrita exitosamente (%u bytes)", 
-                 virtual_page_number, g_dump_callback_data->page_size);
     } else {
-        log_error(g_dump_callback_data->logger, "Dump: Error al leer página %u del proceso %u", 
-                 virtual_page_number, g_dump_callback_data->pid);
+        log_error(g_dump_callback_data->logger, "Dump: Error al leer página %u del proceso %u", virtual_page_number, g_dump_callback_data->pid);
     }
-    
+
     free(page_data);
 }
 
@@ -855,6 +852,13 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
+    
+    // Contar páginas antes del dump para información
+    uint32_t present_pages = count_present_pages(process_tables);
+    uint32_t suspended_pages = count_suspended_pages(process_tables);
+    
+    log_info(logger, "Iniciando memory dump del proceso %u. Páginas en memoria: %u, Páginas en SWAP: %u", 
+             pid, present_pages, suspended_pages);
     
     // Crear nombre de archivo con timestamp
     time_t now = time(NULL);
@@ -883,14 +887,6 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
     
     uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
     
-    // Contar páginas antes del dump para información
-    uint32_t present_pages = count_present_pages(process_tables);
-    uint32_t suspended_pages = count_suspended_pages(process_tables);
-    
-    log_info(logger, "Iniciando memory dump del proceso %u. Páginas en memoria: %u, Páginas en SWAP: %u", 
-             pid, present_pages, suspended_pages);
-    
-    // Usar traverse_page_tables para recorrer todas las páginas del proceso
     dump_callback_data_t callback_data = {
         .memory_module = memory_module,
         .pid = pid,
