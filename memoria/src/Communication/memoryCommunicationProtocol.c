@@ -293,6 +293,7 @@ void handle_desuspend_process(int socket_connection, t_log* logger) {
     log_info(logger, "[MEMORIA] Des-suspensión solicitada para proceso %u", pid);
     
     bool success = desuspend_process(g_memory_module, pid, logger);
+    //usleep(*1000);
     send_desuspend_response(socket_connection, success, logger);
 }
 

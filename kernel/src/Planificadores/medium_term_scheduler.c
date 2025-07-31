@@ -71,7 +71,7 @@ static void cancel_suspension_timer(uint32_t pid, t_log *logger)
         return;
     }
 
-    if (process->suspension_timer_active)
+    if (process->suspension_timer_active==1)
     {
         // Marcar el timer como inactivo
         process->suspension_timer_active = 0;
@@ -229,6 +229,9 @@ void start_suspension_timer_for_process(uint32_t pid)
     // Crear el hilo del timer
     pthread_t timer_thread;
     printf("SE LEVANTA UN HILO PARA EL PROCESO: %i \n", pid);
+    process->suspension_timer_active = 1;
+    process->suspension_timer_accepted = 0;
+    process->suspension_timer = timer_thread;
     if (pthread_create(&timer_thread, NULL, suspension_timer_thread, timer_args) != 0)
     {
         log_error(mts_logger, "MTS: Error al crear hilo de timer para proceso PID: %d", pid);
@@ -237,9 +240,7 @@ void start_suspension_timer_for_process(uint32_t pid)
     }
 
     // Marcar el timer como activo y guardar el ID del hilo
-    process->suspension_timer_active = 1;
-    process->suspension_timer_accepted = 0;
-    process->suspension_timer = timer_thread;
+    
 
     // Detach del hilo para limpieza automática
     pthread_detach(timer_thread);
@@ -326,29 +327,28 @@ void *suspension_timer_thread(void *args)
         free(timer_args);
         return NULL;
     }
+   
 
-    // Verificar si el timer sigue activo (no fue cancelado)
-    if (!process->suspension_timer_active)
-    {
-        log_debug(logger, "MTS: Timer para proceso PID: %d fue cancelado", pid);
-        free(timer_args);
-        return NULL;
-    }
+
+   
 
     // Verificar si el proceso sigue en BLOCKED
     if (process->state != BLOCKED)
     {
-        log_debug(logger, "MTS: Proceso PID: %d ya no está en BLOCKED al finalizar timer (estado: %s)",
-                  pid, process_state_to_string(process->state));
+        
         process->suspension_timer_active = 0;
 
         free(timer_args);
         return NULL;
     }
 
+   
+
     // Suspender el proceso
     log_debug(logger, "MTS: Timeout alcanzado para proceso PID: %d. Iniciando suspensión...", pid);
     printf("SE ENVIA EL PROCESO %i A SUSPENDER\n", pid);
+  
+
     suspend_process_to_swap(process, logger);
 
     free(timer_args);
