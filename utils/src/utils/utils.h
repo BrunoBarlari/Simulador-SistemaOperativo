@@ -68,12 +68,15 @@ typedef enum
 
     // CPU operations
     INST_REQUEST = 48,
-    SUSP_PROCESS=49,
+    SUSP_PROCESS=63,
     DES_SUSP_PROCESS=50,
     MEM_PARAMETERS=51,
     DESALOJO=52,
     INIT_PROC_MEM=53,
-    MMU_ADDRESS_TRANSLATION = 54
+    MMU_ADDRESS_TRANSLATION = 54,
+    PAGE_CONTENT = 55,
+    WRITE_OK = 56,
+    SEND_BAD = 57
 } op_code_t;
 
 typedef struct

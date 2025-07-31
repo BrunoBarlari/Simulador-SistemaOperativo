@@ -12,7 +12,6 @@
 #include "./Include/Communication/KernelConnections.h"
 #include "./Include/Communication/KernelMessagSerialization.h"
 
-
 /**
  * @brief Estructura de argumentos para el hilo del planificador de mediano plazo
  *
@@ -82,8 +81,66 @@ void *medium_term_scheduler_loop(void *args);
 void *suspension_timer_thread(void *args);
 
 // ================================================================================
-// FUNCIÓN DE INTEGRACIÓN CON EL SISTEMA
+// FUNCIONES DE INICIALIZACIÓN Y CONFIGURACIÓN
 // ================================================================================
+
+/**
+ * @brief Inicializa el sistema MTS con la configuración necesaria
+ *
+ * Esta función debe ser llamada antes de usar cualquier otra función del MTS.
+ * Inicializa las variables globales necesarias para el funcionamiento del sistema.
+ *
+ * @param logger Logger para tracking de operaciones
+ * @param config Configuración del kernel (contiene TIEMPO_SUSPENSION)
+ * @param kernel_running_flag Flag de ejecución del kernel
+ * @return 0 en éxito, -1 en error
+ *
+ * @note Esta función es thread-safe
+ * @note Debe ser llamada una sola vez al iniciar el kernel
+ */
+int initialize_mts_system(t_log *logger, t_kernel_config *config, volatile bool *kernel_running_flag);
+
+/**
+ * @brief Finaliza el sistema MTS y libera recursos
+ *
+ * Limpia todas las variables globales del MTS. Debe ser llamada
+ * durante el shutdown del kernel.
+ *
+ * @note Esta función es thread-safe
+ */
+void finalize_mts_system(void);
+
+// ================================================================================
+// FUNCIONES DE INTEGRACIÓN CON EL SISTEMA
+// ================================================================================
+
+/**
+ * @brief Función principal para iniciar timer de suspensión de un proceso específico
+ *
+ * ESTA ES LA FUNCIÓN QUE DEBES USAR cuando un proceso se mete a la lista de bloqueados.
+ *
+ * Funcionalidad:
+ * - Arranca un timer por el tiempo configurado en TIEMPO_SUSPENSION
+ * - Hace un usleep por ese tiempo
+ * - Una vez finalizado checkea si el proceso sigue en estado BLOCKED
+ * - Si sigue bloqueado, lo pasa a SUSP_BLOCKED
+ * - Si ya no se encuentra en BLOCKED, mata el hilo automáticamente
+ *
+ * Checkeos que se realizan:
+ * - Verifica que el MTS esté inicializado
+ * - Verifica que el proceso exista
+ * - Verifica que el proceso no tenga ya un timer activo
+ * - Verifica que el proceso esté en estado BLOCKED
+ * - Verifica que el kernel siga ejecutándose durante el timer
+ * - Verifica que el proceso siga en BLOCKED al finalizar el timer
+ *
+ * @param pid PID del proceso que entró a BLOCKED
+ *
+ * @note Se levanta un hilo independiente por cada proceso que llama a esta función
+ * @note Es thread-safe y puede ser llamada desde cualquier contexto
+ * @note Si el proceso sale de BLOCKED antes del timeout, el hilo se termina automáticamente
+ */
+void start_suspension_timer_for_process(uint32_t pid);
 
 /**
  * @brief Notifica al MTS que un proceso ha entrado al estado BLOCKED
@@ -93,11 +150,25 @@ void *suspension_timer_thread(void *args);
  * activar el MTS y que inicie el timer de suspensión correspondiente.
  *
  * @param pid PID del proceso que entró a BLOCKED
- * @param logger Logger para tracking de la operación
  *
  * @note Esta función es thread-safe y puede ser llamada desde cualquier contexto
  * @note Si el MTS no está inicializado, la notificación se ignora silenciosamente
+ * @note Internamente llama a start_suspension_timer_for_process()
  */
 void mts_notify_process_blocked(uint32_t pid);
 
+/**
+ * @brief Cancela el timer de suspensión cuando un proceso sale de BLOCKED
+ *
+ * Esta función debe ser llamada cuando un proceso sale del estado BLOCKED
+ * (por ejemplo, cuando termina su I/O) para cancelar su timer de suspensión
+ * y evitar que sea suspendido innecesariamente.
+ *
+ * @param pid PID del proceso que salió de BLOCKED
+ *
+ * @note Esta función es thread-safe y puede ser llamada desde cualquier contexto
+ * @note Si el proceso no tiene timer activo, la función no hace nada
+ * @note El hilo del timer se terminará automáticamente al detectar la cancelación
+ */
+void mts_cancel_suspension_timer(uint32_t pid);
 #endif /* MEDIUM_TERM_SCHEDULER_H_ */

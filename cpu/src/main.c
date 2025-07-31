@@ -10,6 +10,7 @@
 #include "Include/Communication/CpuMessageSerialization.h"
 #include "Include/Instrucitions_process/cycle_process.h"
 #include "Include/cpu_init.h"
+#include "Include/Instrucitions_process/tlb_module.h"
 
 
 sem_t sem_process_pid;
@@ -23,10 +24,16 @@ int tlb_max_entries;
 
 int main(int argc, char *argv[])
 {
+    // Validar argumentos
+    if (validate_arguments(argc, argv) == EXIT_FAILURE)
+    {
+        return EXIT_FAILURE;
+    }
+
     int socket_dispatch;
     int socket_interrupt;
     int socket_memoria;
-    int cpu_id = 2; // ID de la CPU, se puede modificar según sea necesario
+    int cpu_id = atoi(argv[1]); // ID de la CPU, se puede modificar según sea necesario
     op_code_t op_code_desalojo = DESALOJO;
 
 
@@ -34,7 +41,7 @@ int main(int argc, char *argv[])
 
     t_log *logger = log_cpu_create(cpu_id, LOG_LEVEL_INFO);
     // Cargar configuración desde archivo
-    t_cpu_config *config = cargar_configuracion_cpu("src/configs.config", logger);
+    t_cpu_config *config = cargar_configuracion_cpu("../src/configs.config", logger);
     if (config == NULL)
     {
         log_error(logger, "Error al cargar la configuración. Finalizando CPU.");
@@ -111,8 +118,25 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
+    //Inicializo TLB
+    if(config->ENTRADAS_TLB != NULL && atoi(config->ENTRADAS_TLB) > 0) {
+        tlb_max_entries = atoi(config->ENTRADAS_TLB);
+        if (strcmp(config->REEMPLAZO_TLB, "FIFO") == 0) {
+            tlb_init(tlb_max_entries, FIFO);
+        } else if (strcmp(config->REEMPLAZO_TLB, "LRU") == 0) {
+            tlb_init(tlb_max_entries, LRU);
+        } else {
+            log_error(logger, "Algoritmo de reemplazo de TLB no válido: %s", config->REEMPLAZO_TLB);
+            destruir_configuracion_cpu(config);
+            log_destroy(logger);
+            return EXIT_FAILURE;
+        }
+    } else {
+        log_debug(logger, "TLB deshabilitada");
+    }
+
     //Inicializo los parámetros de la caché
-    iniatilize_cache_params(atoi(config->ENTRADAS_CACHE), mem_params->page_size, config->REEMPLAZO_CACHE,process_context->logger);
+    initialize_cache_params(atoi(config->ENTRADAS_CACHE), mem_params->page_size, config->REEMPLAZO_CACHE,process_context->logger);
 
     // Inicializo los semáforos
     initialize_semaphores();
@@ -137,7 +161,6 @@ int main(int argc, char *argv[])
         }
         while (!process_context->process_returned && !process_context->conection_failed)
         {
-            //sleep(10);
             log_debug(process_context->logger, "Corriendo el ciclo de ejecución...");
             // Inicio Fetch
             log_debug(process_context->logger, "Iniciando fetch...");
@@ -148,6 +171,8 @@ int main(int argc, char *argv[])
                 log_error(process_context->logger, "Error al serializar el proceso para la memoria");
                 break;
             }
+            // Log obligatorio
+            log_info(process_context->logger, "## PID: %d - FETCH - Program Counter: %d", process_context->PID, process_context->PC);
             process_context->PC++;
             if (deserialize_mem_instruction(process_context) != EXIT_SUCCESS)
             {
@@ -162,6 +187,14 @@ int main(int argc, char *argv[])
             if (process_context->interrupt_received)
             {
                 log_debug(process_context->logger, "Interrupción recibida. PID: %d", process_context->PID);
+                //Limpio Entradas
+                if (clear_process_entries(process_context) == EXIT_FAILURE)
+                {
+                    log_error(process_context->logger, "Error al limpiar entradas de caché y TLB para el PID %d", process_context->PID);
+                    process_context->conection_failed = true;
+                    break;
+                }
+   
                 //Envio opcode DESALOJO
                 if(send(process_context->socket_dispatch, &op_code_desalojo, sizeof(op_code_t), 0) == -1) {
                     log_error(process_context->logger, "Error al enviar DESALOJO a Kernel");
@@ -171,7 +204,7 @@ int main(int argc, char *argv[])
                 send_process_to_kernel(process_context);
                 log_debug(process_context->logger, "Enviando PID y PC al kernel: PID=%d, PC=%d", process_context->PID, process_context->PC);
                 process_context->interrupt_received = false;
-
+                process_context->process_returned = true; // Marcar el proceso como terminado
                 // Aviso al hilo de interrupciones que la interrupción ha sido atendida
                 sem_post(&sem_interrupt_attended);
             }

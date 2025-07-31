@@ -56,6 +56,35 @@ void serialize_ask_for_space(uint32_t pid, uint32_t process_size, int socket_con
     free(buffer);
 }
 
+void serialize_ask_for_space2(uint32_t pid, uint32_t process_size, int socket_conexion)
+{
+    op_code_t op_code = SUSP_PROCESS;
+   
+    // Tamaño total del paquete: op_code + pid + process_size
+    const size_t package_size = sizeof(op_code_t) + sizeof(uint32_t) + sizeof(uint32_t);
+    void *buffer = malloc(package_size);
+    int offset = 0;
+
+    // 1. Empaquetar el op_code
+    memcpy(buffer + offset, &op_code, sizeof(op_code_t));
+    offset += sizeof(op_code_t);
+
+    // 2. Empaquetar el PID
+    memcpy(buffer + offset, &pid, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    // 3. Empaquetar el tamaño del proceso
+    memcpy(buffer + offset, &process_size, sizeof(uint32_t));
+
+    // 4. Enviar el paquete completo
+    send(socket_conexion, buffer, package_size, 0);
+
+    // Liberar el buffer
+    free(buffer);
+}
+
+
+
 void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int socket_conexion)
 {
     t_buffer1 *buffer = malloc(sizeof(t_buffer1));
@@ -125,30 +154,14 @@ void *serialize_send_process(uint32_t pid, uint32_t pc, op_code_t op_code, int s
     return (void *)1; // Retornar algo diferente a NULL para indicar éxito
 }
 
-bool deserialize_recv_ask_for_space(int socket_conection)
+uint32_t deserialize_recv_ask_for_space(int socket_conection)
 {
-    op_code_t op_code;
 
-    // 1. Recibir el código de operación de la respuesta.
-    ssize_t bytes_recibidos = recv(socket_conection, &op_code, sizeof(op_code_t), MSG_WAITALL);
-    if (bytes_recibidos <= 0)
+    uint32_t success;
+   
+    if (recv(socket_conection, &success, sizeof(uint32_t), 0) < 0)
     {
-        return false; // Error o desconexión
-    }
-
-    // 2. Verificar que la respuesta sea del tipo esperado.
-    if (op_code != ANSWER_SPACE)
-    {
-        // Loggear error de protocolo
-        return false;
-    }
-
-    bool success;
-    // 3. Recibir la respuesta booleana.
-    bytes_recibidos = recv(socket_conection, &success, sizeof(bool), MSG_WAITALL);
-    if (bytes_recibidos <= 0)
-    {
-        return false; // Error o desconexión
+        return 0; // Error o desconexión
     }
 
     return success;

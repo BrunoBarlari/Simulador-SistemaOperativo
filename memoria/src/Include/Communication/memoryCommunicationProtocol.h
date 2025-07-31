@@ -29,7 +29,7 @@ void send_exit_response(int socket_connection, bool success, t_log* logger);
 void send_suspend_response(int socket_connection, bool success, t_log* logger);
 void send_desuspend_response(int socket_connection, bool success, t_log* logger);
 void send_instruction_response(int socket_connection, Instruction* instruction, t_log* logger);
-void send_read_response(int socket_connection, uint8_t value, bool success, t_log* logger);
+void send_read_response(int socket_connection, void* data, uint32_t size, bool success, t_log* logger);
 void send_write_response(int socket_connection, bool success, t_log* logger);
 void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* logger);
 

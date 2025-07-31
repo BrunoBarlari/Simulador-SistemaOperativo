@@ -58,22 +58,7 @@ void destroy_real_memory_space(real_memory_space_t* memory_space) {
     free(memory_space);
 }
 
-bool read_memory_byte(real_memory_space_t* memory_space, uint32_t physical_address, uint8_t* value, t_log* logger) {
-    if (memory_space == NULL || value == NULL) {
-        log_error(logger, "Parámetros inválidos para lectura de memoria");
-        return false;
-    }
-    
-    if (!is_valid_physical_address(memory_space, physical_address)) {
-        log_error(logger, "Dirección física inválida: %u", physical_address);
-        return false;
-    }
-    
-    uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
-    *value = memory_ptr[physical_address];
-    
-    return true;
-}
+
 
 bool write_memory_byte(real_memory_space_t* memory_space, uint32_t physical_address, uint8_t value, t_log* logger) {
     if (memory_space == NULL) {

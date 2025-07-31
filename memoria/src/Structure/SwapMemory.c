@@ -95,7 +95,7 @@ void destroy_swap_memory(swap_memory_t* swap_memory) {
 }
 
 bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, const void* page_data, uint32_t page_size, int swap_delay, t_log* logger) {
-    usleep(swap_delay * 1000);
+    
     if (swap_memory == NULL || page_data == NULL) {
         log_error(logger, "Parámetros inválidos para escritura en SWAP");
         return false;
@@ -153,7 +153,7 @@ bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_
 }
 
 bool read_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, void* page_data, uint32_t page_size, int swap_delay, t_log* logger) {
-    usleep(swap_delay * 1000);
+    
     if (swap_memory == NULL || page_data == NULL) {
         log_error(logger, "Parámetros inválidos para lectura de SWAP");
         return false;

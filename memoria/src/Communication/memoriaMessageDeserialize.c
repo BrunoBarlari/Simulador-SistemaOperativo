@@ -14,7 +14,7 @@ uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op
     uint32_t process_size;
     
     // Debug: mostrar qué estamos esperando recibir
-    printf("[DEBUG] Memoria deserializando ASK_FOR_SPACE\n");
+    printf("[MEMORIA] Memoria deserializando ASK_FOR_SPACE\n");
     
     // El op_code ya fue leído en el bucle principal, solo necesitamos leer:
     // [stream_size: uint32_t] + [stream: uint32_t]
@@ -22,30 +22,30 @@ uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op
     
     // Recibir el tamaño del stream
     if (recv(socket_connection, &stream_size, sizeof(uint32_t), 0) <= 0) {
-        printf("[DEBUG] Memoria error al recibir stream_size\n");
+        printf("[MEMORIA] Memoria error al recibir stream_size\n");
         return 0;
     }
-    
-    printf("[DEBUG] Memoria recibió stream_size: %u\n", stream_size);
-    
+
+    printf("[MEMORIA] Memoria recibió stream_size: %u\n", stream_size);
+
     // Recibir el contenido del stream
     void* stream = malloc(stream_size);
     if (recv(socket_connection, stream, stream_size, 0) <= 0) {
-        printf("[DEBUG] Memoria error al recibir stream\n");
+        printf("[MEMORIA] Memoria error al recibir stream\n");
         free(stream);
         return 0;
     }
 
     // Extraer process_size del stream recibido
     memcpy(&process_size, stream, sizeof(uint32_t));
-    
-    printf("[DEBUG] Memoria extrajo process_size: %u\n", process_size);
+
+    printf("[MEMORIA] Memoria extrajo process_size: %u\n", process_size);
 
     // Liberar memoria reservada
     free(stream);
     
     stream = NULL;
-    log_info("El tamano del proceso es: %u", process_size);
+    printf("[MEMORIA] El tamano del proceso es: %u\n", process_size);
     return process_size;
 }
 
@@ -71,6 +71,43 @@ int deserialize_inst_request(int socket_cpu, uint32_t* pid, uint32_t* pc, t_log*
 
     log_debug(logger, "INST_REQUEST deserializado: PID=%u, PC=%u", *pid, *pc);
 
+    return EXIT_SUCCESS;
+}
+
+int deserialize_read_page_request(int socket_connection, uint32_t* pid, uint32_t* page_number, uint32_t* page_size, t_log* logger) {
+    uint32_t stream_size;
+    void* stream;
+
+    // Recibir el tamaño del stream
+    if (recv(socket_connection, &stream_size, sizeof(uint32_t), MSG_WAITALL) <= 0) {
+        log_error(logger, "Error al recibir stream_size en READ_PAGE_REQUEST");
+        return EXIT_FAILURE;
+    }
+
+    // Recibir el stream
+    stream = malloc(stream_size);
+    if (!stream) {
+        log_error(logger, "Error al alocar memoria para el stream en READ_PAGE_REQUEST");
+        return EXIT_FAILURE;
+    }
+
+    if (recv(socket_connection, stream, stream_size, MSG_WAITALL) <= 0) {
+        log_error(logger, "Error al recibir el stream en READ_PAGE_REQUEST");
+        free(stream);
+        return EXIT_FAILURE;
+    }
+
+    // Deserializar PID, page_number y page_size
+    uint32_t offset = 0;
+    memcpy(pid, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(page_number, stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(page_size, stream + offset, sizeof(uint32_t));
+
+    log_debug(logger, "READ_PAGE_REQUEST deserializado: PID=%d, page_number=%d, page_size=%d", *pid, *page_number, *page_size);
+
+    free(stream);
     return EXIT_SUCCESS;
 }
 
@@ -122,103 +159,69 @@ int serialize_memory_parameters(int socket_connection, memory_module_t* memory_m
     
 }
 
-// int serialize_instruction(int socket_connection, Instruction* inst, op_code_t op_code, t_log* logger) {
-//     if (!inst) return EXIT_FAILURE;
-
-//     t_paquete* paquete = malloc(sizeof(t_paquete));
-//     if (!paquete) return EXIT_FAILURE;
-
-//     paquete->op_code = op_code;
-//     paquete->buffer = malloc(sizeof(t_buffer_V2));
-//     if (!paquete->buffer) { free(paquete); return EXIT_FAILURE; }
-
-//     uint32_t operation_len = strlen(inst->operation) + 1;
-//     uint32_t operand1_len = strlen(inst->operand1) + 1;
-
-//     paquete->buffer->stream_size = sizeof(uint32_t) * 2 + operation_len + operand1_len + sizeof(int);
-//     paquete->buffer->stream = malloc(paquete->buffer->stream_size);
-//     if (!paquete->buffer->stream) {
-//         free(paquete->buffer); free(paquete);
-//         return EXIT_FAILURE;
-//     }
-
-//     uint32_t offset = 0;
-
-//     memcpy(paquete->buffer->stream + offset, &operation_len, sizeof(uint32_t));
-//     offset += sizeof(uint32_t);
-//     memcpy(paquete->buffer->stream + offset, inst->operation, operation_len);
-//     offset += operation_len;
-
-//     memcpy(paquete->buffer->stream + offset, &operand1_len, sizeof(uint32_t));
-//     offset += sizeof(uint32_t);
-//     memcpy(paquete->buffer->stream + offset, inst->operand1, operand1_len);
-//     offset += operand1_len;
-
-//     memcpy(paquete->buffer->stream + offset, &(inst->operand2), sizeof(int));
-//     offset += sizeof(int);
-
-//     // Enviar op_code
-//     if (send(socket_connection, &paquete->op_code, sizeof(op_code_t), 0) <= 0) {
-//         log_error(logger, "Error al enviar op_code");
-//         free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
-//         return EXIT_FAILURE;
-//     }
-
-//     // Enviar tamaño de stream
-//     if (send(socket_connection, &paquete->buffer->stream_size, sizeof(uint32_t), 0) <= 0) {
-//         log_error(logger, "Error al enviar stream_size");
-//         free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
-//         return EXIT_FAILURE;
-//     }
-
-//     // Enviar stream
-//     if (send(socket_connection, paquete->buffer->stream, paquete->buffer->stream_size, 0) <= 0) {
-//         log_error(logger, "Error al enviar stream");
-//         free(paquete->buffer->stream); free(paquete->buffer); free(paquete);
-//         return EXIT_FAILURE;
-//     }
-
-//     free(paquete->buffer->stream);
-//     free(paquete->buffer);
-//     free(paquete);
-
-//     return EXIT_SUCCESS;
-// }
-
 // Serializa y envía la respuesta al kernel
-void serialize_answer_space(bool answer, int socket_connection) {
-    // Enviar op_code primero
-    op_code_t op_code = ANSWER_SPACE;
-    send(socket_connection, &op_code, sizeof(op_code_t), 0);
+void serialize_answer_space(uint32_t answer, int socket_connection) {
     
+    printf("[DEBUG] Memoria enviando respuesta: answer=%i\n" 
+           , answer);
     // Enviar bool directamente (formato que espera el kernel)
-    send(socket_connection, &answer, sizeof(bool), 0);
-    
-    // Log para verificación
-    printf("[DEBUG] Memoria enviando respuesta: op_code=%d, answer=%s\n", 
-           op_code, answer ? "true" : "false");
+    send(socket_connection, &answer, sizeof(uint32_t), 0);
+   
+
 }
 
-t_mmu_request* deserialize_mmu_request(int socket, t_log* logger) {
+t_mmu_request* deserialize_mmu_request(int socket, t_log* logger, memory_module_t* g_memory_module) {
     t_mmu_request* req = malloc(sizeof(t_mmu_request));
-
-    // Leer pid y niveles
-    if(recv(socket, &req->pid, sizeof(uint32_t), 0) <= 0) {
-        log_error(logger, "Error al recibir PID de la solicitud de MMU");
-        free(req);
-        return NULL;
-    }
-    
-    if(recv(socket, &req->levels, sizeof(uint32_t), 0) <= 0) {
-        log_error(logger, "Error al recibir niveles de la solicitud de MMU");
-        free(req);
+    if (!req) {
+        log_error(logger, "No se pudo reservar memoria para t_mmu_request");
         return NULL;
     }
 
+    req->levels = atoi(g_memory_module->config->CANTIDAD_NIVELES);
+
+    // Recibir el tamaño del stream
+    uint32_t stream_size = 0;
+    ssize_t bytes = recv(socket, &stream_size, sizeof(uint32_t), MSG_WAITALL);
+    if (bytes != sizeof(uint32_t)) {
+        log_error(logger, "Error al recibir stream_size de MMU request");
+        free(req);
+        return NULL;
+    }
+
+    // Validar que el tamaño recibido sea el esperado
+    size_t expected_size = sizeof(uint32_t) + sizeof(uint32_t) * req->levels;
+    if (stream_size != expected_size) {
+        log_error(logger, "Tamaño de stream inesperado: recibido %u, esperado %zu", stream_size, expected_size);
+        free(req);
+        return NULL;
+    }
+
+    // Recibir el paquete completo: [PID][entries...]
+    uint8_t* buffer = malloc(stream_size);
+    if (!buffer) {
+        log_error(logger, "No se pudo reservar memoria para el buffer de MMU");
+        free(req);
+        return NULL;
+    }
+    bytes = recv(socket, buffer, stream_size, MSG_WAITALL);
+    if (bytes != stream_size) {
+        log_error(logger, "Error al recibir el paquete MMU: esperado %u bytes, recibido %zd", stream_size, bytes);
+        free(buffer);
+        free(req);
+        return NULL;
+    }
+
+    memcpy(&req->pid, buffer, sizeof(uint32_t));
     req->entries = malloc(sizeof(uint32_t) * req->levels);
-    for (uint32_t i = 0; i < req->levels; i++) {
-        recv(socket, &req->entries[i], sizeof(uint32_t), 0);
+    if (!req->entries) {
+        log_error(logger, "No se pudo reservar memoria para entries de MMU");
+        free(buffer);
+        free(req);
+        return NULL;
     }
+    memcpy(req->entries, buffer + sizeof(uint32_t), sizeof(uint32_t) * req->levels);
+
+    free(buffer);
 
     log_info(logger, "Deserializado request de traducción - PID: %u - Niveles: %u", req->pid, req->levels);
     return req;
@@ -270,7 +273,7 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
 
         case READ: {
             // [direccion][tamaño]
-            uint32_t address = instruction->operand1;
+            uint32_t address = atoi(instruction->operand1);
             uint32_t size = atoi(instruction->operand2);
             stream_size = sizeof(uint32_t) * 2;
             stream = malloc(stream_size);
@@ -343,5 +346,60 @@ int serialize_instruction(int socket_connection, Instruction* instruction, op_co
     free(paquete->buffer);
     free(paquete);
 
+    return EXIT_SUCCESS;
+}
+
+int deserialize_write(int socket_connection, uint32_t* PID, uint32_t* address, uint32_t* data_size, char** data, t_log * logger) {
+    uint32_t stream_size;
+    ssize_t bytes = recv(socket_connection, &stream_size, sizeof(uint32_t), MSG_WAITALL);
+    if (bytes <= 0 || stream_size < sizeof(uint32_t) * 3) {
+        log_error(logger, "Error al recibir stream_size o tamaño inesperado");
+        return EXIT_FAILURE;
+    }
+
+    uint8_t* buffer = malloc(stream_size);
+    if (!buffer) {
+        log_error(logger, "No se pudo reservar memoria para el buffer de WRITE");
+        return EXIT_FAILURE;
+    }
+
+    bytes = recv(socket_connection, buffer, stream_size, MSG_WAITALL);
+    if (bytes <= 0) {
+        log_error(logger, "Error al recibir el stream de WRITE o conexión cerrada");
+        free(buffer);
+        return EXIT_FAILURE;
+    }
+
+    // --- CAMBIOS CLAVE ---
+    // No se hace malloc para PID, address, y data_size.
+    // Se escribe directamente en las direcciones de memoria proporcionadas por el llamador.
+
+    // Copiar campos directamente en los punteros.
+    memcpy(PID, buffer, sizeof(uint32_t));
+    memcpy(address, buffer + sizeof(uint32_t), sizeof(uint32_t));
+    memcpy(data_size, buffer + sizeof(uint32_t) * 2, sizeof(uint32_t));
+
+    // Verificación de overflow
+    if (stream_size < sizeof(uint32_t) * 3 + *data_size) {
+        log_error(logger, "Tamaño de stream no coincide con tamaño de datos");
+        free(buffer);
+        return EXIT_FAILURE;
+    }
+
+    // Reservar y copiar los datos (esta parte ya era correcta)
+    *data = malloc(*data_size + 1); // +1 para '\0'
+    if (!(*data)) {
+        log_error(logger, "No se pudo reservar memoria para los datos de WRITE");
+        free(buffer);
+        return EXIT_FAILURE;
+    }
+
+    memcpy(*data, buffer + sizeof(uint32_t) * 3, *data_size);
+    (*data)[*data_size] = '\0'; // Terminador nulo seguro
+
+    free(buffer);
+
+    log_debug(logger, "WRITE deserializado: PID=%u, Address=%u, DataSize=%u, Data=%s", *PID, *address, *data_size, *data);
+    
     return EXIT_SUCCESS;
 }

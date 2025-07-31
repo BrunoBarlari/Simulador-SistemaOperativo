@@ -47,7 +47,7 @@ static bool _setup_signal_handling(t_log *logger)
 
 static bool _load_kernel_configuration(t_kernel_config **config, t_log *logger)
 {
-    *config = cargar_configuracion_kernel("src/Communication/configs.config", logger);
+    *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);
     if (!*config)
     {
         log_error(logger, "Error al cargar la configuración del Kernel");
@@ -61,8 +61,12 @@ static bool _load_kernel_configuration(t_kernel_config **config, t_log *logger)
 
 static bool _connect_to_memory(int *socket_mem, t_kernel_config *config, t_log *logger)
 {
-    *socket_mem = create_mem_socket(logger, config);
-    if (*socket_mem == -1)
+    *socket_mem = create_mem_socket_lts(logger, config);
+    create_mem_socket_mts(logger, config);
+    create_mem_socket_exit(logger, config);
+    create_mem_socket_dump(logger, config);
+
+        if (*socket_mem == -1)
     {
         log_error(logger, "Error al establecer conexión con Memoria");
         return false;

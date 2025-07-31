@@ -30,6 +30,7 @@ static sem_t sem_lts_trigger;
 static sem_t sem_sts_trigger;
 static sem_t sem_ready_queue_updated; // Nuevo semáforo para SRT cuando llega un proceso a READY
 static sem_t process_ended;
+static sem_t waited_for_mts;
 
 // Variable global para controlar el espacio de memoria disponible
 static bool global_memory_space_available;
@@ -50,6 +51,8 @@ pthread_mutex_t mutex_susp_ready;
 pthread_mutex_t mutex_susp_blocked;
 pthread_mutex_t mutex_exit;
 pthread_mutex_t mutex_pcb_list;
+
+pthread_mutex_t memory_communication;
 
 // ================================================================================
 // FUNCIONES DE INICIALIZACIÓN Y DESTRUCCIÓN
@@ -426,6 +429,8 @@ void add_to_susp_ready_queue(t_pcb *pcb)
     pthread_mutex_unlock(&mutex_susp_ready);
 
     sem_post(&sem_susp_ready_process_count);
+    sem_post(&sem_lts_trigger);
+    
 }
 
 void add_to_susp_blocked_queue(t_pcb *pcb)
@@ -447,9 +452,11 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
 
     sem_post(&sem_exit_process_count);
 
-    serialize_pid(EXIT_INSTRUCTION, pcb->pid, get_mem_socket());
+    int socket = create_mem_socket(logger);
 
-    if (recv(get_mem_socket(), &answer, sizeof(uint32_t), 0) == 0)
+    serialize_pid(EXIT_INSTRUCTION, pcb->pid, socket);
+
+    if (recv(socket, &answer, sizeof(uint32_t), 0) == 0)
     {
         log_error(logger, "Error al recibir respuesta de Memoria al liberar PID %d", pcb->pid);
     }
@@ -459,8 +466,10 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
         print_pcb_metrics(pcb, logger);
         remove_process_by_pid(pcb->pid, logger); // Corrected to use pcb->pid
         trigger_lts_post();
+        post_sem_memory_space();
         post_sem_memory_free();
     }
+    close(socket);
 }
 
 t_pcb *remove_from_new_queue_by_pid(int pid)
@@ -542,6 +551,8 @@ t_pcb *remove_from_blocked_queue_by_pid(int pid)
         }
     }
     pthread_mutex_unlock(&mutex_blocked);
+
+    mts_cancel_suspension_timer(pid);
 
     if (pcb != NULL)
         sem_wait(&sem_blocked_process_count);
@@ -1125,6 +1136,14 @@ void trigger_lts_post()
     sem_post(&sem_lts_trigger);
 }
 
+void post_waited_for_mts(){
+    sem_post(&waited_for_mts);
+}
+
+void wait_waited_for_mts(){
+    sem_wait(&waited_for_mts);
+}
+
 void trigger_sts_wait()
 {
     sem_wait(&sem_sts_trigger);
@@ -1143,6 +1162,14 @@ void trigger_process_ended_wait()
 void trigger_process_ended_post()
 {
     sem_post(&process_ended);
+}
+
+void memory_mutex_lock(){
+    pthread_mutex_lock(&memory_communication);
+}
+
+void memory_mutex_unlock(){
+    pthread_mutex_unlock(&memory_communication);
 }
 
 // ================================================================================
@@ -1244,23 +1271,20 @@ uint32_t resta_timespec_ms_u32(struct timespec *start, struct timespec *end)
     long diff_sec = end->tv_sec - start->tv_sec;
     long diff_nsec = end->tv_nsec - start->tv_nsec;
 
-    // Ajustar si los nanosegundos son negativos
     if (diff_nsec < 0)
     {
         diff_sec--;
-        diff_nsec += 1000000000L; // 1 segundo en nanosegundos
+        diff_nsec += 1000000000L;
     }
 
-    // Convertir a nanosegundos totales
-    uint64_t total_nsec = (uint64_t)(diff_sec * 1000000000L + diff_nsec);
+    uint64_t total_ms = ((uint64_t)diff_sec * 1000) + (diff_nsec / 1000000);
 
-    // Verificar overflow para uint32_t y truncar si es necesario
-    if (total_nsec > UINT32_MAX)
+    if (total_ms > UINT32_MAX)
     {
         return UINT32_MAX;
     }
 
-    return (uint32_t)total_nsec;
+    return (uint32_t)total_ms;
 }
 
 // void log_sem(t_log logger){
