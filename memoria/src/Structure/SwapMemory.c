@@ -177,28 +177,6 @@ bool read_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page
     return true;
 }
 
-bool remove_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, t_log* logger) {
-    if (swap_memory == NULL) {
-        log_error(logger, "SWAP inválido para remover página");
-        return false;
-    }
-    
-    swap_entry_t* entry = find_swap_entry(swap_memory, pid, page_number);
-    if (entry == NULL || !entry->is_valid) {
-        log_warning(logger, "Página no encontrada en SWAP para remover: PID=%u, Page=%u", pid, page_number);
-        return false;
-    }
-    
-    // Liberar espacio en el archivo
-    free_swap_space(swap_memory, entry->offset, entry->size);
-    
-    // Marcar entrada como inválida
-    entry->is_valid = false;
-    
-    log_info(logger, "Página removida de SWAP: PID=%u, Page=%u", pid, page_number);
-    
-    return true;
-}
 
 swap_entry_t* find_swap_entry(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number) {
     if (swap_memory == NULL) return NULL;
@@ -254,19 +232,32 @@ void free_swap_space(swap_memory_t* swap_memory, uint32_t offset, uint32_t size)
 }
 
 void remove_process_from_swap(swap_memory_t* swap_memory, uint32_t pid, t_log* logger) {
-    if (swap_memory == NULL) return;
+    if (swap_memory == NULL) {
+        log_warning(logger, "SWAP inválido para remover proceso %u", pid);
+        return;
+    }
     
     uint32_t removed_count = 0;
+    uint32_t total_size_freed = 0;
+    
     for (uint32_t i = 0; i < swap_memory->entry_count; i++) {
         swap_entry_t* entry = &swap_memory->entries[i];
         if (entry->is_valid && entry->pid == pid) {
+            log_debug(logger, "Removiendo página de SWAP: PID=%u, Page=%u, Offset=%u, Size=%u", 
+                     pid, entry->page_number, entry->offset, entry->size);
             free_swap_space(swap_memory, entry->offset, entry->size);
+            total_size_freed += entry->size;
             entry->is_valid = false;
             removed_count++;
         }
     }
     
-    log_info(logger, "Proceso removido de SWAP: PID=%u, Páginas removidas=%u", pid, removed_count);
+    if (removed_count > 0) {
+        log_info(logger, "Proceso removido de SWAP: PID=%u, Páginas removidas=%u, Tamaño total liberado=%u bytes", 
+                pid, removed_count, total_size_freed);
+    } else {
+        log_debug(logger, "Proceso %u no tenía páginas en SWAP", pid);
+    }
 }
 
 // Funciones auxiliares para gestión de bloques

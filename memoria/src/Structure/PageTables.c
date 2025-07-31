@@ -274,3 +274,66 @@ void traverse_page_tables(page_table_t* table, void (*callback_function)(page_ta
         }
     }
 }
+
+// Función auxiliar para recorrer recursivamente todas las entradas de las tablas de páginas (presentes y no presentes)
+void traverse_page_tables_all_entries(page_table_t* table, void (*callback_function)(page_table_entry_t*)) {
+    if (table == NULL || callback_function == NULL) return;
+    
+    if (table->is_leaf) {
+        // Tabla de nivel más bajo - recorrer todas las entradas
+        for (uint32_t i = 0; i < table->entry_count; i++) {
+            callback_function(&table->entries[i]);
+        }
+    } else {
+        // Tabla de nivel intermedio - recorrer subtables recursivamente
+        for (uint32_t i = 0; i < table->entry_count; i++) {
+            if (table->subtables[i] != NULL) {
+                traverse_page_tables_all_entries(table->subtables[i], callback_function);
+            }
+        }
+    }
+}
+
+// Función auxiliar para recorrer recursivamente las tablas de páginas con número de página virtual
+void traverse_page_tables_with_vpn(page_table_t* table, uint32_t base_vpn, uint32_t entries_per_table, uint32_t current_level, uint32_t total_levels, void (*callback_function)(page_table_entry_t*, uint32_t)) {
+    if (table == NULL || callback_function == NULL) return;
+    
+    if (table->is_leaf) {
+        // Tabla de nivel más bajo - recorrer entradas con número de página virtual
+        for (uint32_t i = 0; i < table->entry_count; i++) {
+            if (table->entries[i].present) {
+                uint32_t virtual_page_number = base_vpn + i;
+                callback_function(&table->entries[i], virtual_page_number);
+            }
+        }
+    } else {
+        // Tabla de nivel intermedio - recorrer subtables recursivamente
+        for (uint32_t i = 0; i < table->entry_count; i++) {
+            if (table->subtables[i] != NULL) {
+                uint32_t new_base_vpn = base_vpn + (i * entries_per_table);
+                traverse_page_tables_with_vpn(table->subtables[i], new_base_vpn, entries_per_table, current_level + 1, total_levels, callback_function);
+            }
+        }
+    }
+}
+
+// Función auxiliar para recorrer recursivamente todas las entradas con número de página virtual
+void traverse_page_tables_all_entries_with_vpn(page_table_t* table, uint32_t base_vpn, uint32_t entries_per_table, uint32_t current_level, uint32_t total_levels, void (*callback_function)(page_table_entry_t*, uint32_t)) {
+    if (table == NULL || callback_function == NULL) return;
+    
+    if (table->is_leaf) {
+        // Tabla de nivel más bajo - recorrer todas las entradas con número de página virtual
+        for (uint32_t i = 0; i < table->entry_count; i++) {
+            uint32_t virtual_page_number = base_vpn + i;
+            callback_function(&table->entries[i], virtual_page_number);
+        }
+    } else {
+        // Tabla de nivel intermedio - recorrer subtables recursivamente
+        for (uint32_t i = 0; i < table->entry_count; i++) {
+            if (table->subtables[i] != NULL) {
+                uint32_t new_base_vpn = base_vpn + (i * entries_per_table);
+                traverse_page_tables_all_entries_with_vpn(table->subtables[i], new_base_vpn, entries_per_table, current_level + 1, total_levels, callback_function);
+            }
+        }
+    }
+}
