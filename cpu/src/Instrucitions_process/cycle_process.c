@@ -64,11 +64,6 @@ void *inst_write(int direccion, char* datos, t_cycle_process *process_context)
             memcpy(contenido_pagina + desplazamiento, subdato, to_write);
             cache_mark_modified(process_context->PID, nro_pagina);
             log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Offset: %u, Datos: %s, content: %s", process_context->PID, nro_pagina, desplazamiento, subdato, contenido_pagina);
-        
-            for (int i = 0; i < 64; i++) {
-                printf("%c", *((char*)contenido_pagina + i));
-            }
-            printf("\n");
         }
 
         // Avanzar
