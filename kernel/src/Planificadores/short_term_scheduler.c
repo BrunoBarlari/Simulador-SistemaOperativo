@@ -69,7 +69,7 @@ static void execute_process_sjf(t_log *logger)
         clock_gettime(CLOCK_REALTIME, &process_to_execute->cpu_init_time);
 
         serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
-        log_info(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida a las %ld.%09ld segundos\n", process_to_execute->pid, process_to_execute->cpu_init_time.tv_sec, process_to_execute->cpu_init_time.tv_nsec);
+       
     }
 }
 
@@ -156,6 +156,7 @@ static void execute_process_srt(t_log *logger)
 
             // Volver a encolar el proceso con menor tiempo para la próxima iteración
             transition_state(shortest_process, EXEC, logger);
+            remove_from_ready_queue_by_pid(shortest_process->pid);
             add_to_exec_queue(shortest_process);
             cpu_to_preempt->process_in_charge = shortest_process;
             struct timespec actual;
