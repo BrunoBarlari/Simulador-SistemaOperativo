@@ -775,32 +775,35 @@ bool write_memory_buffer_virtual(memory_module_t* memory_module, uint32_t pid, u
     // Escribir buffer en la dirección física
     bool success = write_memory_buffer(memory_module->real_memory, physical_address, data, size, logger);
     
+
     // Marcar página como dirty si la escritura fue exitosa
-    if (success) {
+    if (success) 
+    {
         page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger);
         if (entry != NULL) {
             entry->dirty = true;
         }
         
 
-        if (read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, g_dump_callback_data->page_size, page_data, g_dump_callback_data->logger)) {
-            fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
+        if (read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, g_dump_callback_data->page_size, data, g_dump_callback_data->logger)) {
+            fwrite(data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
             g_dump_callback_data->total_size += g_dump_callback_data->page_size;
 
-        // Actualizar métricas
-        ProcessMetrics* metrics = NULL;
-        for (int i = 0; i < list_size(memory_module->process_metrics); i++) {
-            ProcessMetrics* m = list_get(memory_module->process_metrics, i);
-            if (m->pid == pid) {
-                metrics = m;
-                break;
+            // Actualizar métricas
+            ProcessMetrics* metrics = NULL;
+            for (int i = 0; i < list_size(memory_module->process_metrics); i++) 
+            {
+                ProcessMetrics* m = list_get(memory_module->process_metrics, i);
+                if (m->pid == pid) {
+                    metrics = m;
+                    break;
+                }
+            }
+            if (metrics != NULL) {
+                update_metric(metrics, "write", 1);
             }
         }
-        if (metrics != NULL) {
-            update_metric(metrics, "write", 1);
-        }
     }
-    
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return success;
 }
@@ -821,7 +824,7 @@ void dump_page_callback(page_table_entry_t* entry, uint32_t virtual_page_number)
         // Página presente en memoria principal
         log_debug(g_dump_callback_data->logger, "Dump: Leyendo página %u desde memoria principal (frame %u)", 
                   virtual_page_number, entry->frame_number);
-        success = read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_dump_callback_data->logger);
+        success = read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, g_dump_callback_data->page_size, page_data, g_dump_callback_data->logger);
     } else {
         // Página suspendida en SWAP
         log_debug(g_dump_callback_data->logger, "Dump: Leyendo página %u desde SWAP", virtual_page_number);
@@ -865,8 +868,7 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
     uint32_t page_size = process_tables->page_size;
     uint32_t num_pages_of_process = (process_tables->process_size + page_size - 1) / page_size;
 
-    log_info(logger, "Iniciando memory dump del proceso %u. Páginas a dumpear: %u",
-             pid, num_pages_of_process);
+    log_info(logger, "Iniciando memory dump del proceso %u. Páginas a dumpear: %u", pid, num_pages_of_process);
 
     // Crear nombre de archivo con timestamp
     time_t now = time(NULL);
@@ -875,8 +877,7 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
     strftime(timestamp, sizeof(timestamp), "%Y%m%d-%H%M%S", timeinfo);
 
     char filename[256];
-    snprintf(filename, sizeof(filename), "%s%d-%s.dmp",
-             memory_module->config->DUMP_PATH, pid, timestamp);
+    snprintf(filename, sizeof(filename), "%s%d-%s.dmp", memory_module->config->DUMP_PATH, pid, timestamp);
 
     // Crear directorio si no existe
     char* last_slash = strrchr(filename, '/');
@@ -916,7 +917,7 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
         bool success = false;
         if (entry->present) {
             // Página en memoria principal
-            success = read_memory_page(memory_module->real_memory, entry->frame_number, page_buffer, logger);
+            success = read_memory_page(memory_module->real_memory, entry->frame_number, page_size, page_buffer, logger);
         } else {
             // Página en SWAP
             int swap_delay = atoi(memory_module->config->RETARDO_SWAP);
