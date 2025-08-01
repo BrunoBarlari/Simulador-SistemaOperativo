@@ -45,4 +45,10 @@ void cache_clear(void);
 // Verifica si la caché está habilitada
 bool cache_is_enabled();
 
+// Verifica si una página está en la caché (cache hit)
+bool cache_hit(int pid, uint32_t page);
+
+// Función para loggear el estado de la caché
+void cache_log();
+
 #endif // CACHE_MODULE_H

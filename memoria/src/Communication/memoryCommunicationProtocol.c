@@ -343,8 +343,8 @@ void handle_read_memory(int socket_connection, t_log* logger) {
     }
 
     // **CORRECCIÓN 1: Alojar un búfer para la página completa**
-    uint32_t page_size = atoi(g_memory_module->config->TAM_PAGINA);
-    void* page_buffer = malloc(page_size);
+    //uint32_t page_size = atoi(g_memory_module->config->TAM_PAGINA);
+    void* page_buffer = malloc(size);
     if (page_buffer == NULL) {
         log_error(logger, "Error al alocar buffer para la página (PID: %u)", pid);
         send_read_response(socket_connection, NULL, 0, false, logger);
@@ -354,12 +354,12 @@ void handle_read_memory(int socket_connection, t_log* logger) {
     log_info(logger, "## PID: %u - Solicitud de Lectura de Página - Dir. Virtual: %u", pid, address);
     
     // **CORRECCIÓN 2: Usar el nuevo búfer para leer la página**
-    bool success = read_memory_address(g_memory_module, pid, address, page_buffer, logger);
+    bool success = read_memory_address(g_memory_module, pid, address, size, page_buffer, logger);
     
-    log_info(logger, "## PID: %u - Lectura Exitosa - Dir. Física: %u - Tamaño: %u", pid, address, page_size);
+    log_info(logger, "## PID: %u - Lectura Exitosa - Dir. Física: %u - Tamaño: %u", pid, address, size);
     
     // **CORRECCIÓN 3: Enviar el búfer completo usando la función de respuesta adaptada**
-    send_read_response(socket_connection, page_buffer, page_size, success, logger);
+    send_read_response(socket_connection, page_buffer, size, success, logger);
 
     // **CORRECCIÓN 4: Liberar la memoria del búfer**
     free(page_buffer);

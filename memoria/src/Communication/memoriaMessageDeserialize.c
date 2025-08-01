@@ -55,7 +55,7 @@ int deserialize_inst_request(int socket_cpu, uint32_t* pid, uint32_t* pc, t_log*
     uint32_t stream_size;
     ssize_t bytes = recv(socket_cpu, &stream_size, sizeof(uint32_t), 0);
     if (bytes <= 0 || stream_size != sizeof(uint32_t) * 2) {
-        log_error(logger, "Error al recibir stream_size o tamaño inesperado");
+        log_error(logger, "Error al recibir stream_size o tamaño inesperado sizeof: %zu", stream_size);
         return EXIT_FAILURE;
     }
 

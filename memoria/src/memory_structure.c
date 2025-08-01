@@ -311,8 +311,8 @@ void suspend_page_callback(page_table_entry_t* entry) {
             log_error(g_suspend_callback_data->logger, "Error al alocar memoria para página del proceso %u", g_suspend_callback_data->pid);
             return;
         }
-        
-        if (read_memory_page(g_suspend_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_suspend_callback_data->logger)) {
+
+        if (read_memory_page(g_suspend_callback_data->memory_module->real_memory, entry->frame_number, g_suspend_callback_data->page_size, page_data, g_suspend_callback_data->logger)) {
             int swap_delay = atoi(g_suspend_callback_data->memory_module->config->RETARDO_SWAP);
             // Calcular número de página virtual
             // Se asume que el callback tiene acceso a la página virtual actual (por diseño de traverse_page_tables)
@@ -623,7 +623,7 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
     return success;
 }
 
-bool read_memory_address(memory_module_t* memory_module, uint32_t pid, uint32_t address, void* buffer, t_log* logger) {
+bool read_memory_address(memory_module_t* memory_module, uint32_t pid, uint32_t address, uint32_t size, void* buffer, t_log* logger) {
     if (memory_module == NULL || buffer == NULL) return false;
     
     pthread_mutex_lock(&memory_module->memory_mutex);
@@ -639,7 +639,7 @@ bool read_memory_address(memory_module_t* memory_module, uint32_t pid, uint32_t 
     usleep(delay*1000);
 
     // Leer directamente desde la dirección física
-    bool success = read_memory_page(memory_module->real_memory, address / process_tables->page_size, buffer, logger);
+    bool success = read_memory_page(memory_module->real_memory, address, size, buffer, logger);
 
     // Actualizar métricas si querés
     if (success) {
@@ -704,7 +704,7 @@ void dump_page_callback(page_table_entry_t* entry) {
             return;
         }
         
-        if (read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, page_data, g_dump_callback_data->logger)) {
+        if (read_memory_page(g_dump_callback_data->memory_module->real_memory, entry->frame_number, g_dump_callback_data->page_size, page_data, g_dump_callback_data->logger)) {
             fwrite(page_data, 1, g_dump_callback_data->page_size, g_dump_callback_data->dump_file);
             g_dump_callback_data->total_size += g_dump_callback_data->page_size;
         }
