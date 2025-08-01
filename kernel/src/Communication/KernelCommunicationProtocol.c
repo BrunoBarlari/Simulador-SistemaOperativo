@@ -100,6 +100,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
     remove_from_blocked_queue_by_pid(pid);
     add_to_ready_queue(process);
     trigger_sts_post();
+    post_ready_queue_updated();
     post_free_cpus();
   }
   else if (process->state == SUSP_BLOCKED)
@@ -148,11 +149,11 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
   process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
 
-  log_info(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de llegada a las %ld.%09ld segundos\n", process->pid, actual.tv_sec, actual.tv_nsec);
+  log_debug(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de llegada a las %ld.%09ld segundos\n", process->pid, actual.tv_sec, actual.tv_nsec);
  
   calculate_next_burst(process);
 
-  printf("La proxima rafaga del proceso %i es de %i",process->pid,process->estimated_burst);
+
 
  
   if (is_io_device_connected(io_nombre))
@@ -245,6 +246,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     remove_from_blocked_queue_by_pid(io->pid);
     add_to_ready_queue(process);
     trigger_sts_post();
+    post_ready_queue_updated();
   }
 
    if (process && process->state == SUSP_BLOCKED)
@@ -301,6 +303,7 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
 {
   uint32_t pid;
   uint32_t pc;
+  struct timespec actual;
 
   // Recibir PID y PC del proceso desalojado
   if (recv(socket_conexion, &pid, sizeof(uint32_t), 0) <= 0)
@@ -326,6 +329,12 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
   // Actualizar el PC del proceso
   process->pc = pc;
 
+  clock_gettime(CLOCK_REALTIME, &actual);
+
+  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual);
+
+  calculate_next_burst(process);
+
   // Cambiar el estado del proceso a READY
   transition_state(process, READY, logger);
   remove_from_exec_queue_by_pid(pid);
@@ -341,7 +350,8 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
   log_debug(logger, "## (%d) - Proceso desalojado correctamente. PC actualizado a: %d", pid, pc);
 
   // Notificar al STS que puede continuar
-  trigger_sts_post(); // checkear si este va
+ // trigger_sts_post(); // checkear si este va
+  //post_ready_queue_updated();
 }
 
 // ================================================================================

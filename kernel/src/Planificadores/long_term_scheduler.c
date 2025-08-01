@@ -24,7 +24,7 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
     
     serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket_lts());
 
-    printf("LE PREGUNTO A MEMORIA SI TIENE ESPACIO Y ESPERO SU RESPUESTA");
+
     
     uint32_t success;
     uint32_t responde2;
@@ -52,11 +52,14 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
         remove_from_new_queue_by_pid(process_to_admit->pid);         
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
+        
        
         serialize_send_pseudocode(INIT_PROC_MEM, process_to_admit->pid, process_to_admit->pseudocode_file,process_to_admit->size, get_mem_socket_lts());
         recv(get_mem_socket_lts(), &responde2, sizeof(uint32_t), 0);
       
         trigger_sts_post();
+        post_ready_queue_updated();
+        
 
         log_debug(logger, "LTS: FIFO (NEW) - Proceso PID: %d movido a READY.",
                   process_to_admit->pid);
@@ -106,6 +109,7 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
         recv(get_mem_socket_lts(), &responde2, sizeof(uint32_t), 0);
        
         trigger_sts_post();
+        post_ready_queue_updated();
 
         log_debug(logger, "LTS: PMCP (NEW) - Proceso PID: %d movido a READY.",
                   process_to_admit->pid);
@@ -189,6 +193,7 @@ static bool try_admit_process_fifo_from_susp_ready(t_log *logger)
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
         trigger_sts_post();
+        post_ready_queue_updated();
 
         log_debug(logger, "LTS: FIFO (SUSP_READY) - Proceso PID: %d movido a READY.",
                   process_to_admit->pid);
@@ -230,6 +235,7 @@ static bool try_admit_process_pmcp_from_susp_ready(t_log *logger)
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
         trigger_sts_post();
+        post_ready_queue_updated();
 
         log_debug(logger, "LTS: PMCP (SUSP_READY) - Proceso PID: %d movido a READY.",
                   process_to_admit->pid);

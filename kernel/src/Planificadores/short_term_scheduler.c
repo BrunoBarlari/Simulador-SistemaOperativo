@@ -38,7 +38,7 @@ static void execute_process_sjf(t_log *logger)
     wait_free_cpus();
     print_ready_queue_pids();
     t_pcb *process_to_execute = pop_smallest_cpu_time_from_ready_queue();
-    printf("EL PROCESO QUE ELIJO ES %i", process_to_execute->pid);
+
     if (process_to_execute == NULL)
     {
         log_debug(logger, "STS: No hay procesos disponibles en READY para SJF");
@@ -67,9 +67,12 @@ static void execute_process_srt(t_log *logger)
 {
     // Esperar que se active cuando un proceso llega a la ready queue
 
-    trigger_sts_wait();
+    // trigger_sts_wait();
+    printf("STS: Esperando actualización de la cola READY para SRT\n");
 
-    wait_ready_queue_updated();
+   
+    print_ready_queue_updated_value();
+
 
     if (is_ready_queue_empty())
     {
@@ -78,7 +81,7 @@ static void execute_process_srt(t_log *logger)
     }
 
     // Obtener el proceso con menor tiempo estimado de la cola READY
-    t_pcb *shortest_process = pop_smallest_cpu_time_from_ready_queue();
+    t_pcb *shortest_process = peek_smallest_cpu_time_from_ready_queue();
     if (shortest_process == NULL)
     {
         log_debug(logger, "STS: No se pudo obtener proceso con menor tiempo estimado");
@@ -86,14 +89,15 @@ static void execute_process_srt(t_log *logger)
     }
 
     // Verificar si hay CPUs libres
-    log_debug(logger, "BUSCO CPU LIBREEEEEEE");
+     printf("BUSCO CPU LIBREEEEEEE\n");
     CPUs_conectadas_t *free_cpu = find_free_cpu(logger);
     if (free_cpu != NULL)
     {
         // Hay CPU libre, ejecutar directamente
-        log_debug(logger, "STS: CPU libre disponible para proceso PID: %d", shortest_process->pid);
+         printf("STS: CPU libre disponible para proceso PID: %d\n", shortest_process->pid);
 
         // wait_free_cpus();
+
         transition_state(shortest_process, EXEC, logger);
         remove_from_ready_queue_by_pid(shortest_process->pid);
         add_to_exec_queue(shortest_process);
@@ -112,33 +116,33 @@ static void execute_process_srt(t_log *logger)
     else
     {
         // No hay CPUs libres, necesitamos evaluar desalojo
-        log_debug(logger, "STS: No hay CPUs libres, evaluando desalojo para SRT");
+         printf("STS: No hay CPUs libres, evaluando desalojo para SRT\n");
 
         // Buscar CPU con proceso que tenga mayor tiempo restante que el shortest_process
         CPUs_conectadas_t *cpu_to_preempt = find_cpu_with_longest_remaining_time(logger, shortest_process->estimated_burst);
 
-        log_debug(logger, "ENCONTRE LA CPU A DESALOJARRRRRRRR");
+         
 
         if (cpu_to_preempt != NULL)
         {
+            printf("ENCONTRE LA CPU A DESALOJARRRRRRRR\n");
             t_pcb *process_to_preempt = cpu_to_preempt->process_in_charge;
 
             // Enviar PID del proceso a desalojar a través del socket de interrupción
             if (send(cpu_to_preempt->socket_interrupt, &process_to_preempt->pid, sizeof(uint32_t), 0) == -1)
             {
                 log_error(logger, "STS: Error al enviar interrupción para desalojo del proceso PID: %d", process_to_preempt->pid);
+                printf("STS: Error al enviar interrupción para desalojo del proceso PID: %d\n", process_to_preempt->pid);
                 // Volver a encolar el proceso si no se pudo enviar la interrupción
                 transition_state(shortest_process, READY, logger);
-                add_to_ready_queue(shortest_process);
                 remove_from_exec_queue_by_pid(shortest_process->pid);
                 return;
             }
 
             // Esperar a que la CPU complete correctamente el desalojo
-            log_debug(logger, "STS: Esperando confirmación de desalojo del proceso PID: %d", process_to_preempt->pid);
+            // printf("STS: Esperando confirmación de desalojo del proceso PID: %d", process_to_preempt->pid);
             wait_cpu_preemption_completed();
             log_info(logger, "## (%d) - Desalojado por algoritmo SJF/SRT", process_to_preempt->pid);
-            log_debug(logger, "STS: Desalojo completado para proceso PID: %d", process_to_preempt->pid);
 
             // El proceso desalojado volverá a READY automáticamente cuando la CPU lo devuelva
             // y el nuevo proceso será ejecutado en la próxima iteración del planificador
@@ -161,8 +165,9 @@ static void execute_process_srt(t_log *logger)
         {
             // No hay procesos que puedan ser desalojados, volver a encolar
             // si no hay proceso que pueda ser desalojado, este proceso no deberia volver a preguntar hasta que se haga un
-            add_to_ready_queue(shortest_process);
+
             log_debug(logger, "STS: No hay procesos que puedan ser desalojados para SRT");
+            printf("STS: No hay procesos que puedan ser desalojados para SRT\n");
         }
     }
 }
@@ -238,8 +243,8 @@ void *short_term_scheduler_loop(void *void_args)
 
     while (*(actual_args->kernel_running_flag))
     {
+        print_ready_queue_updated_value();
         trigger_sts_wait();
-        
 
         if (!should_continue_execution(actual_args->kernel_running_flag, logger))
         {
