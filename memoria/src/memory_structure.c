@@ -651,7 +651,7 @@ bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual
         return false;
     }
     
-    usleep(delay*1000);
+   
     bool success = write_memory_byte(memory_module->real_memory, physical_address, value, logger);
     
     // Marcar página como dirty
@@ -693,7 +693,7 @@ bool read_memory_address(memory_module_t* memory_module, uint32_t pid, uint32_t 
     }
     
     int delay = atoi(memory_module->config->RETARDO_MEMORIA);
-    usleep(delay*1000);
+    
 
     // Leer directamente desde la dirección física
     bool success = read_memory_page(memory_module->real_memory, address, size, buffer, logger);

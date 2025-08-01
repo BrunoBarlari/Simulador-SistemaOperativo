@@ -80,6 +80,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
   uint32_t answer;
 
   if (recv(get_mem_socket_dump(), &answer, sizeof(uint32_t), 0) == 0)
+
   {
 
     transition_state(process, EXIT, logger);
@@ -87,8 +88,10 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
     add_to_exit_queue(process, logger);
   }
 
+
   if (process->suspension_timer_accepted == 1)
   {
+
     wait_waited_for_mts();
   }
 
@@ -146,6 +149,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   log_debug(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de llegada a las %ld.%09ld segundos\n", process->pid, actual.tv_sec, actual.tv_nsec);
 
   calculate_next_burst(process);
+
 
   if (is_io_device_connected(io_nombre))
   {
@@ -253,7 +257,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   free_io_pre_received(io);
 }
 
-static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
+static void handle_sys_exit(int socket_conexion, t_log *logger)
 {
 
   uint32_t pid;
@@ -376,7 +380,7 @@ int handle_io_disconnection(int socket_conexion, t_log *logger)
 static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
                                       t_kernel_config *config, t_log *logger)
 {
-  int mem_socket = get_mem_socket_exit();
+  
 
   switch (op_code)
   {
@@ -409,7 +413,7 @@ static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
     break;
 
   case SYS_EXIT:
-    handle_sys_exit(socket_conexion, mem_socket, logger);
+    handle_sys_exit(socket_conexion, logger);
     break;
 
   case DESALOJO:

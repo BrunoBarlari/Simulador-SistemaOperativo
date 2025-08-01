@@ -205,6 +205,7 @@ void handle_ask_for_space(int socket_connection, t_log* logger) {
     log_info(logger, "[MEMORIA] ASK_FOR_SPACE: page_size=%u, required_frames=%u, available_frames=%u", 
              page_size, required_frames, available_frames);
 
+    //usleep(*1000);
     serialize_answer_space(response, socket_connection);
     log_info(logger, "[MEMORIA] Respuesta de espacio para PID %u enviada: %s", pid, response ? "ACEPTADO" : "RECHAZADO");
 }
@@ -273,6 +274,7 @@ void handle_suspend_process(int socket_connection, t_log* logger,uint32_t retard
 
     
     bool success = suspend_process(g_memory_module, pid, logger);
+    //usleep(*1000);
     send_suspend_response(socket_connection, success, logger);
 }
 
@@ -297,6 +299,7 @@ void handle_desuspend_process(int socket_connection, t_log* logger,uint32_t reta
     
     bool success = desuspend_process(g_memory_module, pid, logger);
     usleep(1000*retardo_swap);
+
     send_desuspend_response(socket_connection, success, logger);
 }
 
