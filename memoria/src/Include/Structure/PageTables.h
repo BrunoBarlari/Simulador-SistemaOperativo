@@ -33,6 +33,8 @@ typedef struct {
     uint32_t page_size;           // Tamaño de página
     Instruction* instructions;    // Array para guardar las instrucciones leídas
     int num_instructions;         // La cantidad de instrucciones en ese array
+    uint32_t process_size;
+
 } process_page_tables_t;
 
 // Funciones para manejo de tablas de páginas

@@ -396,9 +396,21 @@ void handle_write_memory(int socket_connection, t_log* logger) {
 
     log_info(logger, "## PID: %u - Solicitud de Escritura - Dir. Virtual: %u, Tamaño: %u", pid, virtual_address, data_size);
 
-    // --- CORRECCIÓN CLAVE ---
-    // Llama a la función que escribe un buffer de tamaño variable, no una página completa.
-    bool success = write_memory_buffer_virtual(g_memory_module, pid, virtual_address, data_buffer, data_size, logger);
+    uint32_t physical_address = virtual_address; 
+
+    
+    bool success = write_memory_buffer(g_memory_module->real_memory, physical_address, data_buffer, data_size, logger);
+    if (success) {
+    process_page_tables_t* process_tables = find_process_tables(g_memory_module, pid);
+    if (process_tables) {
+        // Obtenemos la entrada de la tabla de páginas para la dirección que acabamos de escribir.
+        page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger); 
+        if (entry != NULL) {
+            entry->dirty = true;
+        }
+    }
+}
+
     
     send_write_response(socket_connection, success, logger);
     
@@ -595,6 +607,7 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
             send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
             return;
         }
+        allocate_frame(g_memory_module->real_memory, marco);
 
         void* buffer = malloc(page_size);
         if (!buffer) {
@@ -605,8 +618,14 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
             return;
         }
 
-        if (!read_page_from_swap(g_memory_module->swap_memory, request->pid, swap_offset, buffer, page_size, atoi(g_memory_module->config->RETARDO_SWAP), logger)) {
-            log_error(logger, "Fallo lectura de página desde SWAP para PID %u - Offset %u", request->pid, swap_offset);
+        uint32_t numero_pagina_virtual = 0;
+            for (uint32_t i = 0; i < request->levels; i++) {
+                numero_pagina_virtual *= atoi(g_memory_module->config->ENTRADAS_POR_TABLA);
+                numero_pagina_virtual += request->entries[i];
+            }
+
+        if (!read_page_from_swap(g_memory_module->swap_memory, request->pid, numero_pagina_virtual, buffer, page_size, atoi(g_memory_module->config->RETARDO_SWAP), logger)) {
+            log_error(logger, "Fallo lectura de página desde SWAP para PID %u - Página Virtual %u", request->pid, numero_pagina_virtual);
             free(buffer);
             free_frame(g_memory_module->real_memory, marco);
             uint32_t marco_invalido = UINT32_MAX;

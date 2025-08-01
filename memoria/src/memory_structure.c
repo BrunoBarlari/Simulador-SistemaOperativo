@@ -232,6 +232,7 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     uint32_t levels = atoi(memory_module->config->CANTIDAD_NIVELES);
     
     process_page_tables_t* process_tables = create_process_page_tables(pid, levels, entries_per_table, page_size);
+    process_tables->process_size = process_size;
     if (process_tables == NULL) {
         log_error(logger, "Error al crear tablas de páginas para proceso %u", pid);
         pthread_mutex_unlock(&memory_module->memory_mutex);
@@ -843,33 +844,35 @@ void dump_page_callback(page_table_entry_t* entry, uint32_t virtual_page_number)
 
 bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* logger) {
     if (memory_module == NULL) return false;
-    
+
     pthread_mutex_lock(&memory_module->memory_mutex);
-    
+
     process_page_tables_t* process_tables = find_process_tables(memory_module, pid);
     if (process_tables == NULL) {
         log_error(logger, "Proceso %u no encontrado para memory dump", pid);
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
-    
-    // Contar páginas antes del dump para información
-    uint32_t present_pages = count_present_pages(process_tables);
-    uint32_t suspended_pages = count_suspended_pages(process_tables);
-    
-    log_info(logger, "Iniciando memory dump del proceso %u. Páginas en memoria: %u, Páginas en SWAP: %u", 
-             pid, present_pages, suspended_pages);
-    
+
+    // --- CORRECCIÓN INICIA AQUÍ ---
+
+    // 1. Calcular el número exacto de páginas que usa el proceso.
+    uint32_t page_size = process_tables->page_size;
+    uint32_t num_pages_of_process = (process_tables->process_size + page_size - 1) / page_size;
+
+    log_info(logger, "Iniciando memory dump del proceso %u. Páginas a dumpear: %u",
+             pid, num_pages_of_process);
+
     // Crear nombre de archivo con timestamp
     time_t now = time(NULL);
     struct tm* timeinfo = localtime(&now);
     char timestamp[20];
     strftime(timestamp, sizeof(timestamp), "%Y%m%d-%H%M%S", timeinfo);
-    
+
     char filename[256];
-    snprintf(filename, sizeof(filename), "%s%d-%s.dmp", 
+    snprintf(filename, sizeof(filename), "%s%d-%s.dmp",
              memory_module->config->DUMP_PATH, pid, timestamp);
-    
+
     // Crear directorio si no existe
     char* last_slash = strrchr(filename, '/');
     if (last_slash != NULL) {
@@ -877,41 +880,62 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
         mkdir(filename, 0755);
         *last_slash = '/';
     }
-    
+
     FILE* dump_file = fopen(filename, "wb");
     if (dump_file == NULL) {
         log_error(logger, "Error al crear archivo de dump: %s", filename);
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
-    
-    uint32_t page_size = atoi(memory_module->config->TAM_PAGINA);
-    
-    dump_callback_data_t callback_data = {
-        .memory_module = memory_module,
-        .pid = pid,
-        .page_size = page_size,
-        .dump_file = dump_file,
-        .total_size = 0,
-        .logger = logger
-    };
-    
-    // Asignar datos a la variable global
-    g_dump_callback_data = &callback_data;
-    
-    // Usar la función que procesa todas las entradas (presentes y suspendidas) con número de página virtual
-    uint32_t entries_per_table = process_tables->entries_per_table;
-    uint32_t levels = process_tables->levels;
-    traverse_page_tables_all_entries_with_vpn(process_tables->root_table, 0, entries_per_table, 0, levels, dump_page_callback);
-    
-    // Limpiar variable global
-    g_dump_callback_data = NULL;
-    
+
+    void* page_buffer = malloc(page_size);
+    if (page_buffer == NULL) {
+        log_error(logger, "Error al alocar buffer para dump.");
+        fclose(dump_file);
+        pthread_mutex_unlock(&memory_module->memory_mutex);
+        return false;
+    }
+
+    uint32_t total_bytes_written = 0;
+
+    // 2. Iterar solo sobre las páginas que el proceso realmente tiene.
+    for (uint32_t page_index = 0; page_index < num_pages_of_process; page_index++) {
+        uint32_t virtual_address = page_index * page_size;
+        page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger);
+
+        if (entry == NULL) {
+            log_warning(logger, "Dump: No se encontró entrada de tabla para la página %u del PID %u. Omitiendo.", page_index, pid);
+            continue;
+        }
+
+        bool success = false;
+        if (entry->present) {
+            // Página en memoria principal
+            success = read_memory_page(memory_module->real_memory, entry->frame_number, page_buffer, logger);
+        } else {
+            // Página en SWAP
+            int swap_delay = atoi(memory_module->config->RETARDO_SWAP);
+            success = read_page_from_swap(memory_module->swap_memory, pid, page_index, page_buffer, page_size, swap_delay, logger);
+        }
+
+        if (success) {
+            fwrite(page_buffer, 1, page_size, dump_file);
+            total_bytes_written += page_size;
+        } else {
+            log_error(logger, "Dump: Error al leer página %u del proceso %u. Rellenando con ceros.", page_index, pid);
+            memset(page_buffer, 0, page_size);
+            fwrite(page_buffer, 1, page_size, dump_file);
+        }
+    }
+
+    free(page_buffer);
     fclose(dump_file);
-    
-    log_info(logger, "Memory dump completado: %s (Tamaño: %u bytes, Páginas procesadas: %u)", 
-             filename, callback_data.total_size, present_pages + suspended_pages);
-    
+
+    log_info(logger, "Memory dump completado: %s (Tamaño: %u bytes, Páginas procesadas: %u)",
+             filename, total_bytes_written, num_pages_of_process);
+
+    // --- CORRECCIÓN TERMINA AQUÍ ---
+
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
 }
