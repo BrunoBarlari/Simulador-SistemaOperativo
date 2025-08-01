@@ -149,6 +149,8 @@ int cache_clear_process(int pid, t_cycle_process* process_context) {
             }
             free(cache[i].content);
             cache[i].content = NULL;
+            cache[i].pid = -1; // Limpiar PID
+            cache[i].page = -1; // Limpiar página
         }
     }
     return EXIT_SUCCESS; // Indica que se ha limpiado correctamente
