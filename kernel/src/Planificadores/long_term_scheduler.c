@@ -21,9 +21,8 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
               process_to_check->pid, process_to_check->size);
 
     // Solicitar espacio en memoria
-    int socket = create_mem_socket(logger);
     
-    serialize_ask_for_space(process_to_check->pid, process_to_check->size, socket);
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket_lts());
 
 
     
@@ -31,7 +30,7 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
     uint32_t responde2;
 
     // Esperar respuesta de memoria
-    recv(socket, &success, sizeof(uint32_t), 0);
+    recv(get_mem_socket_lts(), &success, sizeof(uint32_t), 0);
 
 
     if (success==0)
@@ -55,10 +54,8 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
         add_to_ready_queue(process_to_admit);
         
        
-        serialize_send_pseudocode(INIT_PROC_MEM, process_to_admit->pid, process_to_admit->pseudocode_file,process_to_admit->size,socket);
-        recv(socket, &responde2, sizeof(uint32_t), 0);
-
-        close(socket);
+        serialize_send_pseudocode(INIT_PROC_MEM, process_to_admit->pid, process_to_admit->pseudocode_file,process_to_admit->size, get_mem_socket_lts());
+        recv(get_mem_socket_lts(), &responde2, sizeof(uint32_t), 0);
       
         trigger_sts_post();
         post_ready_queue_updated();
@@ -87,16 +84,14 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
     log_debug(logger, "LTS: PMCP (NEW) - Verificando proceso PID: %d con tamaño %i",
               process_to_check->pid, process_to_check->size);
 
-    int socket = create_mem_socket(logger);
-
    
-    serialize_ask_for_space(process_to_check->pid, process_to_check->size,socket);
+    serialize_ask_for_space(process_to_check->pid, process_to_check->size, get_mem_socket_lts());
     
 
     uint32_t success;
     uint32_t responde2;
 
-    recv(socket, &success, sizeof(uint32_t), 0);
+    recv(get_mem_socket_lts(), &success, sizeof(uint32_t), 0);
    
     
     if (success==1)
@@ -110,8 +105,8 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
         transition_state(process_to_admit, READY, logger);
         add_to_ready_queue(process_to_admit);
        
-        serialize_send_pseudocode(INIT_PROC_MEM, process_to_admit->pid, process_to_admit->pseudocode_file,process_to_admit->size,socket);
-        recv(socket, &responde2, sizeof(uint32_t), 0);
+        serialize_send_pseudocode(INIT_PROC_MEM, process_to_admit->pid, process_to_admit->pseudocode_file,process_to_admit->size, get_mem_socket_lts());
+        recv(get_mem_socket_lts(), &responde2, sizeof(uint32_t), 0);
        
         trigger_sts_post();
         post_ready_queue_updated();
@@ -127,7 +122,6 @@ static bool try_admit_process_pmcp_from_new(t_log *logger)
         wait_sem_memory_space();
         return false;
     }
-    close(socket);
 }
 
 /**
@@ -182,13 +176,12 @@ static bool try_admit_process_fifo_from_susp_ready(t_log *logger)
     // Solicitar espacio en memoria
     
     //DES_SUSP_PROCESS
-    int socket = create_mem_socket(logger);
-    serialize_ask_for_space2(process_to_check->pid, process_to_check->size, socket);
+    serialize_ask_for_space2(process_to_check->pid, process_to_check->size, get_mem_socket_lts());
    
 
     uint32_t success;
 
-    recv(socket, &success, sizeof(uint32_t), 0);
+    recv(get_mem_socket_lts(), &success, sizeof(uint32_t), 0);
     
 
     if (success == 1)
@@ -213,7 +206,6 @@ static bool try_admit_process_fifo_from_susp_ready(t_log *logger)
         wait_sem_memory_space();
         return false;
     }
-    close(socket);
 }
 
 static bool try_admit_process_pmcp_from_susp_ready(t_log *logger)
@@ -227,13 +219,12 @@ static bool try_admit_process_pmcp_from_susp_ready(t_log *logger)
     log_debug(logger, "LTS: PMCP (SUSP_READY) - Verificando proceso PID: %d con tamaño %i",
               process_to_check->pid, process_to_check->size);
 
-    int socket = create_mem_socket(logger);
-
-    serialize_ask_for_space2(process_to_check->pid, process_to_check->size,socket);
+  
+    serialize_ask_for_space2(process_to_check->pid, process_to_check->size, get_mem_socket_lts());
 
     uint32_t success;
     
-     recv(socket, &success, sizeof(uint32_t), 0);
+     recv(get_mem_socket_lts(), &success, sizeof(uint32_t), 0);
 
     if (success == 1)
     {
@@ -257,7 +248,6 @@ static bool try_admit_process_pmcp_from_susp_ready(t_log *logger)
         wait_sem_memory_space();
         return false;
     }
-    close(socket);
 }
 
 static bool process_suspended_ready_queue(const char *algoritmo, t_log *logger)

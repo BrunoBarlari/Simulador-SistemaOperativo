@@ -95,71 +95,67 @@ void destroy_swap_memory(swap_memory_t* swap_memory) {
 }
 
 bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, const void* page_data, uint32_t page_size, int swap_delay, t_log* logger) {
-
+    //usleep(swap_delay*1000);
     if (swap_memory == NULL || page_data == NULL) {
         log_error(logger, "Parámetros inválidos para escritura en SWAP");
         return false;
     }
-
-    // --- LÓGICA CORREGIDA ---
-
-    // 1. Siempre intentar eliminar la entrada anterior para esta página.
-    // Esto asegura que liberamos el espacio antiguo antes de asignar uno nuevo.
-    remove_page_from_swap(swap_memory, pid, page_number, logger);
-
-    // 2. Buscar un slot libre en el array de entradas.
-    uint32_t entry_index = -1;
-    for (uint32_t i = 0; i < swap_memory->max_entries; i++) {
-        if (!swap_memory->entries[i].is_valid) {
-            entry_index = i;
-            break;
+    
+    // Buscar si ya existe una entrada para esta página
+    swap_entry_t* existing_entry = find_swap_entry(swap_memory, pid, page_number);
+    
+    if (existing_entry != NULL) {
+        // Actualizar entrada existente
+        log_info(logger, "Actualizando página existente en SWAP: PID=%u, Page=%u, Offset=%u", pid, page_number, existing_entry->offset);
+        
+        fseek(swap_memory->swap_file, existing_entry->offset, SEEK_SET);
+        if (fwrite(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
+            log_error(logger, "Error al escribir página en SWAP");
+            return false;
         }
+        
+        existing_entry->size = page_size;
+        existing_entry->is_valid = true;
+    } else {
+        // Crear nueva entrada
+        if (swap_memory->entry_count >= swap_memory->max_entries) {
+            log_error(logger, "No hay espacio para más entradas en SWAP");
+            return false;
+        }
+        
+        uint32_t offset = allocate_swap_space(swap_memory, page_size);
+        if (offset == UINT32_MAX) {
+            log_error(logger, "No hay espacio suficiente en archivo SWAP");
+            return false;
+        }
+        
+        // Escribir datos en el archivo
+        fseek(swap_memory->swap_file, offset, SEEK_SET);
+        if (fwrite(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
+            log_error(logger, "Error al escribir página en SWAP");
+            return false;
+        }
+        
+        // Crear nueva entrada
+        swap_entry_t* new_entry = &swap_memory->entries[swap_memory->entry_count];
+        new_entry->pid = pid;
+        new_entry->page_number = page_number;
+        new_entry->offset = offset;
+        new_entry->size = page_size;
+        new_entry->is_valid = true;
+        
+        swap_memory->entry_count++;
+        
+        log_info(logger, "Página escrita en SWAP: PID=%u, Page=%u, Offset=%u, Size=%u", pid, page_number, offset, page_size);
     }
-
-    if (entry_index == -1) {
-        log_error(logger, "No hay slots libres en la tabla de administración de SWAP.");
-        return false;
-    }
-
-    // 3. Asignar un nuevo espacio en el archivo SWAP.
-    uint32_t offset = allocate_swap_space(swap_memory, page_size);
-    if (offset == UINT32_MAX) {
-        log_error(logger, "No hay espacio físico suficiente en el archivo SWAP.");
-        return false;
-    }
-
-    // 4. Escribir los datos de la página en el nuevo offset.
-    fseek(swap_memory->swap_file, offset, SEEK_SET);
-    if (fwrite(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
-        log_error(logger, "Error al escribir datos de página en SWAP en offset %u", offset);
-        // Si la escritura falla, debemos liberar el espacio que acabamos de asignar.
-        free_swap_space(swap_memory, offset, page_size);
-        return false;
-    }
-
-    // 5. Poblar la nueva entrada en el slot que encontramos.
-    swap_entry_t* new_entry = &swap_memory->entries[entry_index];
-    new_entry->pid = pid;
-    new_entry->page_number = page_number;
-    new_entry->offset = offset;
-    new_entry->size = page_size;
-    new_entry->is_valid = true;
-
-    // Actualizar el contador de entradas si hemos usado un nuevo slot al final.
-    if (entry_index >= swap_memory->entry_count) {
-        swap_memory->entry_count = entry_index + 1;
-    }
-
-    log_info(logger, "Página escrita en SWAP: PID=%u, Page=%u, Offset=%u, Size=%u",
-             pid, page_number, offset, page_size);
-
+    
     return true;
 }
 
-bool read_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, void* page_data, uint32_t page_size, int swap_delay, t_log* logger) {
 
+
+bool read_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, void* page_data, uint32_t page_size, int swap_delay, t_log* logger) {
     //usleep(swap_delay*1000);
-t
     if (swap_memory == NULL || page_data == NULL) {
         log_error(logger, "Parámetros inválidos para lectura de SWAP");
         return false;

@@ -111,19 +111,17 @@ static bool suspend_process_to_swap(t_pcb * process, t_log *logger)
     log_debug(logger, "MTS: Suspendiendo proceso PID: %d (BLOCKED -> SUSP_BLOCKED)", process->pid);
 
     // Comunicar con memoria para mover el proceso a SWAP
-    int socket = create_mem_socket(logger);
-    serialize_ask_for_space2(process->pid, 1, socket);
+    serialize_ask_for_space2(process->pid, 1, get_mem_socket_mts());
+    
     
     // Esperar respuesta de memoria
     uint32_t response = 1;
-    if (recv(socket, &response, sizeof(uint32_t), 0) == 0) 
+    if (recv(get_mem_socket_mts(), &response, sizeof(uint32_t), 0) == 0) 
     {
        log_error(logger, "MTS: Error al recibir respuesta de memoria para suspensión PID: %d", process->pid);
        
        return false;
     }
-
-    close(socket);
     
     process->suspension_timer_accepted = 0;
    
@@ -145,7 +143,6 @@ static bool suspend_process_to_swap(t_pcb * process, t_log *logger)
     // Desactivar el timer de suspensión
     process->suspension_timer_active = 0;
     post_waited_for_mts();
-    process->suspension_timer_accepted = 0;
 
     log_debug(logger, "MTS: Proceso PID: %d suspendido exitosamente", process->pid);
 
@@ -236,10 +233,8 @@ void start_suspension_timer_for_process(uint32_t pid)
         free(timer_args);
         return;
     }
-
     process->suspension_timer = timer_thread;
     // Marcar el timer como activo y guardar el ID del hilo
-
     // Detach del hilo para limpieza automática
     pthread_detach(timer_thread);
 
@@ -325,7 +320,6 @@ void *suspension_timer_thread(void *args)
         free(timer_args);
         return NULL;
     }
-   
 
     // Verificar si el timer sigue activo (no fue cancelado)
     // if (process->suspension_timer_active==0)
@@ -335,23 +329,20 @@ void *suspension_timer_thread(void *args)
     //     return NULL;
     // }
 
-
     // Verificar si el proceso sigue en BLOCKED
     if (process->state != BLOCKED)
     {
-        
+        log_debug(logger, "MTS: Proceso PID: %d ya no está en BLOCKED al finalizar timer (estado: %s)",
+                  pid, process_state_to_string(process->state));
         process->suspension_timer_active = 0;
 
         free(timer_args);
         return NULL;
     }
 
-   
-
     // Suspender el proceso
     log_debug(logger, "MTS: Timeout alcanzado para proceso PID: %d. Iniciando suspensión...", pid);
    
-
     suspend_process_to_swap(process, logger);
 
     free(timer_args);

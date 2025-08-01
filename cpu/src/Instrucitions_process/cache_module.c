@@ -194,7 +194,7 @@ bool cache_hit(int pid, uint32_t page) {
     for (int i = 0; i < cache_max_entries; i++) {
         if (cache[i].pid == pid && cache[i].page == page) {
             return true;
-        }cd 
+        }
     }
     return false;
 }

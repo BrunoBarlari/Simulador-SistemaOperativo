@@ -9,4 +9,3 @@
 #include <string.h>
 #include <pthread.h>
 #include <commons/collections/queue.h>
-

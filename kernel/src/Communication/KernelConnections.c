@@ -171,53 +171,6 @@ int start_kernel_server(t_log *logger, t_kernel_config *config)
   return 0;
 }
 
-
-int create_mem_socket(t_log *logger)
-{
-  int socket_mem_local;
-  
-  t_kernel_config *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);
-
-  if (config == NULL)
-  {
-    log_error(logger, "La configuración del Kernel es nula");
-    return -1;
-  }
-
-  log_debug(logger, "Conectando a Memoria en %s:%s", config->IP_MEMORIA, config->PUERTO_MEMORIA);
-
-  if (create_socket_client(logger, config->IP_MEMORIA, config->PUERTO_MEMORIA, &socket_mem_local) == -1)
-  {
-    log_error(logger, "Error al crear el socket con Memoria.");
-    return -1;
-  }
-
- socket_mem_local;
-
-  log_info(logger, "Conexión con Memoria establecida correctamente (socket %d)", socket_mem_local);
-  destruir_configuracion_kernel(config);
-  return socket_mem_local;
-}
-
-void destroy_mem_socket(t_log *logger, int socket_mem)
-{
-    if (socket_mem < 0)
-    {
-        log_warning(logger, "Intento de cerrar un socket inválido (%d)", socket_mem);
-        return;
-    }
-
-    if (close(socket_mem) == -1)
-    {
-        log_error(logger, "Error al cerrar el socket con Memoria (fd=%d)", socket_mem);
-    }
-    else
-    {
-        log_info(logger, "Socket con Memoria cerrado correctamente (fd=%d)", socket_mem);
-    }
-}
-
-
 int create_mem_socket_lts(t_log *logger, t_kernel_config *config)
 {
   int socket_mem_local;
@@ -352,4 +305,4 @@ int get_mem_socket_exit()
 int get_mem_socket_dump()
 {
   return dump_g_socket_mem;
-}
+}  
