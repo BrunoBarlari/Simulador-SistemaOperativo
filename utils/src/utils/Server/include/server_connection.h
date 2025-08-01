@@ -23,6 +23,8 @@ typedef struct
 {
   t_log *logger;
   int socket_conexion;
+  uint32_t retardo_memoria;
+  uint
 } t_conexion_args;
 
 int create_socket_server(t_log *logger, char *ip, char *port);

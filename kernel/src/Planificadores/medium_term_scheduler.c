@@ -71,7 +71,7 @@ static void cancel_suspension_timer(uint32_t pid, t_log *logger)
         return;
     }
 
-    if (process->suspension_timer_active)
+    if (process->suspension_timer_active==1)
     {
         // Marcar el timer como inactivo
         process->suspension_timer_active = 0;
@@ -113,7 +113,6 @@ static bool suspend_process_to_swap(t_pcb * process, t_log *logger)
     // Comunicar con memoria para mover el proceso a SWAP
     serialize_ask_for_space2(process->pid, 1, get_mem_socket_mts());
     
-    printf("LE MANDO EL PROCESO %i EFECTIVAMENTE A MEMORIA al socket: %i\n",process->pid,get_mem_socket_mts());
     
     // Esperar respuesta de memoria
     uint32_t response = 1;
@@ -125,11 +124,11 @@ static bool suspend_process_to_swap(t_pcb * process, t_log *logger)
     }
     
     process->suspension_timer_accepted = 0;
-    printf("RECIBO EL MENSAJE PARA SUSPENDER A %i y la respuesta es %i\n",process->pid,response);
+   
 
     if (response == 0)
     { // Asumiendo que 1 = éxito
-        printf("MEMORIA FALLA AL SUSPENDER EL PROCESO %i \n", process->pid);
+        
         log_error(logger, "MTS: Memoria falló al suspender proceso PID: %d", process->pid);
         return false;
     }
@@ -194,7 +193,7 @@ void start_suspension_timer_for_process(uint32_t pid)
     }
 
     // Verificar si el proceso ya tiene un timer activo
-    if (process->suspension_timer_active)
+    if (process->suspension_timer_active==1)
     {
         log_debug(mts_logger, "MTS: Proceso PID: %d ya tiene timer de suspensión activo", pid);
         return;
@@ -224,19 +223,18 @@ void start_suspension_timer_for_process(uint32_t pid)
 
     // Crear el hilo del timer
     pthread_t timer_thread;
-    printf("SE LEVANTA UN HILO PARA EL PROCESO: %i \n", pid);
+ 
+    process->suspension_timer_active = 1;
+    process->suspension_timer_accepted = 0;
+    
     if (pthread_create(&timer_thread, NULL, suspension_timer_thread, timer_args) != 0)
     {
         log_error(mts_logger, "MTS: Error al crear hilo de timer para proceso PID: %d", pid);
         free(timer_args);
         return;
     }
-
-    // Marcar el timer como activo y guardar el ID del hilo
-    process->suspension_timer_active = 1;
-    process->suspension_timer_accepted = 0;
     process->suspension_timer = timer_thread;
-
+    // Marcar el timer como activo y guardar el ID del hilo
     // Detach del hilo para limpieza automática
     pthread_detach(timer_thread);
 
@@ -253,7 +251,7 @@ void start_suspension_timer_for_process(uint32_t pid)
  */
 void mts_notify_process_blocked(uint32_t pid)
 {
-    printf("EL PROCESO %i NOTIFICA QUE ENTRÓ A LA COLA DE BLOCKEADO \n", pid);
+
     start_suspension_timer_for_process(pid);
 }
 
@@ -304,7 +302,7 @@ void *suspension_timer_thread(void *args)
         return NULL;
     }
 
-    printf("SE HACEN LOS CHECKEOS PARA EL PROCESO %i \n", pid);
+  
 
     // Verificar si el kernel sigue ejecutándose
     if (!(*kernel_running_flag))
@@ -324,12 +322,12 @@ void *suspension_timer_thread(void *args)
     }
 
     // Verificar si el timer sigue activo (no fue cancelado)
-    if (!process->suspension_timer_active)
-    {
-        log_debug(logger, "MTS: Timer para proceso PID: %d fue cancelado", pid);
-        free(timer_args);
-        return NULL;
-    }
+    // if (process->suspension_timer_active==0)
+    // {
+    //     log_debug(logger, "MTS: Timer para proceso PID: %d fue cancelado", pid);
+    //     free(timer_args);
+    //     return NULL;
+    // }
 
     // Verificar si el proceso sigue en BLOCKED
     if (process->state != BLOCKED)
@@ -344,7 +342,7 @@ void *suspension_timer_thread(void *args)
 
     // Suspender el proceso
     log_debug(logger, "MTS: Timeout alcanzado para proceso PID: %d. Iniciando suspensión...", pid);
-    printf("SE ENVIA EL PROCESO %i A SUSPENDER\n", pid);
+   
     suspend_process_to_swap(process, logger);
 
     free(timer_args);
