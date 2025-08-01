@@ -113,7 +113,6 @@ static bool suspend_process_to_swap(t_pcb * process, t_log *logger)
     // Comunicar con memoria para mover el proceso a SWAP
     serialize_ask_for_space2(process->pid, 1, get_mem_socket_mts());
     
-    printf("LE MANDO EL PROCESO %i EFECTIVAMENTE A MEMORIA al socket: %i\n",process->pid,get_mem_socket_mts());
     
     // Esperar respuesta de memoria
     uint32_t response = 1;
@@ -125,11 +124,11 @@ static bool suspend_process_to_swap(t_pcb * process, t_log *logger)
     }
     
     process->suspension_timer_accepted = 0;
-    printf("RECIBO EL MENSAJE PARA SUSPENDER A %i y la respuesta es %i\n",process->pid,response);
+   
 
     if (response == 0)
     { // Asumiendo que 1 = éxito
-        printf("MEMORIA FALLA AL SUSPENDER EL PROCESO %i \n", process->pid);
+        
         log_error(logger, "MTS: Memoria falló al suspender proceso PID: %d", process->pid);
         return false;
     }
@@ -224,7 +223,7 @@ void start_suspension_timer_for_process(uint32_t pid)
 
     // Crear el hilo del timer
     pthread_t timer_thread;
-    printf("SE LEVANTA UN HILO PARA EL PROCESO: %i \n", pid);
+ 
     process->suspension_timer_active = 1;
     process->suspension_timer_accepted = 0;
     
@@ -252,7 +251,7 @@ void start_suspension_timer_for_process(uint32_t pid)
  */
 void mts_notify_process_blocked(uint32_t pid)
 {
-    printf("EL PROCESO %i NOTIFICA QUE ENTRÓ A LA COLA DE BLOCKEADO \n", pid);
+
     start_suspension_timer_for_process(pid);
 }
 
@@ -303,7 +302,7 @@ void *suspension_timer_thread(void *args)
         return NULL;
     }
 
-    printf("SE HACEN LOS CHECKEOS PARA EL PROCESO %i \n", pid);
+  
 
     // Verificar si el kernel sigue ejecutándose
     if (!(*kernel_running_flag))
@@ -343,7 +342,7 @@ void *suspension_timer_thread(void *args)
 
     // Suspender el proceso
     log_debug(logger, "MTS: Timeout alcanzado para proceso PID: %d. Iniciando suspensión...", pid);
-    printf("SE ENVIA EL PROCESO %i A SUSPENDER\n", pid);
+   
     suspend_process_to_swap(process, logger);
 
     free(timer_args);
