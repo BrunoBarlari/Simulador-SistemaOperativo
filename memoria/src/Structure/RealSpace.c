@@ -77,22 +77,20 @@ bool write_memory_byte(real_memory_space_t* memory_space, uint32_t physical_addr
     return true;
 }
 
-bool read_memory_page(real_memory_space_t* memory_space, uint32_t frame_number, void* buffer, t_log* logger) {
+bool read_memory_page(real_memory_space_t* memory_space, uint32_t address, uint32_t size, void* buffer, t_log* logger) {
     if (memory_space == NULL || buffer == NULL) {
         log_error(logger, "Parámetros inválidos para lectura de página");
         return false;
     }
-    
-    if (frame_number >= memory_space->frame_count) {
-        log_error(logger, "Número de marco inválido: %u >= %u", frame_number, memory_space->frame_count);
+
+    if (address / memory_space->page_size >= memory_space->frame_count) {
+        log_error(logger, "Número de marco inválido: %u >= %u", address / memory_space->page_size, memory_space->frame_count);
         return false;
     }
     
-    uint32_t start_address = get_frame_start_address(frame_number, memory_space->page_size);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
-    memcpy(buffer, memory_ptr + start_address, memory_space->page_size);
-    
+    memcpy(buffer, memory_ptr + address, size);
+
     return true;
 }
 
