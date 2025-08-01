@@ -77,22 +77,20 @@ bool write_memory_byte(real_memory_space_t* memory_space, uint32_t physical_addr
     return true;
 }
 
-bool read_memory_page(real_memory_space_t* memory_space, uint32_t frame_number, void* buffer, t_log* logger) {
+bool read_memory_page(real_memory_space_t* memory_space, uint32_t address, uint32_t size, void* buffer, t_log* logger) {
     if (memory_space == NULL || buffer == NULL) {
         log_error(logger, "Parámetros inválidos para lectura de página");
         return false;
     }
-    
-    if (frame_number >= memory_space->frame_count) {
-        log_error(logger, "Número de marco inválido: %u >= %u", frame_number, memory_space->frame_count);
+
+    if (address / memory_space->page_size >= memory_space->frame_count) {
+        log_error(logger, "Número de marco inválido: %u >= %u", address / memory_space->page_size, memory_space->frame_count);
         return false;
     }
     
-    uint32_t start_address = get_frame_start_address(frame_number, memory_space->page_size);
-    
     uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
-    memcpy(buffer, memory_ptr + start_address, memory_space->page_size);
-    
+    memcpy(buffer, memory_ptr + address, size);
+
     return true;
 }
 
@@ -114,6 +112,33 @@ bool write_memory_page(real_memory_space_t* memory_space, uint32_t frame_number,
     
     return true;
 }
+
+
+bool write_memory_buffer(real_memory_space_t* memory_space, uint32_t physical_address, const void* data, uint32_t size, t_log* logger) {
+    if (memory_space == NULL || data == NULL) {
+        log_error(logger, "Parámetros inválidos para escritura de buffer");
+        return false;
+    }
+    
+    if (!is_valid_physical_address(memory_space, physical_address)) {
+        log_error(logger, "Dirección física inválida: %u", physical_address);
+        return false;
+    }
+    
+    // Verificar que la escritura no exceda los límites de memoria
+    if (physical_address + size > memory_space->total_size) {
+        log_error(logger, "Escritura excede límites de memoria: addr=%u, size=%u, total=%u", 
+                 physical_address, size, memory_space->total_size);
+        return false;
+    }
+    
+    uint8_t* memory_ptr = (uint8_t*)memory_space->memory_space;
+    memcpy(memory_ptr + physical_address, data, size);
+    
+    log_debug(logger, "Buffer escrito exitosamente: addr=%u, size=%u", physical_address, size);
+    return true;
+}
+
 
 uint32_t get_frame_start_address(uint32_t frame_number, uint32_t page_size) {
     return frame_number * page_size;

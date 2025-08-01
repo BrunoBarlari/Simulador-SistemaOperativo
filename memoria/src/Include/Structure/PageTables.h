@@ -33,6 +33,8 @@ typedef struct {
     uint32_t page_size;           // Tamaño de página
     Instruction* instructions;    // Array para guardar las instrucciones leídas
     int num_instructions;         // La cantidad de instrucciones en ese array
+    uint32_t process_size;
+
 } process_page_tables_t;
 
 // Funciones para manejo de tablas de páginas
@@ -48,6 +50,15 @@ page_table_entry_t* get_page_table_entry(process_page_tables_t* tables, uint32_t
 
 // Función para recorrer recursivamente las tablas de páginas
 void traverse_page_tables(page_table_t* table, void (*callback_function)(page_table_entry_t*));
+
+// Función para recorrer recursivamente las tablas de páginas con número de página virtual
+void traverse_page_tables_with_vpn(page_table_t* table, uint32_t base_vpn, uint32_t entries_per_table, uint32_t current_level, uint32_t total_levels, void (*callback_function)(page_table_entry_t*, uint32_t));
+
+// Función para recorrer recursivamente todas las entradas de las tablas de páginas (presentes y no presentes)
+void traverse_page_tables_all_entries(page_table_t* table, void (*callback_function)(page_table_entry_t*));
+
+// Función para recorrer recursivamente todas las entradas con número de página virtual
+void traverse_page_tables_all_entries_with_vpn(page_table_t* table, uint32_t base_vpn, uint32_t entries_per_table, uint32_t current_level, uint32_t total_levels, void (*callback_function)(page_table_entry_t*, uint32_t));
 
 // Funciones auxiliares
 void init_frame_bitmap(uint32_t frame_count);

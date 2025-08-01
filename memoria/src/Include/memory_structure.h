@@ -55,8 +55,9 @@ bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger)
 uint32_t access_page_table(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, t_log* logger);
 bool read_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, uint8_t* value, t_log* logger);
 bool write_memory(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, uint8_t value, t_log* logger);
-bool read_memory_address(memory_module_t* memory_module, uint32_t pid, uint32_t address, void* buffer, t_log* logger);
+bool read_memory_address(memory_module_t* memory_module, uint32_t pid, uint32_t address, uint32_t size, void* buffer, t_log* logger);
 bool write_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, const void* data, t_log* logger);
+bool write_memory_buffer_virtual(memory_module_t* memory_module, uint32_t pid, uint32_t virtual_address, const void* data, uint32_t size, t_log* logger);
 
 // Funciones para memory dump
 bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* logger);

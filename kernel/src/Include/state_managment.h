@@ -84,6 +84,7 @@ t_pcb *find_process_by_pid(uint32_t pid);
 /** @brief Thread-safe process queue addition functions */
 void add_to_new_queue(t_pcb *pcb, t_log *logger);
 void add_to_ready_queue(t_pcb *pcb);
+void add_to_ready_queue2(t_pcb *pcb);
 void add_to_exec_queue(t_pcb *pcb);
 void add_to_blocked_queue(t_pcb *pcb);
 void add_to_susp_ready_queue(t_pcb *pcb);
@@ -91,6 +92,7 @@ void add_to_susp_blocked_queue(t_pcb *pcb);
 void add_to_exit_queue(t_pcb *pcb, t_log *logger);
 
 void print_ready_queue_pids();
+void print_ready_queue_updated_value();
 /**@}*/
 
 // ========== Queue Extraction Operations ==========
@@ -116,6 +118,8 @@ t_pcb *peek_from_exec_queue(void);
 t_pcb *peek_from_blocked_queue(void);
 t_pcb *peek_from_susp_ready_queue(void);
 t_pcb *peek_smallest_process_from_susp_ready_queue(void);
+
+t_pcb *peek_smallest_cpu_time_from_ready_queue();
 /**@}*/
 
 // ========== Priority-Based Selection Operations ==========
