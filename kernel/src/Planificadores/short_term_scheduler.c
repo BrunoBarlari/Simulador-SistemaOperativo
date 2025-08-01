@@ -10,23 +10,34 @@
  */
 static void execute_process_fifo(t_log *logger)
 {
-    log_debug(logger, "STS: WAITING FOR SEMAPHORE");
-    wait_free_cpus();
-    log_debug(logger, "STS: YA ESPERO FOR SEMAPHORE");
-    t_pcb *process_to_execute = pop_from_ready_queue();
+
+    t_pcb *process_to_execute = peek_from_ready_queue();
     if (process_to_execute == NULL)
     {
         log_debug(logger, "STS: No hay procesos disponibles en READY para FIFO");
         return;
     }
 
-    transition_state(process_to_execute, EXEC, logger);
-    add_to_exec_queue(process_to_execute);
+    printf("BUSCO CPU PARA EJECUTAR PROCESO %d\n", process_to_execute->pid);
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
-    log_debug(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
+    // printf("SOCKET DE LA CPU ES %i\n", cpu->socket_dispatch);
 
-    serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch); // No hay ninguna cpu conectada por lo que le pasa un NULL y tira exception
-    log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+    if (cpu != NULL)
+    {
+        transition_state(process_to_execute, EXEC, logger);
+        add_to_exec_queue(process_to_execute);
+        remove_from_ready_queue_by_pid(process_to_execute->pid);
+
+        log_debug(logger, "Envio el proceso ID: %d a cpu", process_to_execute->pid);
+
+        serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch); // No hay ninguna cpu conectada por lo que le pasa un NULL y tira exception
+        cpu->process_in_charge = process_to_execute;
+        log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
+    }
+    else
+    {
+        printf("NO HAY CPU LIBRE POR EL MOMENTO");
+    }
 }
 
 /**
@@ -36,8 +47,7 @@ static void execute_process_fifo(t_log *logger)
 static void execute_process_sjf(t_log *logger)
 {
     wait_free_cpus();
-    print_ready_queue_pids();
-    t_pcb *process_to_execute = pop_smallest_cpu_time_from_ready_queue();
+    t_pcb *process_to_execute = peek_smallest_cpu_time_from_ready_queue();
 
     if (process_to_execute == NULL)
     {
@@ -68,11 +78,8 @@ static void execute_process_srt(t_log *logger)
     // Esperar que se active cuando un proceso llega a la ready queue
 
     // trigger_sts_wait();
-    printf("STS: Esperando actualización de la cola READY para SRT\n");
 
-   
     print_ready_queue_updated_value();
-
 
     if (is_ready_queue_empty())
     {
@@ -89,12 +96,11 @@ static void execute_process_srt(t_log *logger)
     }
 
     // Verificar si hay CPUs libres
-     printf("BUSCO CPU LIBREEEEEEE\n");
+
     CPUs_conectadas_t *free_cpu = find_free_cpu(logger);
     if (free_cpu != NULL)
     {
         // Hay CPU libre, ejecutar directamente
-         printf("STS: CPU libre disponible para proceso PID: %d\n", shortest_process->pid);
 
         // wait_free_cpus();
 
@@ -116,23 +122,20 @@ static void execute_process_srt(t_log *logger)
     else
     {
         // No hay CPUs libres, necesitamos evaluar desalojo
-         printf("STS: No hay CPUs libres, evaluando desalojo para SRT\n");
 
         // Buscar CPU con proceso que tenga mayor tiempo restante que el shortest_process
         CPUs_conectadas_t *cpu_to_preempt = find_cpu_with_longest_remaining_time(logger, shortest_process->estimated_burst);
 
-         
-
         if (cpu_to_preempt != NULL)
         {
-            printf("ENCONTRE LA CPU A DESALOJARRRRRRRR\n");
+
             t_pcb *process_to_preempt = cpu_to_preempt->process_in_charge;
 
             // Enviar PID del proceso a desalojar a través del socket de interrupción
             if (send(cpu_to_preempt->socket_interrupt, &process_to_preempt->pid, sizeof(uint32_t), 0) == -1)
             {
                 log_error(logger, "STS: Error al enviar interrupción para desalojo del proceso PID: %d", process_to_preempt->pid);
-                printf("STS: Error al enviar interrupción para desalojo del proceso PID: %d\n", process_to_preempt->pid);
+
                 // Volver a encolar el proceso si no se pudo enviar la interrupción
                 transition_state(shortest_process, READY, logger);
                 remove_from_exec_queue_by_pid(shortest_process->pid);
@@ -140,7 +143,7 @@ static void execute_process_srt(t_log *logger)
             }
 
             // Esperar a que la CPU complete correctamente el desalojo
-            // printf("STS: Esperando confirmación de desalojo del proceso PID: %d", process_to_preempt->pid);
+
             wait_cpu_preemption_completed();
             log_info(logger, "## (%d) - Desalojado por algoritmo SJF/SRT", process_to_preempt->pid);
 
@@ -167,7 +170,6 @@ static void execute_process_srt(t_log *logger)
             // si no hay proceso que pueda ser desalojado, este proceso no deberia volver a preguntar hasta que se haga un
 
             log_debug(logger, "STS: No hay procesos que puedan ser desalojados para SRT");
-            printf("STS: No hay procesos que puedan ser desalojados para SRT\n");
         }
     }
 }

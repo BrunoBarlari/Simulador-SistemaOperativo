@@ -138,11 +138,11 @@ CPUs_conectadas_t *find_free_cpu(t_log *logger)
         CPUs_conectadas_t *cpu_entry = list_get(cpus_connected_list, i);
         if (cpu_entry->process_in_charge == NULL)
         {
-            log_debug(logger, "find_free_cpu: CPU libre encontrada con ID: %d", cpu_entry->dispatch_id);
+            printf("find_free_cpu: CPU libre encontrada con ID: %d \n", cpu_entry->dispatch_id);
             return cpu_entry; // CPU libre encontrada
         }
     }
-    // log_error(logger, "find_free_cpu: No se encontró una CPU libre.");
+    log_error(logger, "find_free_cpu: No se encontró una CPU libre. \n");
     return NULL; // No se encontró CPU libre
 }
 
