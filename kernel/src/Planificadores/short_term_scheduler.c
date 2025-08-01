@@ -18,9 +18,9 @@ static void execute_process_fifo(t_log *logger)
         return;
     }
 
-    printf("BUSCO CPU PARA EJECUTAR PROCESO %d\n", process_to_execute->pid);
+  
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
-    // printf("SOCKET DE LA CPU ES %i\n", cpu->socket_dispatch);
+    
 
     if (cpu != NULL)
     {
@@ -36,7 +36,7 @@ static void execute_process_fifo(t_log *logger)
     }
     else
     {
-        printf("NO HAY CPU LIBRE POR EL MOMENTO");
+       
     }
 }
 
@@ -47,6 +47,7 @@ static void execute_process_fifo(t_log *logger)
 static void execute_process_sjf(t_log *logger)
 {
     wait_free_cpus();
+
     t_pcb *process_to_execute = peek_smallest_cpu_time_from_ready_queue();
 
     if (process_to_execute == NULL)
@@ -55,18 +56,21 @@ static void execute_process_sjf(t_log *logger)
         return;
     }
 
-    transition_state(process_to_execute, EXEC, logger); // este tira seg fault
-    remove_from_ready_queue_by_pid(process_to_execute->pid);
-    add_to_exec_queue(process_to_execute);
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
     log_debug(logger, "El proceso ID: %d está ejecutando en cpu", process_to_execute->pid);
 
-    // Le manda a la cpu, agarrar el tiempo
+    if (cpu != NULL)
+    {
 
-    clock_gettime(CLOCK_REALTIME, &process_to_execute->cpu_init_time);
+        transition_state(process_to_execute, EXEC, logger);
+        remove_from_ready_queue_by_pid(process_to_execute->pid);
+        add_to_exec_queue(process_to_execute);
 
-    serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
-    log_info(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida a las %ld.%09ld segundos\n", process_to_execute->pid, process_to_execute->cpu_init_time.tv_sec, process_to_execute->cpu_init_time.tv_nsec);
+        clock_gettime(CLOCK_REALTIME, &process_to_execute->cpu_init_time);
+
+        serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
+        log_info(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de salida a las %ld.%09ld segundos\n", process_to_execute->pid, process_to_execute->cpu_init_time.tv_sec, process_to_execute->cpu_init_time.tv_nsec);
+    }
 }
 
 /**
@@ -79,7 +83,7 @@ static void execute_process_srt(t_log *logger)
 
     // trigger_sts_wait();
 
-    print_ready_queue_updated_value();
+   
 
     if (is_ready_queue_empty())
     {
@@ -245,7 +249,7 @@ void *short_term_scheduler_loop(void *void_args)
 
     while (*(actual_args->kernel_running_flag))
     {
-        print_ready_queue_updated_value();
+        
         trigger_sts_wait();
 
         if (!should_continue_execution(actual_args->kernel_running_flag, logger))

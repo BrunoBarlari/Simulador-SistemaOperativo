@@ -100,7 +100,6 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
     add_to_ready_queue(process);
     trigger_sts_post();
     post_ready_queue_updated();
-    
   }
   else if (process->state == SUSP_BLOCKED)
   {
@@ -108,10 +107,7 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
     transition_state(process, SUSP_READY, logger);
     remove_from_susp_blocked_queue_by_pid(pid);
     add_to_susp_ready_queue(process);
-    trigger_sts_post();
-    
   }
-  trigger_sts_post();
 }
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
@@ -187,7 +183,6 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
     transition_state(process, EXIT, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_exit_queue(process, logger);
-    
   }
 
   // Liberar memoria del mensaje IO
