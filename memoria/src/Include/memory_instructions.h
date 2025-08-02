@@ -21,6 +21,5 @@ typedef struct {
 
 // Declaraciones de funciones
 int readInstructionsFromFile(const char *filename, Instruction instructions[], int *numInstructions, t_log *logger);
-int getInstruction(int socket_cpu, Instruction instructions[], int numInstructions, t_log *logger);
 
 #endif // MEMORY_INSTRUCTIONS_H_

@@ -330,7 +330,7 @@ void traverse_page_tables_all_entries_with_vpn(page_table_t* table, uint32_t bas
             callback_function(&table->entries[i], virtual_page_number);
         }
     } else {
-        // Tabla de nivel intermedio - recorrer subtables recursivamente
+        // Tabla de nivel intermedio - recorrer subtables recursivamentze
         for (uint32_t i = 0; i < table->entry_count; i++) {
             if (table->subtables[i] != NULL) {
                 uint32_t new_base_vpn = base_vpn + (i * entries_per_table);
@@ -338,4 +338,27 @@ void traverse_page_tables_all_entries_with_vpn(page_table_t* table, uint32_t bas
             }
         }
     }
+}
+
+// Funcion para obtener una entrada a partir del nro de frame
+
+page_table_entry_t* get_page_table_entry_by_frame(process_page_tables_t* tables, uint32_t frame_number, t_log* logger) {
+    if (tables == NULL || tables->root_table == NULL) {
+        log_error(logger, "Tablas de páginas inválidas");
+        return NULL;
+    }
+    
+    page_table_entry_t* found_entry = NULL;
+    
+    // Función de callback para buscar la entrada por número de frame
+    void find_entry_callback(page_table_entry_t* entry) {
+        if (entry->frame_number == frame_number && entry->present) {
+            found_entry = entry; // Encontramos la entrada
+        }
+    }
+    
+    // Recorrer todas las tablas de páginas
+    traverse_page_tables(tables->root_table, find_entry_callback);
+    
+    return found_entry; // Retornar la entrada encontrada o NULL si no se encontró
 }

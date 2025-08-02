@@ -80,14 +80,14 @@ void* handle_client_connection(void* args) {
     int client_socket = conexion_args->socket_conexion;
     t_log* logger = conexion_args->logger;
     
-    log_info(logger, "Nuevo hilo creado para manejar conexión de cliente");
+    log_debug(logger, "Nuevo hilo creado para manejar conexión de cliente");
     
     // Procesar la conexión del cliente
     memory_process_connections(args);
     
     // Cerrar la conexión del cliente
     close(client_socket);
-    log_info(logger, "Conexión de cliente cerrada");
+    log_debug(logger, "Conexión de cliente cerrada");
     
     return NULL;
 }
@@ -123,7 +123,7 @@ void run_multithreaded_server(memory_module_t* memory_module, t_log* logger) {
             continue;
         }
         
-        log_info(logger, "Nueva conexión aceptada desde %s:%d", 
+        log_debug(logger, "Nueva conexión aceptada desde %s:%d", 
                 inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port));
         
         // Crear argumentos para el hilo
@@ -149,18 +149,16 @@ void run_multithreaded_server(memory_module_t* memory_module, t_log* logger) {
         // Desacoplar el hilo para que se libere automáticamente
         pthread_detach(thread_id);
         
-        log_info(logger, "Hilo creado para manejar conexión de cliente");
+        log_debug(logger, "Hilo creado para manejar conexión de cliente");
     }
     
-    log_info(logger, "Servidor detenido");
+    log_debug(logger, "Servidor detenido");
 }
 
 int main(int argc, char *argv[])
 {
-    printf("Iniciando módulo de memoria...\n");
     // Verificar argumentos
     if (argc != 1) {
-        fprintf(stderr, "Uso: %s\n", argv[0]);
         return EXIT_FAILURE;
     }
     

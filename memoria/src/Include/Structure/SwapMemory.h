@@ -32,7 +32,7 @@ typedef struct {
 } swap_memory_t;
 
 // Funciones para manejo del archivo SWAP
-swap_memory_t* create_swap_memory(const char* file_path, uint32_t max_entries, uint32_t block_size);
+swap_memory_t* create_swap_memory(const char* file_path, uint32_t total_swap_size, uint32_t page_size, uint32_t max_entries, t_log* logger);
 void destroy_swap_memory(swap_memory_t* swap_memory);
 
 // Funciones para operaciones de SWAP

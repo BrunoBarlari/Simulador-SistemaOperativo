@@ -52,44 +52,7 @@ void read_process_metrics(const ProcessMetrics *metrics, t_log *logger)
              metrics->amount_written);
 }
 
-/**
- * Obtiene una métrica específica por su nombre
- * @param metrics Puntero a la estructura ProcessMetrics
- * @param metric_name Nombre de la métrica a obtener
- * @return Valor de la métrica o -1 si no se encuentra
- */
-int32_t get_metric_by_name(const ProcessMetrics *metrics, const char *metric_name)
-{
-    if (metrics == NULL || metric_name == NULL)
-        return -1;
 
-    if (strcmp(metric_name, "page_table_accesses") == 0)
-    {
-        return metrics->amount_page_table_accesses;
-    }
-    else if (strcmp(metric_name, "instructions_asked") == 0)
-    {
-        return metrics->amount_instructions_asked;
-    }
-    else if (strcmp(metric_name, "swaped") == 0)
-    {
-        return metrics->amount_swaped;
-    }
-    else if (strcmp(metric_name, "principal_memory_used") == 0)
-    {
-        return metrics->amount_principal_memory_used;
-    }
-    else if (strcmp(metric_name, "written") == 0)
-    {
-        return metrics->amount_written;
-    }
-    else if (strcmp(metric_name, "read") == 0)
-    {
-        return metrics->amount_read;
-    }
-
-    return -1; // Métrica no encontrada
-}
 
 /**
  * Actualiza una métrica específica incrementándola en un valor

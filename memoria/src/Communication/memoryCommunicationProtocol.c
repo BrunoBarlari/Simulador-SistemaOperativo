@@ -20,7 +20,6 @@ void memory_process_connections(void *args)
     t_log *logger = conexion_args->logger;
     int socket_conexion = conexion_args->socket_conexion;
     free(conexion_args);
-    log_info(logger, "Nueva conexión establecida");
 
     op_code_t op_code;
     t_memory_config* config = cargar_configuracion_memoria("../Configs/configs.config", logger);
@@ -29,24 +28,15 @@ void memory_process_connections(void *args)
 
     while (socket_conexion != -1)
     {
-        // Log para diagnosticar qué datos se están recibiendo
-        log_info(logger,"[DEBUG] Memoria esperando op_code en socket %d\n", socket_conexion);
-
-        
-        if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
+            if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
         {
             log_error(logger, "Error al recibir el mensaje del cliente, desconectando...");
             return;
         }
-
-        // Log detallado del op_code recibido
-        log_info(logger,"[DEBUG] Memoria recibió op_code: %d (0x%x)\n", op_code, op_code);
-
         
         switch (op_code)
         {
         case INIT_PROC_MEM:
-            log_info(logger, "[DEBUG] Procesando INIT_PROC_MEM");
             handle_init_proc_mem(socket_conexion, logger);
             break;
 
@@ -55,56 +45,45 @@ void memory_process_connections(void *args)
             break;
 
         case HANDSHAKEMEMORIA:
-            log_info(logger, "CPU conectado");           
             break;
 
         case ASK_FOR_SPACE:
-            log_info(logger, "[DEBUG] Procesando ASK_FOR_SPACE");
             handle_ask_for_space(socket_conexion, logger);
             break;
 
         case DUMP_MEMORY:
-            log_info(logger, "[DEBUG] Procesando SYS_DUMP_MEMORY");
             handle_memory_dump(socket_conexion, logger);
             break;
 
         case EXIT_INSTRUCTION:
-            log_info(logger, "[DEBUG] Procesando SYS_EXIT");
             handle_process_exit(socket_conexion, logger);
             break;
 
         case SUSP_PROCESS:
-            log_info(logger, "[DEBUG] Procesando SUSP_PROCESS");
             handle_suspend_process(socket_conexion, logger,retardo_swap);
             break;
 
         case DES_SUSP_PROCESS:
-            log_info(logger, "[DEBUG] Procesando DES_SUSP_PROCESS");
             handle_desuspend_process(socket_conexion, logger,retardo_swap);
             break;
 
         case INST_REQUEST:
-            log_info(logger, "[DEBUG] Procesando INST_REQUEST");
             handle_instruction_request(socket_conexion, logger,retardo_memoria);
             break;
 
         case READ:
-            log_info(logger, "[DEBUG] Procesando READ");
             handle_read_memory(socket_conexion, logger);
             break;
 
         case WRITE:
-            log_info(logger, "[DEBUG] Procesando WRITE");
             handle_write_memory(socket_conexion, logger);
             break;
 
         case MEM_PARAMETERS:
-            log_info(logger, "[DEBUG] Procesando MEM_PARAMETERS");
             handle_memory_parameters(socket_conexion, logger);
             break;
 
         case MMU_ADDRESS_TRANSLATION:
-            log_info(logger, "[DEBUG] Procesando MMU_ADDRESS_TRANSLATION");
             handle_mmu_translation(socket_conexion, logger);
             break;
 
@@ -156,12 +135,11 @@ void handle_init_proc_mem(int socket_connection, t_log* logger) {
     uint32_t process_size;
     memcpy(&process_size, stream + offset, sizeof(uint32_t));
 
-    log_info(logger, "[MEMORIA] INIT_PROC_MEM recibido: PID=%u, path=%s, size=%u", pid, path, process_size);
-
     // Inicializar el proceso
     uint32_t response = init_process(g_memory_module, pid, process_size, path, logger);
     if (response) {
-        log_info(logger, "[MEMORIA] Proceso %u inicializado exitosamente (INIT_PROC_MEM)", pid);
+        log_info(logger, "## PID: %u - Proceso Creado - Tamaño: %u", pid,process_size);
+
     } else {
         log_error(logger, "[MEMORIA] Error al inicializar proceso %u (INIT_PROC_MEM)", pid);
     }
@@ -187,7 +165,7 @@ void handle_ask_for_space(int socket_connection, t_log* logger) {
         return;
     }
 
-    log_info(logger, "[MEMORIA] Solicitud de admisión para PID %u con Tamaño %u (ASK_FOR_SPACE)", pid, process_size);
+    log_debug(logger, "[MEMORIA] Solicitud de admisión para PID %u con Tamaño %u (ASK_FOR_SPACE)", pid, process_size);
 
     // Verificar si hay espacio suficiente
     uint32_t page_size = atoi(g_memory_module->config->TAM_PAGINA);
@@ -202,12 +180,12 @@ void handle_ask_for_space(int socket_connection, t_log* logger) {
     }
     
 
-    log_info(logger, "[MEMORIA] ASK_FOR_SPACE: page_size=%u, required_frames=%u, available_frames=%u", 
+    log_debug(logger, "[MEMORIA] ASK_FOR_SPACE: page_size=%u, required_frames=%u, available_frames=%u", 
              page_size, required_frames, available_frames);
 
     //usleep(*1000);
     serialize_answer_space(response, socket_connection);
-    log_info(logger, "[MEMORIA] Respuesta de espacio para PID %u enviada: %s", pid, response ? "ACEPTADO" : "RECHAZADO");
+    log_debug(logger, "[MEMORIA] Respuesta de espacio para PID %u enviada: %s", pid, response ? "ACEPTADO" : "RECHAZADO");
 }
 
 // Función para manejar memory dump
@@ -226,7 +204,7 @@ void handle_memory_dump(int socket_connection, t_log* logger) {
         return;
     }
 
-    log_info(logger, "## PID: %u - Memory Dump solicitado", pid);
+    log_debug(logger, "## PID: %u - Memory Dump solicitado", pid);
     
     bool success = create_memory_dump(g_memory_module, pid, logger);
     send_dump_response(socket_connection, success, logger);
@@ -386,34 +364,22 @@ void handle_write_memory(int socket_connection, t_log* logger) {
         return;
     }
 
-    uint32_t pid, virtual_address;
+    uint32_t pid, physical_address;
     uint32_t data_size; // Renombrado para mayor claridad
     char* data_buffer = NULL;
 
-    if (deserialize_write(socket_connection, &pid, &virtual_address, &data_size, &data_buffer, logger) == EXIT_FAILURE) {
+    if (deserialize_write(socket_connection, &pid, &physical_address, &data_size, &data_buffer, logger) == EXIT_FAILURE) {
         log_error(logger, "Error al recibir los datos para la escritura en memoria");
         send_write_response(socket_connection, false, logger);
         if(data_buffer) free(data_buffer);
         return;
     }
 
-    log_info(logger, "## PID: %u - Solicitud de Escritura - Dir. Virtual: %u, Tamaño: %u", pid, virtual_address, data_size);
+    log_info(logger, "## PID: %u - Solicitud de Escritura - Dir. Virtual: %u, Tamaño: %u, Contenido: %s", pid, physical_address, data_size, data_buffer);
 
-    uint32_t physical_address = virtual_address; 
 
     
-    bool success = write_memory_buffer(g_memory_module->real_memory, physical_address, data_buffer, data_size, logger);
-    if (success) {
-    process_page_tables_t* process_tables = find_process_tables(g_memory_module, pid);
-    if (process_tables) {
-        // Obtenemos la entrada de la tabla de páginas para la dirección que acabamos de escribir.
-        page_table_entry_t* entry = get_page_table_entry(process_tables, virtual_address, logger); 
-        if (entry != NULL) {
-            entry->dirty = true;
-        }
-    }
-}
-
+    bool success = write_memory_page_virtual(g_memory_module, pid, physical_address, data_buffer, data_size, logger);
     
     send_write_response(socket_connection, success, logger);
     
@@ -538,7 +504,7 @@ void send_read_response(int socket_connection, void* data, uint32_t size, bool s
 void send_write_response(int socket_connection, bool success, t_log* logger) {
     op_code_t response_code = success ? WRITE_OK : SEND_BAD;
     send(socket_connection, &response_code, sizeof(op_code_t), 0);
-    log_info(logger, "[MEMORIA] Respuesta de escritura enviada: %s", success ? "OK" : "ERROR");
+    log_debug(logger, "Respuesta de escritura enviada: %s", success ? "OK" : "ERROR");
 }
 
 void send_memory_parameters(int socket_connection, memory_module_t* memory_module, t_log* logger) {
@@ -598,7 +564,7 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
     }
 
     if (!entrada->present) {
-        log_info(logger, "PID %u - Página no presente. Intentando traer desde SWAP...", request->pid);
+        log_debug(logger, "PID %u - Página no presente. Intentando traer desde SWAP...", request->pid);
 
         uint32_t swap_offset = entrada->frame_number; // Se guardó en swap_out
         uint32_t page_size = g_memory_module->real_memory->page_size;
@@ -636,10 +602,10 @@ void send_mmu_translation(int socket_connection, t_mmu_request* request, t_log* 
             return;
         }
 
-        write_memory_page(g_memory_module->real_memory, marco, buffer, logger);
+        write_memory_page(g_memory_module->real_memory, marco, buffer, page_size, logger);
         free(buffer);
 
-        if (!write_memory_page(g_memory_module->real_memory, marco, buffer, logger)) {
+        if (!write_memory_page(g_memory_module->real_memory, marco, buffer, page_size, logger)) {
             log_error(logger, "Fallo escritura de página desde SWAP a marco %u", marco);
             free_frame(g_memory_module->real_memory, marco);
             uint32_t marco_invalido = UINT32_MAX;

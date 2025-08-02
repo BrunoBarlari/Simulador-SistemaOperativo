@@ -3,7 +3,8 @@
 #include <pthread.h>
 #include <unistd.h>
 
-swap_memory_t* create_swap_memory(const char* file_path, uint32_t max_entries, uint32_t block_size) {
+swap_memory_t* create_swap_memory(const char* file_path, uint32_t total_swap_size, uint32_t page_size, uint32_t max_entries, t_log* logger) {
+ 
     swap_memory_t* swap_memory = malloc(sizeof(swap_memory_t));
     if (swap_memory == NULL) return NULL;
     
@@ -15,21 +16,27 @@ swap_memory_t* create_swap_memory(const char* file_path, uint32_t max_entries, u
     }
     
     // Crear o abrir el archivo SWAP
-    swap_memory->swap_file = fopen(file_path, "wb+");
+      swap_memory->swap_file = fopen(file_path, "wb+");
     if (swap_memory->swap_file == NULL) {
+        log_error(logger, "Error al crear o abrir el archivo de SWAP en: %s", file_path);
+        free(swap_memory->swap_file_path);
+        free(swap_memory);
+        return NULL;
+    }
+    // 2. Extender el archivo al tamaño total deseado.
+    if (ftruncate(fileno(swap_memory->swap_file), total_swap_size) != 0) {
+        log_error(logger, "Error al establecer el tamaño del archivo de SWAP a %u bytes.", total_swap_size);
+        fclose(swap_memory->swap_file);
         free(swap_memory->swap_file_path);
         free(swap_memory);
         return NULL;
     }
     
-    // Obtener tamaño del archivo
-    fseek(swap_memory->swap_file, 0, SEEK_END);
-    swap_memory->total_size = ftell(swap_memory->swap_file);
-    fseek(swap_memory->swap_file, 0, SEEK_SET);
     
+   swap_memory->total_size = total_swap_size;
     swap_memory->used_size = 0;
-    swap_memory->block_size = block_size;
-    swap_memory->total_blocks = swap_memory->total_size / block_size;
+    swap_memory->block_size = page_size; 
+    swap_memory->total_blocks = total_swap_size / page_size;
     swap_memory->max_entries = max_entries;
     swap_memory->entry_count = 0;
     
@@ -106,7 +113,7 @@ bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_
     
     if (existing_entry != NULL) {
         // Actualizar entrada existente
-        log_info(logger, "Actualizando página existente en SWAP: PID=%u, Page=%u, Offset=%u", pid, page_number, existing_entry->offset);
+        log_info(logger, "Actualizando página existente en SWAP: PID=%u, Page=%u, Offset=%u  y le agrego %s", pid, page_number, existing_entry->offset,page_data);
         
         fseek(swap_memory->swap_file, existing_entry->offset, SEEK_SET);
         if (fwrite(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
@@ -168,13 +175,13 @@ bool read_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page
     }
     
     // Leer datos del archivo
+    //lock
     fseek(swap_memory->swap_file, entry->offset, SEEK_SET);
-    if (fread(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
-        log_error(logger, "Error al leer página de SWAP");
-        return false;
-    }
+    size_t bytes_read = fread(page_data, 1, page_size, swap_memory->swap_file);
+       
+    //unlock
     
-    log_info(logger, "Página leída de SWAP: PID=%u, Page=%u, Offset=%u, Size=%u", pid, page_number, entry->offset, page_size);
+    log_info(logger, "Página leída de SWAP: PID=%u, Page=%u, Offset=%u, Size=%u  CONTENIDO=%s  Y LEYÓ %i", pid, page_number, entry->offset, page_size,page_data,bytes_read);
     
     return true;
 }

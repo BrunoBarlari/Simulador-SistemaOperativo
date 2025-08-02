@@ -61,8 +61,8 @@ void traverse_page_tables_all_entries(page_table_t* table, void (*callback_funct
 void traverse_page_tables_all_entries_with_vpn(page_table_t* table, uint32_t base_vpn, uint32_t entries_per_table, uint32_t current_level, uint32_t total_levels, void (*callback_function)(page_table_entry_t*, uint32_t));
 
 // Funciones auxiliares
-void init_frame_bitmap(uint32_t frame_count);
-void destroy_frame_bitmap(void);
 void get_virtual_address_indices(uint32_t virtual_address, uint32_t page_size, uint32_t entries_per_table, uint32_t levels, uint32_t* indices);
+
+page_table_entry_t* get_page_table_entry_by_frame(process_page_tables_t* tables, uint32_t frame_number, t_log* logger);
 
 #endif // PAGE_TABLES_H
