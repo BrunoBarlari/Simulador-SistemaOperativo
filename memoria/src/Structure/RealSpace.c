@@ -96,7 +96,7 @@ bool read_memory_page(real_memory_space_t* memory_space, uint32_t address, uint3
     return true;
 }
 
-bool write_memory_page(real_memory_space_t* memory_space, uint32_t physical_address, const void* data, uint32_t data_size,  t_log* logger) {
+bool write_memory_page(real_memory_space_t* memory_space, uint32_t physical_address, void* data, uint32_t data_size,  t_log* logger) {
     if (memory_space == NULL || data == NULL) {
         log_error(logger, "Parámetros inválidos para escritura de página");
         return false;

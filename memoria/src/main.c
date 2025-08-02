@@ -22,7 +22,7 @@ static bool g_server_running = true;
 // Función para manejar señales de terminación
 void signal_handler(int signal) {
     if (signal == SIGINT || signal == SIGTERM) {
-        log_info(g_logger, "Señal de terminación recibida. Cerrando servidor...");
+        log_debug(g_logger, "Señal de terminación recibida. Cerrando servidor...");
         g_server_running = false;
         
         if (g_server_socket != -1) {
@@ -74,6 +74,12 @@ int create_server_socket(const char* port, t_log* logger) {
     return server_socket;
 }
 
+
+
+
+
+
+
 // Función para manejar una conexión de cliente en un hilo separado
 void* handle_client_connection(void* args) {
     t_conexion_args* conexion_args = (t_conexion_args*)args;
@@ -107,7 +113,7 @@ void run_multithreaded_server(memory_module_t* memory_module, t_log* logger) {
         return;
     }
     
-    log_info(logger, "Servidor multihilo iniciado. Esperando conexiones...");
+    log_debug(logger, "Servidor multihilo iniciado. Esperando conexiones...");
     
     // Bucle principal del servidor
     while (g_server_running) {
@@ -172,7 +178,7 @@ int main(int argc, char *argv[])
     log_info(logger, "Iniciando módulo de memoria...");
     
     // Cargar configuración
-    t_memory_config* config = cargar_configuracion_memoria("../Configs/configs.config", logger);
+    t_memory_config* config = cargar_configuracion_memoria("Configs/configs.config", logger);
     if (config == NULL) {
         log_error(logger, "Error al cargar la configuración. Finalizando Memoria.");
         log_destroy(logger);
@@ -194,9 +200,10 @@ int main(int argc, char *argv[])
     log_info(logger, "Retardo SWAP: %s ms", config->RETARDO_SWAP);
     log_info(logger, "Dump path: %s", config->DUMP_PATH);
     log_info(logger, "Path instrucciones: %s", config->PATH_INSTRUCCIONES);
+
     
     // Crear módulo de memoria
-    memory_module_t* memory_module = create_memory_module("../Configs/configs.config", logger);
+    memory_module_t* memory_module = create_memory_module("Configs/configs.config", logger);
     if (memory_module == NULL) {
         log_error(logger, "Error al crear el módulo de memoria");
         destruir_configuracion_memoria(config);
@@ -209,9 +216,13 @@ int main(int argc, char *argv[])
     
     log_info(logger, "Módulo de memoria creado exitosamente");
     log_info(logger, "Iniciando servidor multihilo...");
+
+   
     
     // Ejecutar servidor multihilo
     run_multithreaded_server(memory_module, logger);
+
+    
     
     // Limpieza final
     log_info(logger, "Finalizando módulo de memoria...");

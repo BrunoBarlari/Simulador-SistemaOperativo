@@ -27,7 +27,7 @@ void destroy_real_memory_space(real_memory_space_t* memory_space);
 // Funciones para acceso a memoria
 bool write_memory_byte(real_memory_space_t* memory_space, uint32_t physical_address, uint8_t value, t_log* logger);
 bool read_memory_page(real_memory_space_t* memory_space, uint32_t address, uint32_t size, void* buffer, t_log* logger);
-bool write_memory_page(real_memory_space_t* memory_space, uint32_t physical_address, const void* data, uint32_t data_size, t_log* logger);
+bool write_memory_page(real_memory_space_t* memory_space, uint32_t physical_address, void* data, uint32_t data_size, t_log* logger);
 
 // Funciones para manejo de marcos
 uint32_t get_frame_start_address(uint32_t frame_number, uint32_t page_size);

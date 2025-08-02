@@ -161,9 +161,9 @@ memory_module_t* create_memory_module(const char* config_path, t_log* logger) {
     memory_module->server_running = false;
     memory_module->server_socket = -1;
     
-    log_info(logger, "Módulo de memoria creado exitosamente");
-    log_info(logger, "Memoria total: %u bytes, Tamaño de página: %u bytes", total_memory, page_size);
-    log_info(logger, "Entradas por tabla: %u, Niveles: %u", entries_per_table, levels);
+    log_debug(logger, "Módulo de memoria creado exitosamente");
+    log_debug(logger, "Memoria total: %u bytes, Tamaño de página: %u bytes", total_memory, page_size);
+    log_debug(logger, "Entradas por tabla: %u, Niveles: %u", entries_per_table, levels);
     
     return memory_module;
 }
@@ -171,7 +171,7 @@ memory_module_t* create_memory_module(const char* config_path, t_log* logger) {
 void destroy_memory_module(memory_module_t* memory_module) {
     if (memory_module == NULL) return;
     
-    log_info(memory_module->logger, "Destruyendo módulo de memoria...");
+    log_debug(memory_module->logger, "Destruyendo módulo de memoria...");
     
     // Liberar tablas de páginas de todos los procesos
     for (int i = 0; i < list_size(memory_module->process_tables); i++) {
@@ -198,7 +198,7 @@ void destroy_memory_module(memory_module_t* memory_module) {
     destruir_configuracion_memoria(memory_module->config);
     
     free(memory_module);
-    log_info(memory_module->logger, "Módulo de memoria destruido");
+    log_debug(memory_module->logger, "Módulo de memoria destruido");
 }
 
 bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process_size, const char* pseudocode_path, t_log* logger) {
@@ -286,7 +286,7 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     snprintf(ruta_completa, sizeof(ruta_completa), "%s/%s", memory_module->config->PATH_INSTRUCCIONES, pseudocode_path);
     path_a_usar = ruta_completa;
     }
-    log_info(logger, "Cargando instrucciones para el proceso %u desde path: %s...", pid, path_a_usar);
+    log_debug(logger, "Cargando instrucciones para el proceso %u desde path: %s...", pid, path_a_usar);
     
     // Reservar memoria para el array de instrucciones
     process_tables->instructions = malloc(sizeof(Instruction) * MAX_INSTRUCTIONS);
@@ -305,8 +305,8 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
-    
-    log_info(logger, "Instrucciones cargadas exitosamente para el proceso %u: %d instrucciones", pid, process_tables->num_instructions);
+
+    log_debug(logger, "Instrucciones cargadas exitosamente para el proceso %u: %d instrucciones", pid, process_tables->num_instructions);
     // --- FIN DE LA LÓGICA DE CARGA DE INSTRUCCIONES ---
     
     // Agregar tablas de páginas a la lista
@@ -364,7 +364,7 @@ void suspend_page_callback(page_table_entry_t* entry, uint32_t virtual_page_numb
                     }
                 }
                 if (metrics != NULL) {
-                    update_metric(metrics, "amount_swaped", 1);
+                    update_metric(metrics, "swaped", 1);
                 }
             }
         }
@@ -407,8 +407,9 @@ bool suspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger
     
     // Limpiar variable global
     g_suspend_callback_data = NULL;
+
     
-    log_info(logger, "Proceso %u suspendido. Páginas escritas en SWAP: %u", pid, callback_data.pages_suspended);
+    log_debug(logger, "Proceso %u suspendido. Páginas escritas en SWAP: %u", pid, callback_data.pages_suspended);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
@@ -416,7 +417,6 @@ bool suspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger
 
 void desuspend_page_callback(page_table_entry_t* entry, uint32_t virtual_page_number) {
     if (g_desuspend_callback_data == NULL) return;
-    
     if (!entry->present) {
         // Buscar marco libre
         uint32_t frame = find_free_frame(g_desuspend_callback_data->memory_module->real_memory);
@@ -436,14 +436,13 @@ void desuspend_page_callback(page_table_entry_t* entry, uint32_t virtual_page_nu
         
         // Leer página desde SWAP usando virtual_page_number como identificador
         if (read_page_from_swap(g_desuspend_callback_data->memory_module->swap_memory, g_desuspend_callback_data->pid, virtual_page_number, page_data, g_desuspend_callback_data->page_size, swap_delay, g_desuspend_callback_data->logger)) {
-            if (write_memory_page(g_desuspend_callback_data->memory_module->real_memory, frame, page_data, g_desuspend_callback_data->page_size, g_desuspend_callback_data->logger)) {
+            if (write_memory_page(g_desuspend_callback_data->memory_module->real_memory, frame * g_desuspend_callback_data->page_size, page_data, g_desuspend_callback_data->page_size, g_desuspend_callback_data->logger)) {
                 // Actualizar entrada de tabla de páginas
                 entry->frame_number = frame;
                 entry->present = true;
                 entry->dirty = false;
                 g_desuspend_callback_data->pages_restored++;
-                // Actualizar métrica amount_principal_memory_used
-                // Buscar la métrica del proceso
+
                 ProcessMetrics* metrics = NULL;
                 for (int i = 0; i < list_size(g_desuspend_callback_data->memory_module->process_metrics); i++) {
                     ProcessMetrics* m = list_get(g_desuspend_callback_data->memory_module->process_metrics, i);
@@ -509,9 +508,9 @@ bool desuspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logg
     
     // Limpiar variable global
     g_desuspend_callback_data = NULL;
-    
-    log_info(logger, "Proceso %u des-suspendido. Páginas restauradas: %u", pid, callback_data.pages_restored);
-    
+
+    log_debug(logger, "Proceso %u des-suspendido. Páginas restauradas: %u", pid, callback_data.pages_restored);
+
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
 }
@@ -635,7 +634,6 @@ bool write_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uin
         pthread_mutex_unlock(&memory_module->memory_mutex);
         return false;
     }
-    printf("Tabla de páginas encontrada en la dirección de memoria: %p\n", (void*)process_tables);
     
     // Obtener número de marco
     page_table_entry_t* entry = get_page_table_entry_by_frame(process_tables, physical_address / atoi(memory_module->config->TAM_PAGINA), logger);
@@ -645,18 +643,24 @@ bool write_memory_page_virtual(memory_module_t* memory_module, uint32_t pid, uin
         return false;
     }
 
-    printf("Tabla de páginas encontrada en la dirección de memoria: %p\n", (void*)process_tables);
-    printf("Datos a escribir -> Data: %s, Tamaño: %u bytes\n", data, data_size);
     // Escribir página completa
     bool success = write_memory_page(memory_module->real_memory, physical_address, data, data_size, logger);
-
-    // Logeo marco y contenido actualizado
-    printf("Escribiendo en marco %u del proceso %u, dirección física %u\n", 
-           entry->frame_number, pid, physical_address);
 
     // Marcar página como dirty
     if (success) {
         entry->dirty = true;
+        ProcessMetrics* metrics = NULL;
+        for (int i = 0; i < list_size(memory_module->process_metrics); i++) {
+            ProcessMetrics* m = list_get(memory_module->process_metrics, i);
+            if (m->pid == pid) {
+                metrics = m;
+                break;
+            }
+        }
+
+        if (metrics != NULL) {
+            update_metric(metrics, "written", 1);
+        }
     }
     
     return success;
@@ -865,12 +869,13 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
     }
 
     // --- CORRECCIÓN INICIA AQUÍ ---
+        mkdir(memory_module->config->DUMP_PATH, 0777);
 
     // 1. Calcular el número exacto de páginas que usa el proceso.
     uint32_t page_size = process_tables->page_size;
     uint32_t num_pages_of_process = (process_tables->process_size + page_size - 1) / page_size;
 
-    log_info(logger, "Iniciando memory dump del proceso %u. Páginas a dumpear: %u", pid, num_pages_of_process);
+    log_debug(logger, "Iniciando memory dump del proceso %u. Páginas a dumpear: %u", pid, num_pages_of_process);
 
     // Crear nombre de archivo con timestamp
     time_t now = time(NULL);
@@ -930,18 +935,20 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
 
         if (success) {
             fwrite(page_buffer, 1, page_size, dump_file);
+            fflush(dump_file); // Asegurarse de que se escriba inmediatamente
             total_bytes_written += page_size;
         } else {
             log_error(logger, "Dump: Error al leer página %u del proceso %u. Rellenando con ceros.", page_index, pid);
             memset(page_buffer, 0, page_size);
             fwrite(page_buffer, 1, page_size, dump_file);
+            fflush(dump_file); // Asegurarse de que se escriba inmediatamente
         }
     }
 
     free(page_buffer);
     fclose(dump_file);
 
-    log_info(logger, "Memory dump completado: %s (Tamaño: %u bytes, Páginas procesadas: %u)",
+    log_debug(logger, "Memory dump completado: %s (Tamaño: %u bytes, Páginas procesadas: %u)",
              filename, total_bytes_written, num_pages_of_process);
 
     // --- CORRECCIÓN TERMINA AQUÍ ---
@@ -987,9 +994,9 @@ bool get_instruction(memory_module_t* memory_module, uint32_t pid, uint32_t pc, 
     if (metrics != NULL) {
         update_metric(metrics, "instructions_asked", 1);
     }
-    
-    log_info(logger, "Instrucción obtenida para PID %u en PC %u: %s", pid, pc, found_instruction.operation);
-    
+
+    log_debug(logger, "Instrucción obtenida para PID %u en PC %u: %s", pid, pc, found_instruction.operation);
+
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
 }
@@ -1007,3 +1014,68 @@ process_page_tables_t* find_process_tables(memory_module_t* memory_module, uint3
     return NULL;
 }
 
+
+// // filepath: /home/utnso/tp-2025-1c-La-Br-jula-Binaria/memoria/src/Structure/SwapMemory.c
+// void copy_last_dump_to_swap(const char* dump_path, const char* swap_file_path, uint32_t swap_size, t_log* logger) {
+//     DIR* dir = opendir(dump_path);
+//     if (dir == NULL) {
+//         log_error(logger, "No se pudo abrir el directorio de dumps: %s", dump_path);
+//         return;
+//     }
+
+//     struct dirent* entry;
+//     struct stat file_stat;
+//     char last_dump_path[512] = {0};
+//     time_t last_mod_time = 0;
+
+//     // Buscar el archivo más reciente en el directorio de dumps
+//     while ((entry = readdir(dir)) != NULL) {
+//         if (entry->d_type == DT_REG) { // Solo archivos regulares
+//             char file_path[512];
+//             snprintf(file_path, sizeof(file_path), "%s/%s", dump_path, entry->d_name);
+
+//             if (stat(file_path, &file_stat) == 0) {
+//                 if (file_stat.st_mtime > last_mod_time) {
+//                     last_mod_time = file_stat.st_mtime;
+//                     strncpy(last_dump_path, file_path, sizeof(last_dump_path) - 1);
+//                 }
+//             }
+//         }
+//     }
+//     closedir(dir);
+
+//     // Abrir el archivo SWAP para escritura
+//     FILE* swap_file = fopen(swap_file_path, "wb");
+//     if (swap_file == NULL) {
+//         log_error(logger, "No se pudo abrir el archivo SWAP: %s", swap_file_path);
+//         return;
+//     }
+
+//     if (strlen(last_dump_path) > 0) {
+//         // Copiar el contenido del último dump al archivo SWAP
+//         FILE* dump_file = fopen(last_dump_path, "rb");
+//         if (dump_file == NULL) {
+//             log_error(logger, "No se pudo abrir el archivo dump: %s", last_dump_path);
+//             fclose(swap_file);
+//             return;
+//         }
+
+//         char buffer[1024];
+//         size_t bytes_read;
+//         while ((bytes_read = fread(buffer, 1, sizeof(buffer), dump_file)) > 0) {
+//             fwrite(buffer, 1, bytes_read, swap_file);
+//         }
+
+//         fclose(dump_file);
+//         log_info(logger, "Contenido del dump copiado al archivo SWAP: %s", last_dump_path);
+//     } else {
+//         // Inicializar el archivo SWAP vacío
+//         char empty_data = 0;
+//         for (uint32_t i = 0; i < swap_size; i++) {
+//             fwrite(&empty_data, 1, 1, swap_file);
+//         }
+//         log_info(logger, "No se encontró ningún dump. Archivo SWAP inicializado vacío.");
+//     }
+
+//     fclose(swap_file);
+// }

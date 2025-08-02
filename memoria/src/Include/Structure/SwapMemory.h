@@ -54,4 +54,6 @@ bool is_block_allocated(swap_memory_t* swap_memory, uint32_t block_number);
 void allocate_blocks(swap_memory_t* swap_memory, uint32_t start_block, uint32_t block_count);
 void free_blocks(swap_memory_t* swap_memory, uint32_t start_block, uint32_t block_count);
 
+// Semaforo para abrirel swapfile
+
 #endif // SWAP_MEMORY_H

@@ -213,7 +213,6 @@ int main(int argc, char *argv[])
                 log_debug(process_context->logger, "No hay interrupción");
             }
             sem_post(&sem_process_interrupt_received);
-            cache_log(); // Log del estado de la caché
         }
     }
     // Liberar recursos

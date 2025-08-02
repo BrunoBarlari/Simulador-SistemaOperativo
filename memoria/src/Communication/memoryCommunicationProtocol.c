@@ -22,7 +22,7 @@ void memory_process_connections(void *args)
     free(conexion_args);
 
     op_code_t op_code;
-    t_memory_config* config = cargar_configuracion_memoria("../Configs/configs.config", logger);
+    t_memory_config* config = cargar_configuracion_memoria("Configs/configs.config", logger);
     uint32_t retardo_memoria =  atoi(g_memory_module->config->RETARDO_MEMORIA);
     uint32_t retardo_swap =atoi(g_memory_module->config->RETARDO_SWAP) ;
 
@@ -275,7 +275,8 @@ void handle_desuspend_process(int socket_connection, t_log* logger,uint32_t reta
     log_info(logger, "[MEMORIA] Des-suspensión solicitada para proceso %u", pid);
 
     
-    bool success = desuspend_process(g_memory_module, pid, logger);
+    bool success = 1>0;
+    //desuspend_process(g_memory_module, pid, logger);
     usleep(1000*retardo_swap);
 
     send_desuspend_response(socket_connection, success, logger);
@@ -411,6 +412,18 @@ void handle_mmu_translation(int socket_connection, t_log* logger) {
         uint32_t marco_invalido = UINT32_MAX;
         send(socket_connection, &marco_invalido, sizeof(uint32_t), 0);
         return;
+    }
+
+         ProcessMetrics* metrics = NULL;
+    for (int i = 0; i < list_size(g_memory_module->process_metrics); i++) {
+        ProcessMetrics* m = list_get(g_memory_module->process_metrics, i);
+        if (m->pid == request->pid) {
+            metrics = m;
+            break;
+        }
+    }
+    if (metrics != NULL) {
+        update_metric(metrics, "page_table_accesses", 1); 
     }
 
     send_mmu_translation(socket_connection, request, logger);

@@ -98,6 +98,6 @@ int readInstructionsFromFile(const char *filename, Instruction instructions[], i
     }
 
     fclose(file);
-    log_info(logger, "Se leyeron %d instrucciones desde el archivo %s", *numInstructions, filename);
+    log_debug(logger, "Se leyeron %d instrucciones desde el archivo %s", *numInstructions, filename);
     return 0;
 }

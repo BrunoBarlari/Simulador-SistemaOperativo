@@ -9,7 +9,7 @@ int memory_wait_clients(t_log *logger, int socket_servidor)
     }
     else
     {
-        log_info(logger, "Cliente conectado");
+        log_debug(logger, "Cliente conectado");
     }
     return socket_conexion;
 }

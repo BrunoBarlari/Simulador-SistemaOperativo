@@ -58,7 +58,7 @@ void serialize_ask_for_space(uint32_t pid, uint32_t process_size, int socket_con
 
 void serialize_ask_for_space2(uint32_t pid, uint32_t process_size, int socket_conexion)
 {
-    op_code_t op_code = SUSP_PROCESS;
+    op_code_t op_code = DES_SUSP_PROCESS;
    
     // Tamaño total del paquete: op_code + pid + process_size
     const size_t package_size = sizeof(op_code_t) + sizeof(uint32_t) + sizeof(uint32_t);

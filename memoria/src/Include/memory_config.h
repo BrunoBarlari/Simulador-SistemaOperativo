@@ -22,6 +22,7 @@ typedef struct
     char *LOG_LEVEL;
     char *DUMP_PATH; 
     char* PATH_INSTRUCCIONES;
+    char* RETARDO_SWAPP;
 } t_memory_config;
 
 

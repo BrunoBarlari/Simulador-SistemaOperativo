@@ -3,7 +3,7 @@
 
 t_log * log_cpu_create(int cpu_id, int log_level) {
     char *log_name = malloc(20 * sizeof(char));
-    sprintf(log_name, "Cpu_%d.log", cpu_id);
+    sprintf(log_name, "../Cpu_%d.log", cpu_id);
     t_log *logger = log_create(log_name, "CPU", 1, log_level);
     free(log_name);
     return logger;

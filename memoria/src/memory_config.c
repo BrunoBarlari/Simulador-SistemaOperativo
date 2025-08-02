@@ -57,6 +57,7 @@ t_memory_config *cargar_configuracion_memoria(const char *path, t_log *logger)
     LOAD_CONFIG_STRING("LOG_LEVEL", LOG_LEVEL);
     LOAD_CONFIG_STRING("DUMP_PATH", DUMP_PATH);
     LOAD_CONFIG_STRING("PATH_INSTRUCCIONES", PATH_INSTRUCCIONES);
+    LOAD_CONFIG_STRING("RETARDO_SWAPP", RETARDO_SWAPP);
 
 #undef LOAD_CONFIG_STRING
 
@@ -84,6 +85,7 @@ void destruir_configuracion_memoria(t_memory_config *config)
         free(config->LOG_LEVEL);
         free(config->DUMP_PATH);
         free(config->PATH_INSTRUCCIONES);
+        free(config->RETARDO_SWAPP);
 
         // Liberar la estructura principal
         free(config);

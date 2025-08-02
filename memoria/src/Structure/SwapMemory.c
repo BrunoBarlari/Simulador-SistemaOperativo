@@ -2,6 +2,8 @@
 #include <string.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <sys/stat.h>
 
 swap_memory_t* create_swap_memory(const char* file_path, uint32_t total_swap_size, uint32_t page_size, uint32_t max_entries, t_log* logger) {
  
@@ -101,63 +103,125 @@ void destroy_swap_memory(swap_memory_t* swap_memory) {
     free(swap_memory);
 }
 
+
 bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, const void* page_data, uint32_t page_size, int swap_delay, t_log* logger) {
-    //usleep(swap_delay*1000);
     if (swap_memory == NULL || page_data == NULL) {
         log_error(logger, "Parámetros inválidos para escritura en SWAP");
         return false;
     }
-    
-    // Buscar si ya existe una entrada para esta página
+
     swap_entry_t* existing_entry = find_swap_entry(swap_memory, pid, page_number);
-    
+
     if (existing_entry != NULL) {
-        // Actualizar entrada existente
-        log_info(logger, "Actualizando página existente en SWAP: PID=%u, Page=%u, Offset=%u  y le agrego %s", pid, page_number, existing_entry->offset,page_data);
-        
+        log_debug(logger, "Actualizando página existente en SWAP: PID=%u, Page=%u, Offset=%u", pid, page_number, existing_entry->offset);
+
+        pthread_mutex_lock(&swap_memory->swap_mutex);
         fseek(swap_memory->swap_file, existing_entry->offset, SEEK_SET);
         if (fwrite(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
             log_error(logger, "Error al escribir página en SWAP");
+            pthread_mutex_unlock(&swap_memory->swap_mutex);
             return false;
         }
-        
+        fflush(swap_memory->swap_file); // Asegurarse de que los datos se escriban inmediatamente
+        pthread_mutex_unlock(&swap_memory->swap_mutex);
+
         existing_entry->size = page_size;
         existing_entry->is_valid = true;
     } else {
-        // Crear nueva entrada
         if (swap_memory->entry_count >= swap_memory->max_entries) {
             log_error(logger, "No hay espacio para más entradas en SWAP");
             return false;
         }
-        
+
         uint32_t offset = allocate_swap_space(swap_memory, page_size);
         if (offset == UINT32_MAX) {
             log_error(logger, "No hay espacio suficiente en archivo SWAP");
             return false;
         }
-        
-        // Escribir datos en el archivo
+
+        pthread_mutex_lock(&swap_memory->swap_mutex);
         fseek(swap_memory->swap_file, offset, SEEK_SET);
         if (fwrite(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
             log_error(logger, "Error al escribir página en SWAP");
+            pthread_mutex_unlock(&swap_memory->swap_mutex);
             return false;
         }
-        
-        // Crear nueva entrada
-        swap_entry_t* new_entry = &swap_memory->entries[swap_memory->entry_count];
+        fflush(swap_memory->swap_file); // Asegurarse de que los datos se escriban inmediatamente
+        pthread_mutex_unlock(&swap_memory->swap_mutex);
+
+        swap_entry_t* new_entry = &swap_memory->entries[swap_memory->entry_count++];
         new_entry->pid = pid;
         new_entry->page_number = page_number;
         new_entry->offset = offset;
         new_entry->size = page_size;
         new_entry->is_valid = true;
-        
-        swap_memory->entry_count++;
-        
-        log_info(logger, "Página escrita en SWAP: PID=%u, Page=%u, Offset=%u, Size=%u", pid, page_number, offset, page_size);
+
+        log_debug(logger, "Página escrita en SWAP: PID=%u, Page=%u, Offset=%u, Size=%u", pid, page_number, offset, page_size);
     }
-    
+
     return true;
 }
+
+// bool write_page_to_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page_number, const void* page_data, uint32_t page_size, int swap_delay, t_log* logger) {
+//     //usleep(swap_delay*1000);
+//     if (swap_memory == NULL || page_data == NULL) {
+//         log_error(logger, "Parámetros inválidos para escritura en SWAP");
+//         return false;
+//     }
+    
+//     // Buscar si ya existe una entrada para esta página
+//     swap_entry_t* existing_entry = find_swap_entry(swap_memory, pid, page_number);
+    
+//     if (existing_entry != NULL) {
+//         // Actualizar entrada existente
+//         log_info(logger, "Actualizando página existente en SWAP: PID=%u, Page=%u, Offset=%u  y le agrego %s", pid, page_number, existing_entry->offset,page_data);
+        
+//         pthread_mutex_lock(&swap_mutex);
+//         fseek(swap_memory->swap_file, existing_entry->offset, SEEK_SET);
+//         if (fwrite(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
+//             log_error(logger, "Error al escribir página en SWAP");
+//             return false;
+//         }
+//         pthread_mutex_unlock(&swap_mutex);
+
+//         existing_entry->size = page_size;
+//         existing_entry->is_valid = true;
+//     } else {
+//         // Crear nueva entrada
+//         if (swap_memory->entry_count >= swap_memory->max_entries) {
+//             log_error(logger, "No hay espacio para más entradas en SWAP");
+//             return false;
+//         }
+        
+//         uint32_t offset = allocate_swap_space(swap_memory, page_size);
+//         if (offset == UINT32_MAX) {
+//             log_error(logger, "No hay espacio suficiente en archivo SWAP");
+//             return false;
+//         }
+
+//         pthread_mutex_lock(&swap_mutex);
+//         // Escribir datos en el archivo
+//         fseek(swap_memory->swap_file, offset, SEEK_SET);
+//         if (fwrite(page_data, 1, page_size, swap_memory->swap_file) != page_size) {
+//             log_error(logger, "Error al escribir página en SWAP");
+//             return false;
+//         }
+//         pthread_mutex_unlock(&swap_mutex);
+//         // Crear nueva entrada
+//         swap_entry_t* new_entry = &swap_memory->entries[swap_memory->entry_count];
+//         new_entry->pid = pid;
+//         new_entry->page_number = page_number;
+//         new_entry->offset = offset;
+//         new_entry->size = page_size;
+//         new_entry->is_valid = true;
+        
+//         swap_memory->entry_count++;
+        
+//         log_info(logger, "Página escrita en SWAP: PID=%u, Page=%u, Offset=%u, Size=%u", pid, page_number, offset, page_size);
+//     }
+    
+//     return true;
+// }
 
 
 
@@ -176,12 +240,13 @@ bool read_page_from_swap(swap_memory_t* swap_memory, uint32_t pid, uint32_t page
     
     // Leer datos del archivo
     //lock
+    pthread_mutex_lock(&swap_memory->swap_mutex);
     fseek(swap_memory->swap_file, entry->offset, SEEK_SET);
     size_t bytes_read = fread(page_data, 1, page_size, swap_memory->swap_file);
-       
+    pthread_mutex_unlock(&swap_memory->swap_mutex);
     //unlock
     
-    log_info(logger, "Página leída de SWAP: PID=%u, Page=%u, Offset=%u, Size=%u  CONTENIDO=%s  Y LEYÓ %i", pid, page_number, entry->offset, page_size,page_data,bytes_read);
+    log_debug(logger, "Página leída de SWAP: PID=%u, Page=%u, Offset=%u, Size=%u  CONTENIDO=%s  Y LEYÓ %i", pid, page_number, entry->offset, page_size,page_data,bytes_read);
     
     return true;
 }
@@ -262,7 +327,7 @@ void remove_process_from_swap(swap_memory_t* swap_memory, uint32_t pid, t_log* l
     }
     
     if (removed_count > 0) {
-        log_info(logger, "Proceso removido de SWAP: PID=%u, Páginas removidas=%u, Tamaño total liberado=%u bytes", 
+        log_debug(logger, "Proceso removido de SWAP: PID=%u, Páginas removidas=%u, Tamaño total liberado=%u bytes", 
                 pid, removed_count, total_size_freed);
     } else {
         log_debug(logger, "Proceso %u no tenía páginas en SWAP", pid);
