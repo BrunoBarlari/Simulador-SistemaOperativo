@@ -1,3 +1,4 @@
+
 #include "../Include/state_managment.h"
 
 // ================================================================================
@@ -395,10 +396,8 @@ void add_to_ready_queue(t_pcb *pcb)
     pthread_mutex_unlock(&mutex_ready);
 
     sem_post(&sem_ready_process_count);
-    trigger_sts_post();
-
-    // Señalar que la ready queue se actualizó (para SRT)
     post_ready_queue_updated();
+    // trigger_sts_post();
 }
 
 void add_to_exec_queue(t_pcb *pcb)
@@ -430,7 +429,6 @@ void add_to_susp_ready_queue(t_pcb *pcb)
 
     sem_post(&sem_susp_ready_process_count);
     sem_post(&sem_lts_trigger);
-    
 }
 
 void add_to_susp_blocked_queue(t_pcb *pcb)
@@ -452,11 +450,9 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
 
     sem_post(&sem_exit_process_count);
 
-    int socket = create_mem_socket(logger);
+    serialize_pid(EXIT_INSTRUCTION, pcb->pid, get_mem_socket_exit());
 
-    serialize_pid(EXIT_INSTRUCTION, pcb->pid, socket);
-
-    if (recv(socket, &answer, sizeof(uint32_t), 0) == 0)
+    if (recv(get_mem_socket_exit(), &answer, sizeof(uint32_t), 0) == 0)
     {
         log_error(logger, "Error al recibir respuesta de Memoria al liberar PID %d", pcb->pid);
     }
@@ -469,7 +465,6 @@ void add_to_exit_queue(t_pcb *pcb, t_log *logger)
         post_sem_memory_space();
         post_sem_memory_free();
     }
-    close(socket);
 }
 
 t_pcb *remove_from_new_queue_by_pid(int pid)
@@ -1055,6 +1050,60 @@ t_pcb *pop_smallest_cpu_time_from_ready_queue()
     return smallest_pcb;
 }
 
+t_pcb *peek_smallest_cpu_time_from_ready_queue()
+{
+    t_pcb *smallest_pcb = NULL;
+
+    pthread_mutex_lock(&mutex_ready);
+    if (!queue_is_empty(READY_queue))
+    {
+        t_list *ready_list = READY_queue->elements;
+        if (!list_is_empty(ready_list))
+        {
+            smallest_pcb = (t_pcb *)list_get(ready_list, 0);
+
+            for (int i = 1; i < list_size(ready_list); i++)
+            {
+                t_pcb *current_pcb = (t_pcb *)list_get(ready_list, i);
+                if (current_pcb->estimated_burst < smallest_pcb->estimated_burst)
+                {
+                    smallest_pcb = current_pcb;
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&mutex_ready);
+
+    return smallest_pcb;
+}
+
+void print_ready_queue_pids()
+{
+    pthread_mutex_lock(&mutex_ready);
+
+    if (queue_is_empty(READY_queue))
+    {
+        printf("READY queue is empty.\n");
+    }
+    else
+    {
+        t_list *ready_list = READY_queue->elements;
+        printf("PIDs en READY queue: [");
+
+        for (int i = 0; i < list_size(ready_list); i++)
+        {
+            t_pcb *pcb = (t_pcb *)list_get(ready_list, i);
+            printf("%d", pcb->pid);
+            if (i < list_size(ready_list) - 1)
+                printf(", ");
+        }
+
+        printf("]\n");
+    }
+
+    pthread_mutex_unlock(&mutex_ready);
+}
+
 // ================================================================================
 // FUNCIONES DE VERIFICACIÓN DE ESTADO VACÍO - ORDENADAS POR ESTADO
 // ================================================================================
@@ -1136,11 +1185,13 @@ void trigger_lts_post()
     sem_post(&sem_lts_trigger);
 }
 
-void post_waited_for_mts(){
+void post_waited_for_mts()
+{
     sem_post(&waited_for_mts);
 }
 
-void wait_waited_for_mts(){
+void wait_waited_for_mts()
+{
     sem_wait(&waited_for_mts);
 }
 
@@ -1164,11 +1215,13 @@ void trigger_process_ended_post()
     sem_post(&process_ended);
 }
 
-void memory_mutex_lock(){
+void memory_mutex_lock()
+{
     pthread_mutex_lock(&memory_communication);
 }
 
-void memory_mutex_unlock(){
+void memory_mutex_unlock()
+{
     pthread_mutex_unlock(&memory_communication);
 }
 
@@ -1184,6 +1237,19 @@ void wait_ready_queue_updated()
 void post_ready_queue_updated()
 {
     sem_post(&sem_ready_queue_updated);
+}
+
+void print_ready_queue_updated_value()
+{
+    int value;
+    if (sem_getvalue(&sem_sts_trigger, &value) == 0)
+    {
+        printf("Valor actual de sts_sem:s %d\n", value);
+    }
+    else
+    {
+        perror("Error al obtener el valor del semáforo");
+    }
 }
 
 // ================================================================================

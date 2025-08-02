@@ -25,6 +25,12 @@ void cache_init(int max_entries, int page_size, const char* algoritmo) {
         cache_algoritmo = CLOCK_M;
     else
         cache_algoritmo = CLOCK;
+    if(cache_enabled){
+        for (int i = 0; i < max_entries; i++) {
+            cache[i].pid = -1; // Inicializar PID como -1 (no asignado)
+            cache[i].page = -1; // Inicializar página como -1 (no asignada)
+        }
+    }
 }
 
 // Buscar una página en la caché
@@ -82,7 +88,7 @@ int cache_load_page(int pid, uint32_t page, void* content, bool modified, t_cycl
     return EXIT_SUCCESS;
 }
 
-// Algoritmo de reemplazo CLOCK/CLOCK-M
+// Algoritmo de reemplazo CLOCK/CLOCK-M // clock 1
 int cache_substitution() {
     int i = 0;
     while (i < 2 * cache_max_entries) {
@@ -180,5 +186,29 @@ void cache_delay()
 {
     if (cache_delay_time > 0) {
         usleep(cache_delay_time*1000); // Convertir a microsegundos
+    }
+}
+
+// Busca si cache hit
+bool cache_hit(int pid, uint32_t page) {
+    for (int i = 0; i < cache_max_entries; i++) {
+        if (cache[i].pid == pid && cache[i].page == page) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Funcion loggear cache
+void cache_log() {
+    if (!cache_enabled) return;
+    printf("Estado de la caché:\n");
+    for (int i = 0; i < cache_max_entries; i++) {
+        if (cache[i].content) {
+            printf("CACHE LOG: Entrada %d: PID: %d, Página: %u, Modificado: %s, Uso: %s\n",
+                     i, cache[i].pid, cache[i].page,
+                     cache[i].modified ? "Sí" : "No",
+                     cache[i].use ? "Sí" : "No");
+        }
     }
 }

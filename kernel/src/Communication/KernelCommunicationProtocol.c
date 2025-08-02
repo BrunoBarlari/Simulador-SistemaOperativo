@@ -75,48 +75,39 @@ static void handle_sys_dump_memory(int socket_conexion, t_log *logger)
 
   // send a memoria el pid
 
-  int socket = create_mem_socket(logger);
-
-  serialize_pid(DUMP_MEMORY, pid,socket);
- 
+  serialize_pid(DUMP_MEMORY, pid, get_mem_socket_dump());
 
   uint32_t answer;
- 
-  if (recv(socket, &answer, sizeof(uint32_t), 0) == 0)
+
+  if (recv(get_mem_socket_dump(), &answer, sizeof(uint32_t), 0) == 0)
   {
-    
+
     transition_state(process, EXIT, logger);
     remove_from_blocked_queue_by_pid(pid);
     add_to_exit_queue(process, logger);
   }
 
-  close(socket);
-  
-  if(process->suspension_timer_accepted==1){
+  if (process->suspension_timer_accepted == 1)
+  {
     wait_waited_for_mts();
   }
-  
-  
+
   if (process->state == BLOCKED)
   {
-    
+
     transition_state(process, READY, logger);
     remove_from_blocked_queue_by_pid(pid);
     add_to_ready_queue(process);
     trigger_sts_post();
-    post_free_cpus();
+    post_ready_queue_updated();
   }
   else if (process->state == SUSP_BLOCKED)
   {
-  
+
     transition_state(process, SUSP_READY, logger);
     remove_from_susp_blocked_queue_by_pid(pid);
     add_to_susp_ready_queue(process);
-    trigger_sts_post();
-    post_free_cpus();
   }
-  trigger_sts_post();
-  post_free_cpus();
 }
 
 static void handle_sys_io(int socket_conexion, t_log *logger)
@@ -151,13 +142,14 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   clock_gettime(CLOCK_REALTIME, &actual);
 
   process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual); // TODO: Revisar
- 
+
+  log_debug(logger, "El proceso ID: %d se fue a cpu y se tomó la hora de llegada a las %ld.%09ld segundos\n", process->pid, actual.tv_sec, actual.tv_nsec);
+
   calculate_next_burst(process);
 
- 
   if (is_io_device_connected(io_nombre))
   {
-    
+
     transition_state(process, BLOCKED, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_blocked_queue(process);
@@ -165,7 +157,7 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
 
     if (io_has_process_executing(io_nombre))
     {
-    
+
       add_pcb_to_io_wait_queue(io_nombre, process, time);
     }
 
@@ -187,12 +179,10 @@ static void handle_sys_io(int socket_conexion, t_log *logger)
   }
   else
   {
-   
+
     transition_state(process, EXIT, logger);
     remove_from_exec_queue_by_pid(process->pid);
     add_to_exit_queue(process, logger);
-    trigger_sts_post();
-    post_free_cpus();
   }
 
   // Liberar memoria del mensaje IO
@@ -233,7 +223,8 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   {
   }
 
-  if(process->suspension_timer_accepted==1){
+  if (process->suspension_timer_accepted == 1)
+  {
     wait_waited_for_mts();
   }
 
@@ -245,9 +236,10 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
     remove_from_blocked_queue_by_pid(io->pid);
     add_to_ready_queue(process);
     trigger_sts_post();
+    post_ready_queue_updated();
   }
 
-   if (process && process->state == SUSP_BLOCKED)
+  if (process && process->state == SUSP_BLOCKED)
   {
 
     log_info(logger, "## (%i) finalizó IO y pasa a SUSP_READY", process->pid);
@@ -261,7 +253,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   free_io_pre_received(io);
 }
 
-static void handle_sys_exit(int socket_conexion, t_log *logger)
+static void handle_sys_exit(int socket_conexion, int mem_socket, t_log *logger)
 {
 
   uint32_t pid;
@@ -273,9 +265,6 @@ static void handle_sys_exit(int socket_conexion, t_log *logger)
   add_to_exit_queue(process, logger);
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
 
-
-
-  
   trigger_sts_post(); // VER SI ESTE VA
   post_free_cpus();
   log_debug(logger, "## (%d) - Solicitó syscall: <EXIT>", pid);
@@ -301,6 +290,7 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
 {
   uint32_t pid;
   uint32_t pc;
+  struct timespec actual;
 
   // Recibir PID y PC del proceso desalojado
   if (recv(socket_conexion, &pid, sizeof(uint32_t), 0) <= 0)
@@ -317,31 +307,41 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
 
   // Buscar el proceso desalojado
   t_pcb *process = find_process_by_pid(pid);
-  if (process == NULL)
+  if (process != NULL)
   {
-    log_error(logger, "Proceso PID: %d no encontrado para desalojo", pid);
-    return;
-  }
+    
+  
 
   // Actualizar el PC del proceso
   process->pc = pc;
+
+  clock_gettime(CLOCK_REALTIME, &actual);
+
+  process->last_real_burst = resta_timespec_ms_u32(&process->cpu_init_time, &actual);
+
+  calculate_next_burst(process);
 
   // Cambiar el estado del proceso a READY
   transition_state(process, READY, logger);
   remove_from_exec_queue_by_pid(pid);
   add_to_ready_queue(process);
+  
 
   // Liberar la CPU que estaba ejecutando este proceso
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
-  // post_free_cpus();
+  post_free_cpus();
 
   // Activar el semáforo para indicar que el desalojo se completó
+  
   post_cpu_preemption_completed();
 
-  log_debug(logger, "## (%d) - Proceso desalojado correctamente. PC actualizado a: %d", pid, pc);
+  log_debug(logger, "## (%d) - Proceso desalojado correctamente. PC actualizado a: %d", pid, pc);}
+
+  
 
   // Notificar al STS que puede continuar
-  trigger_sts_post(); // checkear si este va
+   // checkear si este va
+  // post_ready_queue_updated();
 }
 
 // ================================================================================
@@ -379,7 +379,7 @@ int handle_io_disconnection(int socket_conexion, t_log *logger)
 static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
                                       t_kernel_config *config, t_log *logger)
 {
-  
+  int mem_socket = get_mem_socket_exit();
 
   switch (op_code)
   {
@@ -412,7 +412,7 @@ static void process_message_by_opcode(op_code_t op_code, int socket_conexion,
     break;
 
   case SYS_EXIT:
-    handle_sys_exit(socket_conexion, logger);
+    handle_sys_exit(socket_conexion, mem_socket, logger);
     break;
 
   case DESALOJO:

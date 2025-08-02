@@ -36,6 +36,5 @@ int get_mem_socket_lts();
 int get_mem_socket_mts();
 int get_mem_socket_exit();
 int get_mem_socket_dump();
-void destroy_mem_socket(t_log *logger, int socket_mem);
 
 #endif /* KERNEL_CONNECTIONS_H_ */

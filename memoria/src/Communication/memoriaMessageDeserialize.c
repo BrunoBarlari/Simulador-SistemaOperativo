@@ -14,7 +14,6 @@ uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op
     uint32_t process_size;
     
     // Debug: mostrar qué estamos esperando recibir
-    printf("[MEMORIA] Memoria deserializando ASK_FOR_SPACE\n");
     
     // El op_code ya fue leído en el bucle principal, solo necesitamos leer:
     // [stream_size: uint32_t] + [stream: uint32_t]
@@ -22,11 +21,9 @@ uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op
     
     // Recibir el tamaño del stream
     if (recv(socket_connection, &stream_size, sizeof(uint32_t), 0) <= 0) {
-        printf("[MEMORIA] Memoria error al recibir stream_size\n");
         return 0;
     }
 
-    printf("[MEMORIA] Memoria recibió stream_size: %u\n", stream_size);
 
     // Recibir el contenido del stream
     void* stream = malloc(stream_size);
@@ -39,13 +36,11 @@ uint32_t deserialize_ask_for_space(int socket_connection, op_code_t* received_op
     // Extraer process_size del stream recibido
     memcpy(&process_size, stream, sizeof(uint32_t));
 
-    printf("[MEMORIA] Memoria extrajo process_size: %u\n", process_size);
 
     // Liberar memoria reservada
     free(stream);
     
     stream = NULL;
-    printf("[MEMORIA] El tamano del proceso es: %u\n", process_size);
     return process_size;
 }
 
@@ -55,7 +50,7 @@ int deserialize_inst_request(int socket_cpu, uint32_t* pid, uint32_t* pc, t_log*
     uint32_t stream_size;
     ssize_t bytes = recv(socket_cpu, &stream_size, sizeof(uint32_t), 0);
     if (bytes <= 0 || stream_size != sizeof(uint32_t) * 2) {
-        log_error(logger, "Error al recibir stream_size o tamaño inesperado");
+        log_error(logger, "Error al recibir stream_size o tamaño inesperado sizeof: %zu", stream_size);
         return EXIT_FAILURE;
     }
 
@@ -161,9 +156,6 @@ int serialize_memory_parameters(int socket_connection, memory_module_t* memory_m
 
 // Serializa y envía la respuesta al kernel
 void serialize_answer_space(uint32_t answer, int socket_connection) {
-    
-    printf("[DEBUG] Memoria enviando respuesta: answer=%i\n" 
-           , answer);
     // Enviar bool directamente (formato que espera el kernel)
     send(socket_connection, &answer, sizeof(uint32_t), 0);
    
@@ -223,7 +215,7 @@ t_mmu_request* deserialize_mmu_request(int socket, t_log* logger, memory_module_
 
     free(buffer);
 
-    log_info(logger, "Deserializado request de traducción - PID: %u - Niveles: %u", req->pid, req->levels);
+    log_debug(logger, "Deserializado request de traducción - PID: %u - Niveles: %u", req->pid, req->levels);
     return req;
 }
 

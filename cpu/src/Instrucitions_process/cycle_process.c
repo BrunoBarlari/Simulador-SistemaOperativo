@@ -40,7 +40,7 @@ void *inst_write(int direccion, char* datos, t_cycle_process *process_context)
             // Caché habilitada
             void* contenido_pagina = cache_read(process_context->PID, nro_pagina);
 
-            if (!contenido_pagina) {
+            if (!cache_hit(process_context->PID, nro_pagina)) {
                 log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
                 uint32_t direccion_fisica = address_traductor(nro_pagina, 0, process_context);
                 void* buffer_pagina = calloc(mem_params->page_size, 1); 
@@ -64,11 +64,6 @@ void *inst_write(int direccion, char* datos, t_cycle_process *process_context)
             memcpy(contenido_pagina + desplazamiento, subdato, to_write);
             cache_mark_modified(process_context->PID, nro_pagina);
             log_debug(process_context->logger, "PID: %d - Cache Write - Página: %u, Offset: %u, Datos: %s, content: %s", process_context->PID, nro_pagina, desplazamiento, subdato, contenido_pagina);
-        
-            for (int i = 0; i < 64; i++) {
-                printf("%c", *((char*)contenido_pagina + i));
-            }
-            printf("\n");
         }
 
         // Avanzar
@@ -104,7 +99,7 @@ void *inst_read(int direccion, int tamanio, t_cycle_process *process_context)
         if (cache_is_enabled()) {
             void* contenido_pagina = cache_read(process_context->PID, nro_pagina);
 
-            if (!contenido_pagina) {
+            if (!cache_hit(process_context->PID, nro_pagina)) {
                 log_info(process_context->logger, "PID: %d - Cache Miss - Página: %u", process_context->PID, nro_pagina);
                 uint32_t direccion_fisica = address_traductor(nro_pagina, 0, process_context);
                 void* buffer_pagina = calloc(mem_params->page_size, 1); 
@@ -133,7 +128,7 @@ void *inst_read(int direccion, int tamanio, t_cycle_process *process_context)
             memcpy(datos_leidos + offset_datos, contenido_pagina + desplazamiento, a_leer);
         } else {
             uint32_t direccion_fisica = address_traductor(nro_pagina, desplazamiento, process_context);
-            char* buffer = malloc(a_leer + 1);
+            char* buffer = calloc(a_leer + 1, 1);
             if (!buffer) {
                 log_error(process_context->logger, "PID: %d - Error al alocar buffer para lectura directa", process_context->PID);
                 free(datos_leidos);
