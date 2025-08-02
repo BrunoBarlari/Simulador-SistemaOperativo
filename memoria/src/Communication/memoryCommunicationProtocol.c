@@ -20,7 +20,7 @@ void memory_process_connections(void *args)
     t_log *logger = conexion_args->logger;
     int socket_conexion = conexion_args->socket_conexion;
     free(conexion_args);
-    log_info(logger, "Nueva conexión establecida");
+    log_debug(logger, "Nueva conexión establecida");
 
     op_code_t op_code;
     t_memory_config* config = cargar_configuracion_memoria("../Configs/configs.config", logger);
@@ -30,7 +30,7 @@ void memory_process_connections(void *args)
     while (socket_conexion != -1)
     {
         // Log para diagnosticar qué datos se están recibiendo
-        log_info(logger,"[DEBUG] Memoria esperando op_code en socket %d\n", socket_conexion);
+        log_debug(logger,"[DEBUG] Memoria esperando op_code en socket %d\n", socket_conexion);
 
         
         if (recv(socket_conexion, &op_code, sizeof(op_code_t), 0) == 0)
@@ -40,18 +40,17 @@ void memory_process_connections(void *args)
         }
 
         // Log detallado del op_code recibido
-        log_info(logger,"[DEBUG] Memoria recibió op_code: %d (0x%x)\n", op_code, op_code);
+        log_debug(logger,"[DEBUG] Memoria recibió op_code: %d (0x%x)\n", op_code, op_code);
 
-        
         switch (op_code)
         {
         case INIT_PROC_MEM:
-            log_info(logger, "[DEBUG] Procesando INIT_PROC_MEM");
+            log_debug(logger, "[DEBUG] Procesando INIT_PROC_MEM");
             handle_init_proc_mem(socket_conexion, logger);
             break;
 
         case KERNEL_MODULE:
-            log_info(logger, "## Kernel Conectado - FD del socket: %d", socket_conexion);
+            log_debug(logger, "## Kernel Conectado - FD del socket: %d", socket_conexion);
             break;
 
         case HANDSHAKEMEMORIA:

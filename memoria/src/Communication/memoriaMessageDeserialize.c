@@ -223,7 +223,7 @@ t_mmu_request* deserialize_mmu_request(int socket, t_log* logger, memory_module_
 
     free(buffer);
 
-    log_info(logger, "Deserializado request de traducción - PID: %u - Niveles: %u", req->pid, req->levels);
+    log_debug(logger, "Deserializado request de traducción - PID: %u - Niveles: %u", req->pid, req->levels);
     return req;
 }
 

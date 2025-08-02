@@ -36,7 +36,7 @@ static bool try_admit_process_fifo_from_new(t_log *logger)
     if (success==0)
     {
         
-        log_info(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
+        log_debug(logger, "LTS: FIFO (NEW) - No hay espacio en memoria para el proceso PID: %d. Esperando.",
                   process_to_check->pid);
         wait_sem_memory_space();
         return false;

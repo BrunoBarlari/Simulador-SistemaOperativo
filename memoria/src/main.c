@@ -70,7 +70,7 @@ int create_server_socket(const char* port, t_log* logger) {
         return -1;
     }
     
-    log_info(logger, "Servidor iniciado en puerto %s", port);
+    log_debug(logger, "Servidor iniciado en puerto %s", port);
     return server_socket;
 }
 
@@ -80,14 +80,14 @@ void* handle_client_connection(void* args) {
     int client_socket = conexion_args->socket_conexion;
     t_log* logger = conexion_args->logger;
     
-    log_info(logger, "Nuevo hilo creado para manejar conexión de cliente");
+    log_debug(logger, "Nuevo hilo creado para manejar conexión de cliente");
     
     // Procesar la conexión del cliente
     memory_process_connections(args);
     
     // Cerrar la conexión del cliente
     close(client_socket);
-    log_info(logger, "Conexión de cliente cerrada");
+    log_debug(logger, "Conexión de cliente cerrada");
     
     return NULL;
 }
@@ -107,7 +107,7 @@ void run_multithreaded_server(memory_module_t* memory_module, t_log* logger) {
         return;
     }
     
-    log_info(logger, "Servidor multihilo iniciado. Esperando conexiones...");
+    log_debug(logger, "Servidor multihilo iniciado. Esperando conexiones...");
     
     // Bucle principal del servidor
     while (g_server_running) {
@@ -123,7 +123,7 @@ void run_multithreaded_server(memory_module_t* memory_module, t_log* logger) {
             continue;
         }
         
-        log_info(logger, "Nueva conexión aceptada desde %s:%d", 
+        log_debug(logger, "Nueva conexión aceptada desde %s:%d", 
                 inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port));
         
         // Crear argumentos para el hilo
@@ -152,7 +152,7 @@ void run_multithreaded_server(memory_module_t* memory_module, t_log* logger) {
         log_info(logger, "Hilo creado para manejar conexión de cliente");
     }
     
-    log_info(logger, "Servidor detenido");
+    log_debug(logger, "Servidor detenido");
 }
 
 int main(int argc, char *argv[])
@@ -209,8 +209,8 @@ int main(int argc, char *argv[])
     // Configurar manejo de señales
     setup_signal_handlers();
     
-    log_info(logger, "Módulo de memoria creado exitosamente");
-    log_info(logger, "Iniciando servidor multihilo...");
+    log_debug(logger, "Módulo de memoria creado exitosamente");
+    log_debug(logger, "Iniciando servidor multihilo...");
     
     // Ejecutar servidor multihilo
     run_multithreaded_server(memory_module, logger);

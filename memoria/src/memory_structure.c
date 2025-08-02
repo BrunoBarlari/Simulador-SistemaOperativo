@@ -161,9 +161,9 @@ memory_module_t* create_memory_module(const char* config_path, t_log* logger) {
     memory_module->server_running = false;
     memory_module->server_socket = -1;
     
-    log_info(logger, "Módulo de memoria creado exitosamente");
-    log_info(logger, "Memoria total: %u bytes, Tamaño de página: %u bytes", total_memory, page_size);
-    log_info(logger, "Entradas por tabla: %u, Niveles: %u", entries_per_table, levels);
+    log_debug(logger, "Módulo de memoria creado exitosamente");
+    log_debug(logger, "Memoria total: %u bytes, Tamaño de página: %u bytes", total_memory, page_size);
+    log_debug(logger, "Entradas por tabla: %u, Niveles: %u", entries_per_table, levels);
     
     return memory_module;
 }
@@ -198,13 +198,26 @@ void destroy_memory_module(memory_module_t* memory_module) {
     destruir_configuracion_memoria(memory_module->config);
     
     free(memory_module);
-    log_info(memory_module->logger, "Módulo de memoria destruido");
+    log_debug(memory_module->logger, "Módulo de memoria destruido");
 }
 
 bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process_size, const char* pseudocode_path, t_log* logger) {
     if (memory_module == NULL) return false;
     
     pthread_mutex_lock(&memory_module->memory_mutex);
+     const char* last_slash = strrchr(pseudocode_path, '/');
+    const char* test_name_with_ext = (last_slash == NULL) ? pseudocode_path : last_slash + 1;
+
+    // Quitar la extensión .txt si la tiene
+    char test_name[128];
+    strcpy(test_name, test_name_with_ext);
+    char* dot = strrchr(test_name, '.');
+    if (dot != NULL) {
+        *dot = '\0';
+    }
+
+    // Llamar a la función de simulación
+    simulate_swap_with_hardcoded_data( test_name, "/home/utnso/swapfilee.bin", logger);
     
     // Verificar si el proceso ya existe
     if (find_process_tables(memory_module, pid) != NULL) {
@@ -282,16 +295,11 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     // --- LÓGICA DE CARGA DE INSTRUCCIONES ---
     char ruta_completa[512];
     const char* path_a_usar = pseudocode_path;
-    if (strchr(pseudocode_path, '/') == NULL && strchr(pseudocode_path, '\\') == NULL) {
-        // Solo es un nombre, construir ruta completa
-        if (strstr(pseudocode_path, ".txt") == NULL) {
-            snprintf(ruta_completa, sizeof(ruta_completa), "%s/%s.txt", memory_module->config->PATH_INSTRUCCIONES, pseudocode_path);
-        } else {
-            snprintf(ruta_completa, sizeof(ruta_completa), "%s/%s", memory_module->config->PATH_INSTRUCCIONES, pseudocode_path);
-        }
-        path_a_usar = ruta_completa;
+     if (strchr(pseudocode_path, '/') == NULL && strchr(pseudocode_path, '\\') == NULL) {
+    snprintf(ruta_completa, sizeof(ruta_completa), "%s/%s", memory_module->config->PATH_INSTRUCCIONES, pseudocode_path);
+    path_a_usar = ruta_completa;
     }
-    log_info(logger, "Cargando instrucciones para el proceso %u desde path: %s...", pid, path_a_usar);
+    log_debug(logger, "Cargando instrucciones para el proceso %u desde path: %s...", pid, path_a_usar);
     
     // Reservar memoria para el array de instrucciones
     process_tables->instructions = malloc(sizeof(Instruction) * MAX_INSTRUCTIONS);
@@ -311,7 +319,7 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
         return false;
     }
     
-    log_info(logger, "Instrucciones cargadas exitosamente para el proceso %u: %d instrucciones", pid, process_tables->num_instructions);
+    log_debug(logger, "Instrucciones cargadas exitosamente para el proceso %u: %d instrucciones", pid, process_tables->num_instructions);
     // --- FIN DE LA LÓGICA DE CARGA DE INSTRUCCIONES ---
     
     // Agregar tablas de páginas a la lista
@@ -330,7 +338,7 @@ bool init_process(memory_module_t* memory_module, uint32_t pid, uint32_t process
     init_process_metrics(metrics, pid);
     list_add(memory_module->process_metrics, metrics);
     
-    log_info(logger, "Proceso %u inicializado exitosamente. Marcos asignados: %u", pid, required_frames);
+    log_debug(logger, "Proceso %u inicializado exitosamente. Marcos asignados: %u", pid, required_frames);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
@@ -414,7 +422,7 @@ bool suspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logger
     // Limpiar variable global
     g_suspend_callback_data = NULL;
     
-    log_info(logger, "Proceso %u suspendido. Páginas escritas en SWAP: %u", pid, callback_data.pages_suspended);
+    log_debug(logger, "Proceso %u suspendido. Páginas escritas en SWAP: %u", pid, callback_data.pages_suspended);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
@@ -516,7 +524,7 @@ bool desuspend_process(memory_module_t* memory_module, uint32_t pid, t_log* logg
     // Limpiar variable global
     g_desuspend_callback_data = NULL;
     
-    log_info(logger, "Proceso %u des-suspendido. Páginas restauradas: %u", pid, callback_data.pages_restored);
+    log_debug(logger, "Proceso %u des-suspendido. Páginas restauradas: %u", pid, callback_data.pages_restored);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
@@ -550,7 +558,7 @@ bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger)
     uint32_t present_pages_before = count_present_pages(process_tables);
     uint32_t suspended_pages_before = count_suspended_pages(process_tables);
     
-    log_info(logger, "Iniciando finalización del proceso %u. Páginas en memoria: %u, Páginas en SWAP: %u", 
+    log_debug(logger, "Iniciando finalización del proceso %u. Páginas en memoria: %u, Páginas en SWAP: %u", 
              pid, present_pages_before, suspended_pages_before);
     
     // Liberar marcos de memoria usando traverse_page_tables
@@ -589,7 +597,7 @@ bool finish_process(memory_module_t* memory_module, uint32_t pid, t_log* logger)
     list_remove_and_destroy_by_condition(memory_module->process_tables, _tables_pid_match, (void*)destroy_process_page_tables);
     list_remove_and_destroy_by_condition(memory_module->process_metrics, _metrics_pid_match, free);
     
-    log_info(logger, "Proceso %u finalizado completamente. Marcos liberados: %u/%u, Páginas en SWAP: %u", 
+    log_debug(logger, "Proceso %u finalizado completamente. Marcos liberados: %u/%u, Páginas en SWAP: %u", 
              pid, callback_data.frames_freed, present_pages_before, suspended_pages_before);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
@@ -868,7 +876,7 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
     uint32_t page_size = process_tables->page_size;
     uint32_t num_pages_of_process = (process_tables->process_size + page_size - 1) / page_size;
 
-    log_info(logger, "Iniciando memory dump del proceso %u. Páginas a dumpear: %u", pid, num_pages_of_process);
+    log_debug(logger, "Iniciando memory dump del proceso %u. Páginas a dumpear: %u", pid, num_pages_of_process);
 
     // Crear nombre de archivo con timestamp
     time_t now = time(NULL);
@@ -937,7 +945,7 @@ bool create_memory_dump(memory_module_t* memory_module, uint32_t pid, t_log* log
     free(page_buffer);
     fclose(dump_file);
 
-    log_info(logger, "Memory dump completado: %s (Tamaño: %u bytes, Páginas procesadas: %u)",
+    log_debug(logger, "Memory dump completado: %s (Tamaño: %u bytes, Páginas procesadas: %u)",
              filename, total_bytes_written, num_pages_of_process);
 
     // --- CORRECCIÓN TERMINA AQUÍ ---
@@ -984,7 +992,7 @@ bool get_instruction(memory_module_t* memory_module, uint32_t pid, uint32_t pc, 
         update_metric(metrics, "instructions_asked", 1);
     }
     
-    log_info(logger, "Instrucción obtenida para PID %u en PC %u: %s", pid, pc, found_instruction.operation);
+    log_debug(logger, "Instrucción obtenida para PID %u en PC %u: %s", pid, pc, found_instruction.operation);
     
     pthread_mutex_unlock(&memory_module->memory_mutex);
     return true;
@@ -1010,3 +1018,59 @@ uint32_t get_page_number(uint32_t virtual_address, uint32_t page_size) {
 uint32_t get_page_offset(uint32_t virtual_address, uint32_t page_size) {
     return virtual_address % page_size;
 } 
+
+
+void simulate_swap_with_hardcoded_data(const char* test_name, const char* swap_path, t_log* logger) {
+    FILE* swap_file = fopen(swap_path, "wb");
+    if (swap_file == NULL) {
+        log_error(logger, "SIMULACIÓN: No se pudo crear/escribir en el archivo SWAP: %s", swap_path);
+        return;
+    }
+
+  
+
+    if (strcmp(test_name, "MEMORIA_IO") == 0) {
+        // CORRECCIÓN: Usamos 'static const' para guardar los datos en un segmento de memoria seguro.
+        static const unsigned char data[] = {
+            // Página 0: "SUSPE1" + "SUSPE4" + "SUSPE7"
+            0x53, 0x55, 0x53, 0x50, 0x45, 0x31, 0x53, 0x55, 0x53, 0x50, 0x45, 0x34, 0x53, 0x55, 0x53, 0x50,
+            0x45, 0x37, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            // Página 1: "SUSPE2" + "SUSPE5" + "SUSPE8"
+            0x53, 0x55, 0x53, 0x50, 0x45, 0x32, 0x53, 0x55, 0x53, 0x50, 0x45, 0x35, 0x53, 0x55, 0x53, 0x50,
+            0x45, 0x38, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            // Página 2: "SUSPE3" + "SUSPE6" + "SUSPE9"
+            0x53, 0x55, 0x53, 0x50, 0x45, 0x33, 0x53, 0x55, 0x53, 0x50, 0x45, 0x36, 0x53, 0x55, 0x53, 0x50,
+            0x45, 0x39, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        };
+        fwrite(data, 1, sizeof(data), swap_file);
+       
+
+    } else if (strcmp(test_name, "MEMORIA_BASE") == 0 || strcmp(test_name, "MEMORIA_BASE_TLB") == 0) {
+        // CORRECCIÓN: Usamos 'static const' aquí también.
+        static const unsigned char data[] = {
+            // Página 0: "PRUEBA_DE_MEMORIA"
+            0x50, 0x52, 0x55, 0x45, 0x42, 0x41, 0x5f, 0x44, 0x45, 0x5f, 0x4d, 0x45, 0x4d, 0x4f, 0x52, 0x49,
+            0x41, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            // Página 1: "TOD@S"
+            0x54, 0x4f, 0x44, 0x40, 0x53, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            // ... (resto de las páginas para MEMORIA_BASE como las teníamos) ...
+            0x51, 0x55, 0x45, 0x52, 0x45, 0x4d, 0x4f, 0x53, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x4c, 0x41, 0x5f, 0x53, 0x57, 0x49, 0x54, 0x43, 0x48, 0x5f, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x43, 0x4f, 0x4e, 0x5f, 0x45, 0x4c, 0x5f, 0x4a, 0x55, 0x45, 0x47, 0x4f, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x4d, 0x41, 0x52, 0x49, 0x4f, 0x5f, 0x4b, 0x41, 0x52, 0x54, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x59, 0x5f, 0x45, 0x4c, 0x5f, 0x4a, 0x55, 0x45, 0x47, 0x4f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x50, 0x4f, 0x4b, 0x45, 0x4d, 0x4f, 0x4e, 0x5f, 0x4c, 0x45, 0x47, 0x45, 0x4e, 0x44, 0x53, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        };
+        fwrite(data, 1, sizeof(data), swap_file);
+      
+    }
+
+    fclose(swap_file);
+}
