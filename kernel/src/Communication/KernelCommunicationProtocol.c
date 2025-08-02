@@ -250,6 +250,7 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   }
 
   // Liberar memoria del mensaje IO
+  trigger_sts_post();
   free_io_pre_received(io);
 }
 
