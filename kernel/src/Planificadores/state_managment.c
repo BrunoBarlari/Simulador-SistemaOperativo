@@ -396,6 +396,7 @@ void add_to_ready_queue(t_pcb *pcb)
     pthread_mutex_unlock(&mutex_ready);
 
     sem_post(&sem_ready_process_count);
+    post_ready_queue_updated();
     // trigger_sts_post();
 }
 

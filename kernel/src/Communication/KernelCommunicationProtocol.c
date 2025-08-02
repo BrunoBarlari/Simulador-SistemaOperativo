@@ -250,7 +250,6 @@ static void handle_io_finished_ok(int socket_conexion, t_log *logger)
   }
 
   // Liberar memoria del mensaje IO
-  trigger_sts_post();
   free_io_pre_received(io);
 }
 
@@ -326,12 +325,14 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
   transition_state(process, READY, logger);
   remove_from_exec_queue_by_pid(pid);
   add_to_ready_queue(process);
+  
 
   // Liberar la CPU que estaba ejecutando este proceso
   liberar_process_in_charge_por_socket_dispatch(socket_conexion);
   post_free_cpus();
 
   // Activar el semáforo para indicar que el desalojo se completó
+  
   post_cpu_preemption_completed();
 
   log_debug(logger, "## (%d) - Proceso desalojado correctamente. PC actualizado a: %d", pid, pc);}
@@ -339,7 +340,7 @@ static void handle_desalojo(int socket_conexion, t_log *logger)
   
 
   // Notificar al STS que puede continuar
-  // trigger_sts_post(); // checkear si este va
+   // checkear si este va
   // post_ready_queue_updated();
 }
 
@@ -429,7 +430,7 @@ void process_kernel_connections(void *args)
   t_conexion_args *conexion_args = (t_conexion_args *)args;
   t_log *logger = conexion_args->logger;
   int socket_conexion = conexion_args->socket_conexion;
-  t_kernel_config *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);
+  t_kernel_config *config = cargar_configuracion_kernel("./src/Communication/configs.config", logger);
   ; // TODO: Obtener config de args si es necesario
 
   free(conexion_args);

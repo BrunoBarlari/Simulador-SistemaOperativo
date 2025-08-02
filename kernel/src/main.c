@@ -47,7 +47,7 @@ static bool _setup_signal_handling(t_log *logger)
 
 static bool _load_kernel_configuration(t_kernel_config **config, t_log *logger)
 {
-    *config = cargar_configuracion_kernel("../src/Communication/configs.config", logger);
+    *config = cargar_configuracion_kernel("./src/Communication/configs.config", logger);
     if (!*config)
     {
         log_error(logger, "Error al cargar la configuración del Kernel");

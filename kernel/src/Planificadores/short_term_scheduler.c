@@ -18,9 +18,7 @@ static void execute_process_fifo(t_log *logger)
         return;
     }
 
-  
     CPUs_conectadas_t *cpu = find_free_cpu(logger);
-    
 
     if (cpu != NULL)
     {
@@ -36,7 +34,6 @@ static void execute_process_fifo(t_log *logger)
     }
     else
     {
-       
     }
 }
 
@@ -69,7 +66,6 @@ static void execute_process_sjf(t_log *logger)
         clock_gettime(CLOCK_REALTIME, &process_to_execute->cpu_init_time);
 
         serialize_send_process(process_to_execute->pid, process_to_execute->pc, SEND_PROCESS, cpu->socket_dispatch);
-       
     }
 }
 
@@ -80,12 +76,9 @@ static void execute_process_sjf(t_log *logger)
 static void execute_process_srt(t_log *logger)
 {
     // Esperar que se active cuando un proceso llega a la ready queue
+    wait_ready_queue_updated();
 
-    // trigger_sts_wait();
-
-   
-
-    if (is_ready_queue_empty())
+        if (is_ready_queue_empty())
     {
         log_debug(logger, "STS: No hay procesos disponibles en READY para SRT");
         return;
@@ -250,7 +243,7 @@ void *short_term_scheduler_loop(void *void_args)
 
     while (*(actual_args->kernel_running_flag))
     {
-        
+
         trigger_sts_wait();
 
         if (!should_continue_execution(actual_args->kernel_running_flag, logger))
