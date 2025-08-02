@@ -157,10 +157,8 @@ void run_multithreaded_server(memory_module_t* memory_module, t_log* logger) {
 
 int main(int argc, char *argv[])
 {
-    printf("Iniciando módulo de memoria...\n");
     // Verificar argumentos
     if (argc != 1) {
-        fprintf(stderr, "Uso: %s\n", argv[0]);
         return EXIT_FAILURE;
     }
     
@@ -214,6 +212,8 @@ int main(int argc, char *argv[])
     
     // Ejecutar servidor multihilo
     run_multithreaded_server(memory_module, logger);
+
+
     
     // Limpieza final
     log_info(logger, "Finalizando módulo de memoria...");
